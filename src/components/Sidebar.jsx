@@ -16,7 +16,7 @@ import {
   Video,
 } from 'lucide-react';
 
-export default function Sidebar({ currentRole, activeTab, onSelectTab, onSwitchRoleDemo }) {
+export default function Sidebar({ currentRole, activeTab, onSelectTab }) {
   const { logout } = useAuth();
 
   // Menu item berdasarkan Role per PRD UI/UX
@@ -149,48 +149,6 @@ export default function Sidebar({ currentRole, activeTab, onSelectTab, onSwitchR
           marginTop: '0.5rem',
         }}
       >
-        {/* Role Quick-Switch Demo Toolbar */}
-        <div
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.04)',
-            borderRadius: 'var(--radius-md)',
-            padding: '0.6rem 0.65rem',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-          }}
-        >
-          <div style={{ fontSize: '0.65rem', color: 'var(--pub-sand)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.4rem', fontWeight: 700 }}>
-            Simulasi Peran (Demo)
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem' }}>
-            {[
-              { role: 'SUPER_ADMIN', label: 'Admin' },
-              { role: 'ADMIN_PANITIA', label: 'Panitia' },
-              { role: 'PANITIA_DP', label: 'Pos DP' },
-              { role: 'JURI', label: 'Juri' },
-              { role: 'PESERTA', label: 'Peserta' },
-            ].map((r) => (
-              <button
-                key={r.role}
-                onClick={() => onSwitchRoleDemo(r.role)}
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '0.25rem 0.35rem',
-                  borderRadius: '4px',
-                  border: currentRole === r.role ? '1px solid var(--pub-coral)' : '1px solid rgba(255, 255, 255, 0.1)',
-                  backgroundColor: currentRole === r.role ? 'rgba(201, 75, 60, 0.25)' : 'rgba(255, 255, 255, 0.02)',
-                  color: currentRole === r.role ? '#FECACA' : '#CBD5E1',
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  fontWeight: currentRole === r.role ? 700 : 500,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Tombol Logout Pinned di Bawah Kiri (No Scroll Needed!) */}
         <button
           onClick={logout}

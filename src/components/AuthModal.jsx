@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { X, Shield, Lock, Mail, User, Building, Phone, KeyRound } from 'lucide-react';
+import { X, Lock, Mail, User, Building, Phone, KeyRound } from 'lucide-react';
+import kompasLogo from '../assets/kompas-logo.png';
 
 export default function AuthModal({ isOpen, onClose }) {
   const { login, loginWithJudgePin, register, error } = useAuth();
@@ -123,21 +124,19 @@ export default function AuthModal({ isOpen, onClose }) {
         </button>
 
         <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          <div
+          <img
+            src={kompasLogo}
+            alt="KOMPAS"
             style={{
-              width: '40px',
-              height: '40px',
-              backgroundColor: 'var(--crimson)',
-              color: '#FFFFFF',
-              borderRadius: '8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '0.5rem',
+              width: '44px',
+              height: '44px',
+              borderRadius: '11px',
+              display: 'inline-block',
+              objectFit: 'cover',
+              marginBottom: '0.65rem',
+              boxShadow: '0 4px 12px rgba(0, 22, 57, 0.2)',
             }}
-          >
-            <Shield size={24} />
-          </div>
+          />
           <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--deep-slate)' }}>
             {isRegister ? 'Registrasi Akun Pasukan' : 'Masuk ke Platform KOMPAS'}
           </h2>

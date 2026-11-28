@@ -54,6 +54,8 @@ export default function JuriVoiceNoteStep({
   const [isSendingFinal, setIsSendingFinal] = useState(false);
   const [sendError, setSendError] = useState('');
   const [isSent, setIsSent] = useState(false);
+  const [isAutoSent, setIsAutoSent] = useState(false);
+  const [saveNoteSuccess, setSaveNoteSuccess] = useState('');
 
   const mediaRecorderRef = useRef(null);
   const mediaStreamRef = useRef(null);
@@ -101,6 +103,7 @@ export default function JuriVoiceNoteStep({
       formData.append('teamName', team?.teamName || '');
       formData.append('schoolName', team?.school || '');
       formData.append('judgeCategory', judge?.category || '');
+      formData.append('autoSend', 'true');
       if (Array.isArray(markers) && markers.length > 0) {
         formData.append('abaAbaMarkers', JSON.stringify(markers));
       }
@@ -134,6 +137,9 @@ export default function JuriVoiceNoteStep({
       setRawTranscript(data.rawTranscript || '');
       setAiDraft(data.refinedText || data.rawTranscript || '');
       setUsedMarkers(Boolean(data.usedMarkers));
+      if (data.autoSent || data.status === 'SENT') {
+        setIsAutoSent(true);
+      }
       if (data.aiWarning) setAiWarning(data.aiWarning);
       if (data.audioUploadError) {
         setAiWarning((prev) =>
@@ -311,6 +317,20 @@ export default function JuriVoiceNoteStep({
       if (!res.ok || !data.success) {
         setSendError(data.message || 'Gagal mengirim evaluasi ke server.');
         setIsSendingFinal(false);
+        return;
+      }
+
+      if (isAutoSent) {
+        setSaveNoteSuccess('Perubahan ringkasan evaluasi berhasil diperbarui ke peserta.');
+        setIsSendingFinal(false);
+        setTimeout(() => {
+          onFinishFeedback({
+            feedbackId: data.feedback?.id || data.feedbackId || feedbackId,
+            feedbackText: finalText,
+            audioStorageUrl: data.feedback?.audioStorageUrl || data.audioStorageUrl || audioStorageUrl,
+            status: 'SENT',
+          });
+        }, 700);
         return;
       }
 
@@ -733,6 +753,38 @@ export default function JuriVoiceNoteStep({
             </div>
           )}
 
+          {isAutoSent && !isSent && (
+            <div
+              style={{
+                padding: '0.85rem 1rem',
+                borderRadius: '10px',
+                backgroundColor: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                color: '#065F46',
+                fontSize: '0.83rem',
+                lineHeight: 1.5,
+              }}
+            >
+              <strong>Terkirim Otomatis ke Peserta:</strong> Voice note dan ringkasan AI sudah langsung diteruskan ke akun peserta. Skor angka tetap terkunci menunggu publikasi Admin Panitia. Jika ada revisi teks di atas, klik <strong>Simpan Perubahan &amp; Selesai</strong>.
+            </div>
+          )}
+
+          {saveNoteSuccess && (
+            <div
+              style={{
+                padding: '0.75rem 1rem',
+                borderRadius: '10px',
+                backgroundColor: '#ECFDF5',
+                border: '1px solid #059669',
+                color: '#065F46',
+                fontWeight: 700,
+                fontSize: '0.83rem',
+              }}
+            >
+              {saveNoteSuccess}
+            </div>
+          )}
+
           {isSent && (
             <div
               style={{
@@ -760,15 +812,15 @@ export default function JuriVoiceNoteStep({
               onClick={() =>
                 onFinishFeedback({
                   feedbackId,
-                  feedbackText: '',
+                  feedbackText: isAutoSent ? aiDraft.trim() : '',
                   audioStorageUrl,
-                  status: 'SKIPPED',
+                  status: isAutoSent ? 'SENT' : 'SKIPPED',
                 })
               }
               disabled={isSent || isSendingFinal}
               className="juri-voice-secondary-btn"
             >
-              Lewati & Kembali
+              {isAutoSent ? 'Selesai & Kembali' : 'Lewati & Kembali'}
             </button>
           ) : (
             <button
@@ -781,7 +833,17 @@ export default function JuriVoiceNoteStep({
             </button>
           )}
 
-          {countdown !== null ? (
+          {isAutoSent ? (
+            <button
+              type="button"
+              onClick={executeFinalSend}
+              disabled={isSent || isProcessingAi || isSendingFinal || isRecording}
+              className="juri-voice-primary-btn"
+            >
+              {isSendingFinal && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />}
+              <span>{isSendingFinal ? 'Menyimpan...' : 'Simpan Perubahan & Selesai'}</span>
+            </button>
+          ) : countdown !== null ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <div
                 className="tabular-nums"

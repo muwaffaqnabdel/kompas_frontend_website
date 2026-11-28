@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search } from 'lucide-react';
+import { TableRowsSkeleton } from '../../common/Skeleton';
 
 export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] }) {
   const [admins, setAdmins] = useState([]);
@@ -153,11 +154,7 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--pub-muted)' }}>
-                  Memuat data akun Admin Panitia...
-                </td>
-              </tr>
+              <TableRowsSkeleton rows={4} cols={5} />
             ) : filteredAdmins.length === 0 ? (
               <tr>
                 <td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--pub-muted)' }}>

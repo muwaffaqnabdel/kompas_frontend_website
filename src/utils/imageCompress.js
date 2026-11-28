@@ -83,3 +83,33 @@ export async function compressPasFoto(
   }
 }
 
+/**
+ * Kompresi otomatis berkas berbentuk foto/scan gambar (JPG/PNG/WebP) agar upload jauh lebih cepat
+ * namun teks dokumen tetap tajam dan mudah dibaca (maks 1800px, target ~350 KB).
+ * File non-gambar (PDF, DOC, DOCX) langsung dikembalikan tanpa diubah.
+ */
+export async function compressDocumentImageIfNeeded(
+  file,
+  { maxDim = 1800, minSizeToCompress = 320 * 1024, maxTargetBytes = 420 * 1024 } = {}
+) {
+  if (!file) return file;
+  const type = String(file.type || '').toLowerCase();
+  const isCompressibleImage =
+    type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png' || type === 'image/webp';
+  if (!isCompressibleImage || file.size <= minSizeToCompress) {
+    return file;
+  }
+
+  try {
+    const res = await compressPasFoto(file, {
+      maxWidth: maxDim,
+      maxHeight: maxDim,
+      initialQuality: 0.84,
+      maxTargetBytes,
+    });
+    return res.file && res.file.size < file.size ? res.file : file;
+  } catch {
+    return file;
+  }
+}
+

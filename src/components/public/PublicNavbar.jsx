@@ -44,22 +44,34 @@ export default function PublicNavbar({ onOpenAuth }) {
         {/* Brand Logo */}
           <Link
             to="/"
-            style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', border: 'none', outline: 'none' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none', border: 'none', outline: 'none' }}
             aria-label="KOMPAS Beranda"
           >
             <img
               src={kompasLogo}
               alt="KOMPAS"
               style={{
-                height: '38px',
-                width: 'auto',
+                width: '36px',
+                height: '36px',
+                borderRadius: '9px',
                 display: 'block',
-                objectFit: 'contain',
+                objectFit: 'cover',
                 border: 'none',
                 outline: 'none',
-                boxShadow: 'none',
+                boxShadow: '0 2px 8px rgba(0, 22, 57, 0.18)',
               }}
             />
+            <span
+              style={{
+                fontFamily: 'var(--font-heading)',
+                fontSize: '1.25rem',
+                fontWeight: 800,
+                color: 'var(--pub-ink)',
+                letterSpacing: '-0.025em',
+              }}
+            >
+              KOMPAS<span style={{ color: 'var(--pub-coral)' }}>.</span>
+            </span>
           </Link>
 
           {/* Desktop Navigation Links */}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Loader2, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { ResultsSkeleton } from '../../common/Skeleton';
 
 function formatDateTimeId(val) {
   if (!val) return '';
@@ -124,12 +125,7 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
   }
 
   if (loading) {
-    return (
-      <div style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--pub-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
-        <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
-        <span style={{ fontSize: '0.85rem' }}>Memuat hasil penilaian & evaluasi Dewan Juri...</span>
-      </div>
-    );
+    return <ResultsSkeleton />;
   }
 
   if (error) {
@@ -186,7 +182,7 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
           }}
         >
           Belum ada catatan evaluasi atau rekaman suara resmi yang dikirimkan oleh Dewan Juri untuk tim{' '}
-          <strong style={{ color: 'var(--pub-ink)' }}>{participant.teamName}</strong>. Setelah Juri menyetujui evaluasi suara (countdown 5 detik), rekaman asli dan ringkasan AI akan otomatis muncul di sini.
+          <strong style={{ color: 'var(--pub-ink)' }}>{participant.teamName}</strong>. Begitu Juri selesai menilai dan menekan submit, voice note dan ringkasan AI akan otomatis langsung tampil di sini.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -198,45 +194,40 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                 border: '1px solid #FECACA',
                 borderLeft: '4px solid #DC2626',
                 borderRadius: '12px',
-                padding: '1.15rem 1.25rem',
+                padding: '1.1rem 1.25rem',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.8rem',
+                gap: '0.75rem',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div>
-                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0F172A' }}>
-                    {fb.judgeName}
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '0.1rem' }}>
-                    {fb.judgeRole}
-                    {fb.judgeInstitution ? ` · ${fb.judgeInstitution}` : ''}
-                  </div>
+              {/* Baris 1: Juri [Spesialisasi] : [Nama Juri] */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+                <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0F172A' }}>
+                  {fb.judgeDisplayHeader || `Juri : ${fb.judgeName}`}
                 </div>
                 {fb.sentAt && (
                   <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>
-                    Dikirim: {formatDateTimeId(fb.sentAt)}
+                    {formatDateTimeId(fb.sentAt)}
                   </span>
                 )}
               </div>
 
-              {/* Pemutar Audio Asli Rekaman Juri */}
+              {/* Baris 2: Voice Note Asli Juri */}
               {fb.audioStorageUrl && (
                 <div
                   style={{
                     backgroundColor: '#FFFFFF',
                     border: '1px solid #E2E8F0',
                     borderRadius: '10px',
-                    padding: '0.75rem 0.9rem',
+                    padding: '0.7rem 0.85rem',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.45rem',
+                    gap: '0.4rem',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#B91C1C' }}>
-                      Rekaman Suara Asli Dewan Juri
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#B91C1C' }}>
+                      Voice Note Juri
                     </span>
                     <a
                       href={fb.audioStorageUrl}
@@ -261,21 +252,29 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                 </div>
               )}
 
-              {/* Ringkasan Evaluasi Resmi (AI + Ditinjau Juri) */}
+              {/* Baris 3: Ringkasan AI */}
               {fb.refinedText && (
                 <div
                   style={{
                     backgroundColor: '#FFFFFF',
                     border: '1px solid #F1F5F9',
                     borderRadius: '10px',
-                    padding: '0.9rem 1rem',
-                    fontSize: '0.86rem',
-                    lineHeight: 1.65,
-                    color: '#1E293B',
-                    whiteSpace: 'pre-line',
+                    padding: '0.85rem 1rem',
                   }}
                 >
-                  {fb.refinedText}
+                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.35rem' }}>
+                    Ringkasan AI
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.86rem',
+                      lineHeight: 1.65,
+                      color: '#1E293B',
+                      whiteSpace: 'pre-line',
+                    }}
+                  >
+                    {fb.refinedText}
+                  </div>
                 </div>
               )}
             </div>

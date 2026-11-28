@@ -14,6 +14,7 @@ import AdminPanitiaDocRequirements from './admin-panitia/AdminPanitiaDocRequirem
 import AdminPanitiaTechnicalMeeting from './admin-panitia/AdminPanitiaTechnicalMeeting';
 import AdminPanitiaResults from './admin-panitia/AdminPanitiaResults';
 import { getStoredBanner, saveStoredBanner } from '../../data/publicEvents';
+import { DashboardSkeleton } from '../common/Skeleton';
 
 export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
   const { user } = useAuth();
@@ -125,6 +126,10 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
     const timer = setTimeout(() => setNotification(null), 4000);
     return () => clearTimeout(timer);
   }, [notification]);
+
+  if (loading && !currentEvent) {
+    return <DashboardSkeleton maxWidth="100%" />;
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', fontFamily: 'var(--font-sans)', position: 'relative' }}>
@@ -376,6 +381,7 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
       {activeTab === 'results' && (
         <AdminPanitiaResults
           currentEvent={currentEvent}
+          onPublishChanged={() => selectedEventId && fetchEventDetail(selectedEventId)}
         />
       )}
     </div>

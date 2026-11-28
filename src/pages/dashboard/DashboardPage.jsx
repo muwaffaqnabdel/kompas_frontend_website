@@ -48,6 +48,21 @@ export default function DashboardPage() {
     setMobileMenuOpen(false);
   };
 
+  const handleOpenNotification = (item) => {
+    if (item?.participantId) {
+      try {
+        sessionStorage.setItem('kompas_peserta_selected_reg_id', item.participantId);
+        window.dispatchEvent(
+          new CustomEvent('kompas_peserta_select_reg', { detail: { participantId: item.participantId } })
+        );
+      } catch {}
+    }
+    if (item?.targetTab) {
+      setActiveTab(item.targetTab);
+    }
+    setMobileMenuOpen(false);
+  };
+
   const renderActiveView = () => {
     switch (currentRole) {
       case 'SUPER_ADMIN':
@@ -76,7 +91,12 @@ export default function DashboardPage() {
       }}
     >
       {/* Topbar Navigation */}
-      <Topbar onOpenAuth={() => setAuthModalOpen(true)} onSelectRoleDemo={handleSwitchRoleDemo} />
+      <Topbar
+        currentRole={currentRole}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSelectRoleDemo={handleSwitchRoleDemo}
+        onOpenNotification={handleOpenNotification}
+      />
 
       {/* Mobile Menu Bar (hanya muncul di layar HP/Android < 768px) */}
       <div className="dash-mobile-bar">

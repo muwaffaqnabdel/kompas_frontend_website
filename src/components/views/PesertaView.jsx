@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AlertCircle, Loader2, Bell, X } from 'lucide-react';
+import { AlertCircle, Bell, X } from 'lucide-react';
+import { DashboardSkeleton } from '../common/Skeleton';
 import PesertaHero from './peserta/PesertaHero';
 import PesertaMetrics from './peserta/PesertaMetrics';
 import PesertaLiveDPTracker from './peserta/PesertaLiveDPTracker';
@@ -166,6 +167,17 @@ function triggerPhoneVibration(pattern) {
         if (selectedRegId) sessionStorage.setItem(SESSION_SELECTED_REG_KEY, selectedRegId);
       } catch { }
     }, [selectedRegId]);
+
+    useEffect(() => {
+      const handleExternalSelectReg = (evt) => {
+        const targetId = evt?.detail?.participantId;
+        if (targetId) {
+          setSelectedRegId(targetId);
+        }
+      };
+      window.addEventListener('kompas_peserta_select_reg', handleExternalSelectReg);
+      return () => window.removeEventListener('kompas_peserta_select_reg', handleExternalSelectReg);
+    }, []);
 
     const activeRegistration =
       registrations.find((r) => r.id === selectedRegId) || registrations[0] || null;
@@ -720,12 +732,7 @@ function triggerPhoneVibration(pattern) {
       };
 
       if (loadingPortal) {
-        return (
-          <div style={{ padding: '4rem 1rem', textAlign: 'center', color: 'var(--pub-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
-            <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontSize: '0.85rem' }}>Memuat portal kontingen peserta...</span>
-          </div>
-        );
+        return <DashboardSkeleton maxWidth="1000px" />;
       }
 
       // Banner login jika membuka tab profil/daftar dalam mode demo belum login

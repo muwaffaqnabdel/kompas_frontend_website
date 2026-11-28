@@ -57,8 +57,8 @@ self.addEventListener('push', (event) => {
 
       const options = {
         body: payload.body,
-        icon: '/favicon.svg',
-        badge: '/favicon.svg',
+        icon: '/kompas-icon.png',
+        badge: '/kompas-icon.png',
         tag: payload.tag || 'kompas-dp-push',
         renotify: true,
         requireInteraction: payload.dpOrder === 1 || Boolean(payload.requireInteraction),

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, X, ExternalLink, Loader2, User } from 'lucide-react';
+import { TableSkeleton } from '../../common/Skeleton';
 
 const STATUS_META = {
   DRAFT: { label: 'Draft', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
@@ -370,10 +371,7 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
 
         {/* Table Content */}
         {loading ? (
-          <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--pub-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-            <Loader2 size={22} style={{ animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontSize: '0.84rem' }}>Memuat data pendaftar dari Supabase...</span>
-          </div>
+          <TableSkeleton rows={5} showKpis={false} />
         ) : error ? (
           <div style={{ padding: '1rem', borderRadius: '10px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '0.84rem' }}>
             {error}

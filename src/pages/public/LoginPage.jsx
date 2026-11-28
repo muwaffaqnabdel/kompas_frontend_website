@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Shield, Lock, Mail, ArrowRight, User, Building, ArrowLeft, KeyRound } from 'lucide-react';
+import { Lock, Mail, ArrowRight, User, Building, ArrowLeft, KeyRound } from 'lucide-react';
+import kompasLogo from '../../assets/kompas-logo.png';
 
 export default function LoginPage() {
   const { login, loginWithJudgePin, register, error } = useAuth();
@@ -103,22 +104,19 @@ export default function LoginPage() {
       >
         {/* Top Brand & Title */}
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div
+          <img
+            src={kompasLogo}
+            alt="KOMPAS"
             style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--pub-coral)',
-              color: '#FFFFFF',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '0.75rem',
-              boxShadow: '0 4px 12px rgba(201, 75, 60, 0.3)',
+              width: '50px',
+              height: '50px',
+              borderRadius: '12px',
+              display: 'inline-block',
+              objectFit: 'cover',
+              marginBottom: '0.85rem',
+              boxShadow: '0 4px 14px rgba(0, 22, 57, 0.22)',
             }}
-          >
-            <Shield size={22} strokeWidth={2.4} />
-          </div>
+          />
           <h1 className="pub-heading" style={{ fontSize: '1.65rem', color: 'var(--pub-ink)' }}>
             {isRegister ? 'Registrasi Kontingen' : 'Masuk ke KOMPAS'}
           </h1>

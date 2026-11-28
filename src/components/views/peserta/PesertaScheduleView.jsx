@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Copy, Check, ExternalLink, Download, Loader2 } from 'lucide-react';
+import { Copy, Check, ExternalLink, Download } from 'lucide-react';
+import { ScheduleSkeleton } from '../../common/Skeleton';
 
 function formatDateLong(val) {
   if (!val) return '-';
@@ -217,10 +218,7 @@ export default function PesertaScheduleView({ activeRegistration = null, onGoToE
         </div>
 
         {loading ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--pub-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-            <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontSize: '0.83rem' }}>Memuat jadwal Technical Meeting...</span>
-          </div>
+          <ScheduleSkeleton />
         ) : !meetingInfo ? (
           <div
             style={{

@@ -25,6 +25,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import JuriStepScoring from './juri/JuriStepScoring';
 import JuriVoiceNoteStep from './juri/JuriVoiceNoteStep';
+import { SessionCardSkeleton, TableRowsSkeleton } from '../common/Skeleton';
 
 // 10 Aba-Aba Baku Standar LKBB Paskibra dengan opsi nilai 8-22 (sesuai gambar user)
 export const DEFAULT_ABA_ABA_LIST = [
@@ -581,36 +582,7 @@ export default function JuriView() {
   // GERBANG AUTENTIKASI & OTORISASI DEWAN JURI
   // ==========================================
   if (sessionState === 'LOADING') {
-    return (
-      <div
-        style={{
-          maxWidth: '560px',
-          margin: '3rem auto',
-          backgroundColor: 'var(--pub-surface)',
-          borderRadius: '16px',
-          padding: '2.5rem 2rem',
-          border: '1px solid var(--pub-line)',
-          boxShadow: 'var(--pub-shadow-card)',
-          textAlign: 'center',
-          fontFamily: 'var(--font-sans)',
-        }}
-      >
-        <Loader2
-          size={32}
-          style={{
-            color: 'var(--pub-coral)',
-            margin: '0 auto 0.85rem',
-            animation: 'spin 1s linear infinite',
-          }}
-        />
-        <h3 style={{ margin: '0 0 0.35rem 0', fontSize: '1.1rem', fontWeight: 800, color: 'var(--pub-ink)' }}>
-          Memverifikasi Sesi Dewan Juri...
-        </h3>
-        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--pub-muted)' }}>
-          Memeriksa hak akses dan penugasan event aktif Anda.
-        </p>
-      </div>
-    );
+    return <SessionCardSkeleton />;
   }
 
   if (sessionState !== 'AUTHENTICATED' || !activeJudge) {
@@ -1126,14 +1098,7 @@ export default function JuriView() {
             </thead>
             <tbody>
               {participantsLoading ? (
-                <tr>
-                  <td colSpan={6} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--pub-muted)' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                      <Loader2 size={18} style={{ color: 'var(--pub-coral)', animation: 'spin 1s linear infinite' }} />
-                      <span>Memuat daftar peserta dari server...</span>
-                    </div>
-                  </td>
-                </tr>
+                <TableRowsSkeleton rows={5} cols={6} />
               ) : participantsError ? (
                 <tr>
                   <td colSpan={6} style={{ padding: '2rem 1rem', textAlign: 'center' }}>

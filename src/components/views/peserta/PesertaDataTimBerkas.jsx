@@ -18,6 +18,45 @@ import {
   Calendar,
   X,
 } from 'lucide-react';
+import { compressDocumentImageIfNeeded } from '../../../utils/imageCompress';
+
+function formatBytesUi(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function putFileWithProgress(signedUrl, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', signedUrl, true);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.setRequestHeader('x-upsert', 'true');
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        onProgress(Math.round((evt.loaded / evt.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(new Error(`Storage upload gagal (HTTP ${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Koneksi langsung ke storage gagal.'));
+    xhr.ontimeout = () => reject(new Error('Upload ke storage timeout.'));
+    xhr.timeout = 60000;
+    xhr.send(file);
+  });
+}
+
+function recomputeDocsSummary(docsList) {
+  const total = docsList.length;
+  const uploaded = docsList.filter((d) => d.status !== 'EMPTY').length;
+  const verified = docsList.filter((d) => d.status === 'VERIFIED').length;
+  const rejected = docsList.filter((d) => d.status === 'REJECTED').length;
+  return { total, uploaded, verified, rejected };
+}
 
 const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'OFFICIAL'];
 
@@ -32,6 +71,7 @@ export default function PesertaDataTimBerkas({
   const [teamName, setTeamName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [uploadingReqId, setUploadingReqId] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState({ percent: 0, label: '' });
   const [savingTeam, setSavingTeam] = useState(false);
   const [submittingAll, setSubmittingAll] = useState(false);
   const [toast, setToast] = useState(null);
@@ -116,33 +156,144 @@ export default function PesertaDataTimBerkas({
   const documents = Array.isArray(activeRegistration.documents) ? activeRegistration.documents : [];
   const profileMembers = Array.isArray(profileData?.members) ? profileData.members : [];
 
-  const handleDocUpload = async (docReq, file) => {
-    if (!file) return;
-    setUploadingReqId(docReq.requirementId);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('requirementId', docReq.requirementId);
-      fd.append('docType', docReq.title);
+  const applyLocalDocumentUpdate = (requirementId, savedDoc) => {
+    const updatedDocs = documents.map((d) => {
+      if (d.requirementId !== requirementId) return d;
+      if (!savedDoc) {
+        return {
+          ...d,
+          documentId: null,
+          fileName: null,
+          fileSize: null,
+          fileUrl: null,
+          status: 'EMPTY',
+          rejectionNote: '',
+          uploadedAt: null,
+        };
+      }
+      return {
+        ...d,
+        documentId: savedDoc.documentId || d.documentId,
+        fileName: savedDoc.fileName,
+        fileSize: savedDoc.fileSize,
+        fileUrl: savedDoc.fileUrl,
+        status: savedDoc.status === 'APPROVED' ? 'VERIFIED' : savedDoc.status || 'PENDING',
+        rejectionNote: savedDoc.rejectionNote || '',
+        uploadedAt: savedDoc.uploadedAt || new Date().toISOString(),
+      };
+    });
 
-      const res = await fetch(
-        `/api/peserta/registrations/${encodeURIComponent(activeRegistration.id)}/documents`,
-        {
+    const nextReg = {
+      ...activeRegistration,
+      documents: updatedDocs,
+      docsSummary: recomputeDocsSummary(updatedDocs),
+    };
+    onRegistrationUpdated && onRegistrationUpdated(nextReg);
+  };
+
+  const handleDocUpload = async (docReq, rawFile) => {
+    if (!rawFile) return;
+    if (rawFile.size > 12 * 1024 * 1024) {
+      showToast('error', 'Ukuran berkas melebihi batas maksimal 12 MB.');
+      return;
+    }
+
+    setUploadingReqId(docReq.requirementId);
+    setUploadProgress({ percent: 5, label: 'Memproses file...' });
+
+    try {
+      // 1. Kompresi otomatis jika file adalah foto/gambar besar (JPG/PNG/WebP)
+      const file = await compressDocumentImageIfNeeded(rawFile);
+      const regIdEnc = encodeURIComponent(activeRegistration.id);
+      let savedDoc = null;
+
+      // 2. Jalur Cepat: Direct Signed Upload langsung dari Browser -> Supabase Storage
+      try {
+        setUploadProgress({ percent: 12, label: 'Menyiapkan jalur cepat...' });
+        const signRes = await fetch(
+          `/api/peserta/registrations/${regIdEnc}/documents/signed-url`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              requirementId: docReq.requirementId,
+              docType: docReq.title,
+              fileName: file.name,
+              fileSizeBytes: file.size,
+            }),
+          }
+        );
+        const signJson = await signRes.json();
+
+        if (signRes.ok && signJson.success && signJson.signedUrl) {
+          setUploadProgress({ percent: 18, label: 'Mengunggah langsung...' });
+          await putFileWithProgress(signJson.signedUrl, file, (pct) => {
+            const mapped = Math.min(90, 18 + Math.round(pct * 0.72));
+            setUploadProgress({ percent: mapped, label: `Mengunggah ${pct}%` });
+          });
+
+          setUploadProgress({ percent: 94, label: 'Menyimpan data...' });
+          const confirmRes = await fetch(
+            `/api/peserta/registrations/${regIdEnc}/documents`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                requirementId: docReq.requirementId,
+                docType: docReq.title,
+                fileName: file.name,
+                fileSize: formatBytesUi(file.size),
+                fileSizeBytes: file.size,
+                fileUrl: signJson.fileUrl,
+                storagePath: signJson.storagePath,
+              }),
+            }
+          );
+          const confirmJson = await confirmRes.json();
+          if (!confirmRes.ok || !confirmJson.success) {
+            throw new Error(confirmJson.message || 'Gagal menyimpan metadata berkas.');
+          }
+          savedDoc = confirmJson.document || null;
+          if (!savedDoc && confirmJson.registration) {
+            onRegistrationUpdated && onRegistrationUpdated(confirmJson.registration);
+          }
+        }
+      } catch (directErr) {
+        // 3. Fallback otomatis ke multipart jika direct upload terblokir jaringan
+        console.warn('[Direct Upload Fallback]', directErr?.message);
+        setUploadProgress({ percent: 40, label: 'Mengunggah via server...' });
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('requirementId', docReq.requirementId);
+        fd.append('docType', docReq.title);
+
+        const res = await fetch(`/api/peserta/registrations/${regIdEnc}/documents`, {
           method: 'POST',
           credentials: 'include',
           body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Gagal mengunggah berkas.');
         }
-      );
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal mengunggah berkas.');
+        savedDoc = data.document || null;
+        if (!savedDoc && data.registration) {
+          onRegistrationUpdated && onRegistrationUpdated(data.registration);
+        }
       }
-      showToast('success', `Berkas "${file.name}" berhasil diunggah.`);
-      onRegistrationUpdated && onRegistrationUpdated(data.registration);
+
+      setUploadProgress({ percent: 100, label: 'Selesai' });
+      if (savedDoc) {
+        applyLocalDocumentUpdate(docReq.requirementId, savedDoc);
+      }
+      showToast('success', `Berkas "${file.name}" (${formatBytesUi(file.size)}) berhasil diunggah.`);
     } catch (err) {
-      showToast('error', err.message);
+      showToast('error', err.message || 'Gagal mengunggah berkas.');
     } finally {
       setUploadingReqId(null);
+      setUploadProgress({ percent: 0, label: '' });
     }
   };
 
@@ -150,6 +301,7 @@ export default function PesertaDataTimBerkas({
     if (!docReq.documentId) return;
     if (!window.confirm(`Hapus berkas "${docReq.fileName}"?`)) return;
     setUploadingReqId(docReq.requirementId);
+    setUploadProgress({ percent: 50, label: 'Menghapus...' });
     try {
       const res = await fetch(
         `/api/peserta/registrations/${encodeURIComponent(activeRegistration.id)}/documents?documentId=${encodeURIComponent(docReq.documentId)}`,
@@ -163,11 +315,16 @@ export default function PesertaDataTimBerkas({
         throw new Error(data.message || 'Gagal menghapus berkas.');
       }
       showToast('success', 'Berkas telah dihapus.');
-      onRegistrationUpdated && onRegistrationUpdated(data.registration);
+      if (data.registration) {
+        onRegistrationUpdated && onRegistrationUpdated(data.registration);
+      } else {
+        applyLocalDocumentUpdate(docReq.requirementId, null);
+      }
     } catch (err) {
       showToast('error', err.message);
     } finally {
       setUploadingReqId(null);
+      setUploadProgress({ percent: 0, label: '' });
     }
   };
 
@@ -431,6 +588,25 @@ export default function PesertaDataTimBerkas({
                   {doc.rejectionNote && (
                     <div style={{ marginTop: '0.4rem', fontSize: '0.76rem', color: '#991B1B', fontWeight: 600 }}>
                       Catatan Panitia: {doc.rejectionNote}
+                    </div>
+                  )}
+                  {isUploading && (
+                    <div style={{ marginTop: '0.55rem', maxWidth: '320px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', fontWeight: 700, color: '#C94B3C', marginBottom: '0.25rem' }}>
+                        <span>{uploadProgress.label || 'Mengunggah...'}</span>
+                        <span className="tabular-nums">{uploadProgress.percent}%</span>
+                      </div>
+                      <div style={{ height: '6px', backgroundColor: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${uploadProgress.percent}%`,
+                            height: '100%',
+                            backgroundColor: '#C94B3C',
+                            borderRadius: '999px',
+                            transition: 'width 0.18s ease',
+                          }}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>

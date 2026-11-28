@@ -18,6 +18,7 @@ import SuperAdminAuditLog from './super-admin/SuperAdminAuditLog';
 import CreateEventModal from './super-admin/modals/CreateEventModal';
 import AssignAdminModal from './super-admin/modals/AssignAdminModal';
 import ControlEventModal from './super-admin/modals/ControlEventModal';
+import { DashboardSkeleton, TableSkeleton } from '../common/Skeleton';
 
 export default function SuperAdminView({ activeTab = 'overview' }) {
   const [loading, setLoading] = useState(true);
@@ -537,24 +538,32 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
 
       {/* TAB: GLOBAL OVERVIEW (Statistik & Visual Charts Analytics) */}
       {activeTab === 'overview' && (
-        <>
-          <SuperAdminStats stats={stats} events={events} />
-          <SuperAdminOverviewCharts events={events} stats={stats} />
-          <SuperAdminAuditLog auditLogs={auditLogs} />
-        </>
+        loading && events.length === 0 ? (
+          <DashboardSkeleton maxWidth="100%" />
+        ) : (
+          <>
+            <SuperAdminStats stats={stats} events={events} />
+            <SuperAdminOverviewCharts events={events} stats={stats} />
+            <SuperAdminAuditLog auditLogs={auditLogs} />
+          </>
+        )
       )}
 
       {/* TAB: DAFTAR SELURUH EVENT (Tabel Matriks Kontrol & Operasional) */}
       {activeTab === 'events' && (
-        <SuperAdminEventTable
-          events={events}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          onOpenAssignModal={handleOpenAssignModal}
-          onOpenControlModal={handleOpenControlModal}
-        />
+        loading && events.length === 0 ? (
+          <TableSkeleton rows={5} showKpis={false} />
+        ) : (
+          <SuperAdminEventTable
+            events={events}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            onOpenAssignModal={handleOpenAssignModal}
+            onOpenControlModal={handleOpenControlModal}
+          />
+        )
       )}
 
       {/* TAB: ADMIN PANITIA (Daftar Akun Pengelola & Penugasan Event) */}

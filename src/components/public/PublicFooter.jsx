@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, ArrowUpRight, Heart } from 'lucide-react';
+import { ArrowUpRight, Heart } from 'lucide-react';
+import kompasLogo from '../../assets/kompas-logo.png';
 
 export default function PublicFooter() {
   return (
@@ -27,20 +28,18 @@ export default function PublicFooter() {
           {/* Brand Column */}
           <div style={{ maxWidth: '320px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
-              <div
+              <img
+                src={kompasLogo}
+                alt="KOMPAS"
                 style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '7px',
-                  backgroundColor: 'var(--pub-coral)',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '8px',
+                  display: 'block',
+                  objectFit: 'cover',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
                 }}
-              >
-                <Shield size={18} strokeWidth={2.4} />
-              </div>
+              />
               <span
                 style={{
                   fontFamily: 'var(--font-heading)',

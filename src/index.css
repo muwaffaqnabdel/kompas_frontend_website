@@ -469,6 +469,41 @@ body {
   animation: pubPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Global Spinner & Skeleton Shimmer Animations */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes kompasShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.kompas-skeleton {
+  display: block;
+  background: linear-gradient(90deg, #ECE6DC 25%, #F8F5EF 50%, #ECE6DC 75%);
+  background-size: 200% 100%;
+  animation: kompasShimmer 1.35s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kompas-skeleton {
+    animation: none;
+    background: #ECE6DC;
+  }
+}
+
 /* 2x2 Quadrant Grid (Strictly 2 columns on desktop/tablet) */
 .pub-quadrant-grid {
   display: grid;

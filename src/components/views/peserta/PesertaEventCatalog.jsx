@@ -12,6 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { getStoredBanner, getStoredPublicEvents } from '../../../data/publicEvents';
+import { CardGridSkeleton } from '../../common/Skeleton';
 
 function resolveEventBanner(ev, publicEventsCache = []) {
   if (!ev) return null;
@@ -272,10 +273,7 @@ export default function PesertaEventCatalog({
 
       {/* Content */}
       {loading ? (
-        <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--pub-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
-          <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
-          <span style={{ fontSize: '0.85rem' }}>Memuat daftar seluruh event KOMPAS...</span>
-        </div>
+        <CardGridSkeleton count={3} />
       ) : error ? (
         <div style={{ padding: '1rem 1.25rem', borderRadius: '12px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <AlertCircle size={18} />

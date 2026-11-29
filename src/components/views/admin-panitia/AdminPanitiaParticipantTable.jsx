@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, X, ExternalLink, Loader2, User } from 'lucide-react';
 import { TableSkeleton } from '../../common/Skeleton';
+import DocumentPreviewModal from '../../common/DocumentPreviewModal';
 
 const STATUS_META = {
   DRAFT: { label: 'Draft', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
@@ -40,6 +41,7 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
   const [docDrafts, setDocDrafts] = useState({}); // { [documentId]: { status, rejectionNote } }
   const [generalRevisionNote, setGeneralRevisionNote] = useState('');
   const [savingVerify, setSavingVerify] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   // Modal Atur Nomor Urut & Jam Tampil
   const [scheduleTeam, setScheduleTeam] = useState(null);
@@ -591,15 +593,32 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                                 <span>{doc.fileName}</span>
                                 {doc.fileSize && <span style={{ color: '#64748B' }}>({doc.fileSize})</span>}
                                 {doc.fileUrl && (
-                                  <a
-                                    href={doc.fileUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    style={{ color: 'var(--pub-teal)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewDoc({
+                                        title: doc.title,
+                                        fileName: doc.fileName,
+                                        fileSize: doc.fileSize,
+                                        fileUrl: doc.fileUrl,
+                                      })
+                                    }
+                                    style={{
+                                      background: 'none',
+                                      border: 'none',
+                                      padding: 0,
+                                      color: 'var(--pub-teal)',
+                                      fontWeight: 700,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.2rem',
+                                      cursor: 'pointer',
+                                      fontSize: 'inherit',
+                                    }}
                                   >
-                                    <span>Buka File</span>
+                                    <span>Lihat File</span>
                                     <ExternalLink size={12} />
-                                  </a>
+                                  </button>
                                 )}
                               </div>
                             ) : (
@@ -744,53 +763,85 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
             </div>
 
             {/* Footer Aksi */}
-            <div style={{ padding: '1rem 1.4rem', borderTop: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <button
-                type="button"
-                disabled={savingVerify}
-                onClick={() => handleSaveVerification('REVISION_REQUIRED')}
-                style={{
-                  padding: '0.55rem 1rem',
-                  borderRadius: '9px',
-                  border: '1px solid #FCA5A5',
-                  backgroundColor: '#FEF2F2',
-                  color: '#B91C1C',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                Kirim Permintaan Revisi
-              </button>
-
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  disabled={savingVerify}
-                  onClick={() => setInspectTeam(null)}
-                  style={{ padding: '0.55rem 1rem', borderRadius: '9px', border: '1px solid #CBD5E1', backgroundColor: '#FFFFFF', color: '#475569', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  Tutup
-                </button>
-                <button
-                  type="button"
-                  disabled={savingVerify}
-                  onClick={() => handleSaveVerification('VALIDATED')}
+            {(() => {
+              const hasRejectedDoc = Object.values(docDrafts).some((d) => d?.status === 'REJECTED');
+              return (
+                <div
                   style={{
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '9px',
-                    border: 'none',
-                    backgroundColor: '#0D9488',
-                    color: '#FFFFFF',
-                    fontSize: '0.82rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
+                    padding: '1rem 1.4rem',
+                    borderTop: '1px solid #E2E8F0',
+                    backgroundColor: '#F8FAFC',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.6rem',
                   }}
                 >
-                  {savingVerify ? 'Menyimpan...' : 'Validasi & Loloskan Kontingen'}
-                </button>
-              </div>
-            </div>
+                  <button
+                    type="button"
+                    disabled={savingVerify}
+                    onClick={() => setInspectTeam(null)}
+                    style={{
+                      padding: '0.55rem 1rem',
+                      borderRadius: '9px',
+                      border: '1px solid #CBD5E1',
+                      backgroundColor: '#FFFFFF',
+                      color: '#475569',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Tutup
+                  </button>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={savingVerify}
+                      onClick={() => handleSaveVerification('REVISION_REQUIRED')}
+                      style={{
+                        padding: '0.55rem 1.1rem',
+                        borderRadius: '9px',
+                        border: hasRejectedDoc ? 'none' : '1px solid #FCA5A5',
+                        backgroundColor: hasRejectedDoc ? '#DC2626' : '#FEF2F2',
+                        color: hasRejectedDoc ? '#FFFFFF' : '#B91C1C',
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
+                        cursor: savingVerify ? 'wait' : 'pointer',
+                        boxShadow: hasRejectedDoc ? '0 3px 10px rgba(220, 38, 38, 0.28)' : 'none',
+                      }}
+                    >
+                      {savingVerify ? 'Mengirim...' : 'Kirim Revisi'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={savingVerify || hasRejectedDoc}
+                      onClick={() => handleSaveVerification('VALIDATED')}
+                      title={
+                        hasRejectedDoc
+                          ? 'Masih ada berkas yang ditandai Minta Revisi. Gunakan tombol Kirim Revisi atau ubah semua berkas menjadi Setujui.'
+                          : 'Setujui seluruh berkas dan nyatakan kontingen tervalidasi'
+                      }
+                      style={{
+                        padding: '0.55rem 1.25rem',
+                        borderRadius: '9px',
+                        border: 'none',
+                        backgroundColor: hasRejectedDoc ? '#CBD5E1' : '#0D9488',
+                        color: hasRejectedDoc ? '#64748B' : '#FFFFFF',
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
+                        cursor: savingVerify || hasRejectedDoc ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {savingVerify ? 'Menyimpan...' : 'Tervalidasi'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -884,6 +935,9 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
           </form>
         </div>
       )}
+
+      {/* Modal Pratinjau Dokumen Universal (PDF, Gambar, DOCX/XLSX/PPTX tanpa download) */}
+      <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }

@@ -43,10 +43,12 @@ const POS_CONFIG = [
 export default function PanitiaDPHeader({
   posIndex = 1,
   onSelectPos,
-  eventId = '08007fe4-8f16-4324-b815-2cb8ead844af',
+  eventId = '',
+  events = [],
+  canSwitchEvent = true,
   onSelectEvent,
-  eventName = 'LKBB Nasional 2026',
-  operatorName = 'Budi Santoso',
+  eventName = 'Event Lomba',
+  operatorName = 'Petugas Pos DP',
   targetDpCapacity = 'AVAILABLE',
   onToggleTargetCapacity,
   onResetFlow,
@@ -173,24 +175,44 @@ export default function PanitiaDPHeader({
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--pub-muted)' }}>
               EVENT:
             </span>
-            <select
-              value={eventId}
-              onChange={(e) => onSelectEvent && onSelectEvent(e.target.value)}
-              style={{
-                fontSize: '0.8125rem',
-                fontWeight: 700,
-                padding: '0.35rem 0.75rem',
-                borderRadius: '8px',
-                border: '1.5px solid var(--pub-coral)',
-                backgroundColor: '#FFFFFF',
-                color: 'var(--pub-ink)',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-sans)',
-              }}
-            >
-              <option value="08007fe4-8f16-4324-b815-2cb8ead844af">LKBB Nasional 2026</option>
-              <option value="0b85acba-5fc6-4861-b0ce-e35a3bf4cc19">FORDA Jawa Tengah 2026</option>
-            </select>
+            {canSwitchEvent && Array.isArray(events) && events.length > 0 ? (
+              <select
+                value={eventId}
+                onChange={(e) => onSelectEvent && onSelectEvent(e.target.value)}
+                style={{
+                  fontSize: '0.8125rem',
+                  fontWeight: 700,
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '8px',
+                  border: '1.5px solid var(--pub-coral)',
+                  backgroundColor: '#FFFFFF',
+                  color: 'var(--pub-ink)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-sans)',
+                  maxWidth: '240px',
+                }}
+              >
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span
+                style={{
+                  fontSize: '0.8125rem',
+                  fontWeight: 800,
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '8px',
+                  border: '1px solid var(--pub-line)',
+                  backgroundColor: 'var(--pub-canvas)',
+                  color: 'var(--pub-ink)',
+                }}
+              >
+                {eventName}
+              </span>
+            )}
           </div>
 
           {onResetFlow && (

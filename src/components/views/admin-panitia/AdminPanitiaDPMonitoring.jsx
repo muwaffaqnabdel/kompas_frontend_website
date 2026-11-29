@@ -17,8 +17,7 @@ import {
   FileCheck2,
   Tv,
 } from 'lucide-react';
-
-const STORAGE_KEY_LIVE_DP = 'kompas_live_dp_monitoring_teams_v2';
+import { TableSkeleton } from '../../common/Skeleton';
 
 // Helper Icon resolver berdasarkan ID Pos (Aman dari serialisasi JSON)
 const getPosIcon = (posId) => {
@@ -35,163 +34,45 @@ const getPosIcon = (posId) => {
   }
 };
 
-// Data Awal Skenario Pasukan di Hari H (Nama Sekolah & Peleton Riil)
-const INITIAL_DP_BANJAR_DATA = [
-  {
-    id: 1,
-    posCode: 'POS 01',
-    name: 'Pengecekan Dokumen & Fisik',
-    shortDesc: 'Verifikasi kesesuaian berkas identitas, surat sehat dokter, dan kelengkapan atribut seragam peleton.',
-    operator: 'Budi Santoso (Panitia DP 1)',
-    status: 'IN_PROGRESS',
-    statusLabel: 'SEDANG DIVERIFIKASI',
-    badgeColor: { bg: '#FEF3C7', text: '#B45309', border: '#FDE68A' },
-    activeTeam: {
-      orderNumber: '03',
-      school: 'SMKN 2 Bogor',
-      teamName: 'PASKIBRA KSATRIA PANDAWA',
-      danton: 'M. Rizky Pratama',
-      members: 16,
-      entryTime: '08:35 WIB',
-      elapsedTime: '06 Menit',
-      notes: 'Pemeriksaan berkas SP / SK Kepala Sekolah & cek fisik atribut lengkap.',
-    },
-    queueTeams: [
-      {
-        orderNumber: '04',
-        school: 'SMAN 5 Depok',
-        teamName: 'Paskibra Satya Bhakti',
-        status: 'Menunggu di Tenda Registrasi',
-      },
-      {
-        orderNumber: '05',
-        school: 'SMA Labschool Kebayoran',
-        teamName: 'Paskibra Taruna Sakti',
-        status: 'Siap Mengantre',
-      },
-    ],
-  },
-  {
-    id: 2,
-    posCode: 'POS 02',
-    name: 'Photoshoot Resmi Pasukan',
-    shortDesc: 'Sesi dokumentasi foto resmi booklet kompetisi, kartu tanda peserta, dan arsip dewan juri.',
-    operator: 'Siti Rahmawati (Panitia DP 2)',
-    status: 'IN_PROGRESS',
-    statusLabel: 'SESI FOTO BERLANGSUNG',
-    badgeColor: { bg: '#E0F2FE', text: '#0369A1', border: '#BAE6FD' },
-    activeTeam: {
-      orderNumber: '02',
-      school: 'SMAN 3 Bandung',
-      teamName: 'PASKIBRA DWI WARNA',
-      danton: 'Ahmad Faisal',
-      members: 16,
-      entryTime: '08:30 WIB',
-      elapsedTime: '11 Menit',
-      notes: 'Foto formasi saf depan & close-up danton untuk tayangan layar videotron panggung.',
-    },
-    queueTeams: [
-      {
-        orderNumber: '03',
-        school: 'SMKN 2 Bogor',
-        teamName: 'Paskibra Ksatria Pandawa',
-        status: 'Menunggu Lolos dari Pos 01',
-      },
-    ],
-  },
-  {
-    id: 3,
-    posCode: 'POS 03',
-    name: 'Persiapan Terakhir & Pemanasan (Warm-Up Zone)',
-    shortDesc: 'Area isolasi steril sebelum memasuki panggung. Penyesuaian tempo langkah dan ketukan yel-yel.',
-    operator: 'Agus Hermawan (Panitia DP 3)',
-    status: 'EMPTY',
-    statusLabel: 'KORIDOR STERIL / SIAP TERIMA',
-    badgeColor: { bg: '#ECFDF5', text: '#047857', border: '#A7F3D0' },
-    activeTeam: null,
-    lastTeam: {
-      orderNumber: '01',
-      school: 'SMAN 1 Jakarta',
-      time: 'Keluar pukul 08:28 WIB (Maju ke Panggung)',
-    },
-    queueTeams: [
-      {
-        orderNumber: '02',
-        school: 'SMAN 3 Bandung',
-        teamName: 'Paskibra Dwi Warna',
-        status: 'Akan masuk setelah selesai Pos 02',
-      },
-    ],
-  },
-  {
-    id: 4,
-    posCode: 'POS 04',
-    name: 'Panggung Penampilan Utama (Arena Lomba)',
-    shortDesc: 'Arena unjuk kebolehan PBB Murni, Variasi Formasi, Komandan Peleton, dan Kostum di hadapan Dewan Juri.',
-    operator: 'Kapten Kav. Hendra Wijaya (Pimpinan Lapangan)',
-    status: 'PERFORMING',
-    statusLabel: 'SEDANG TAMPIL DI LAPANGAN',
-    badgeColor: { bg: '#FEE2E2', text: '#DC2626', border: '#FECACA' },
-    activeTeam: {
-      orderNumber: '01',
-      school: 'SMAN 1 Jakarta',
-      teamName: 'PASKIBRA GARUDA SAKTI',
-      danton: 'Fakhri Pratama Yudha',
-      members: 16,
-      entryTime: '08:30 WIB',
-      elapsedTime: '07:15 / 10:00 Menit',
-      notes: 'Sedang memperagakan Formasi Variasi 2 (Transisi Bintang Melingkar). 5 Juri aktif menilai.',
-    },
-    queueTeams: [],
-  },
-];
-
 export default function AdminPanitiaDPMonitoring({ currentEvent }) {
-  const eventId = currentEvent?.id || 'evt-lkbb-2026';
+  const eventId = currentEvent?.id || currentEvent?.slug || '';
 
-  const [dpData, setDpData] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_LIVE_DP);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].posCode) {
-          return parsed;
-        }
-      }
-      return INITIAL_DP_BANJAR_DATA;
-    } catch {
-      return INITIAL_DP_BANJAR_DATA;
-    }
-  });
-
+  const [dpData, setDpData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [simulationToast, setSimulationToast] = useState(null);
   const [isConnectedLive, setIsConnectedLive] = useState(true);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
-  // Fungsi Fetch Status Pos DP dari Backend
+  // Fungsi Fetch Status Pos DP nyata dari Backend DB
   const fetchDPStatus = async (isSilent = false) => {
+    if (!eventId) {
+      setLoading(false);
+      return;
+    }
+    if (!isSilent) setLoading(true);
     try {
-      const res = await fetch(`/api/dp/status?eventId=${encodeURIComponent(eventId)}`);
+      const res = await fetch(
+        `/api/dp/status?eventId=${encodeURIComponent(eventId)}`,
+        { credentials: 'include' }
+      );
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (data.success && Array.isArray(data.decisionPoints) && data.decisionPoints.length > 0) {
+      if (data.success && Array.isArray(data.decisionPoints)) {
         setDpData(data.decisionPoints);
         setIsConnectedLive(true);
-        try {
-          localStorage.setItem(STORAGE_KEY_LIVE_DP, JSON.stringify(data.decisionPoints));
-        } catch (e) {
-          console.error(e);
-        }
       }
     } catch (err) {
       if (!isSilent) console.warn('Koneksi status live DP backend:', err);
       setIsConnectedLive(false);
+    } finally {
+      if (!isSilent) setLoading(false);
     }
   };
 
   // Live polling dari backend setiap 4 detik & listener event perpindahan tim
   useEffect(() => {
+    setDpData([]);
     fetchDPStatus(false);
 
     const intervalId = setInterval(() => {
@@ -217,13 +98,14 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
     setTimeout(() => setSimulationToast(null), 3500);
   };
 
-  // Simulasi Majukan Pasukan 1 Langkah (Kirim ke backend & fallback lokal)
+  // Simulasi Majukan Pasukan 1 Langkah (Langsung ke DB)
   const handleSimulateAdvance = async () => {
     setIsAdvancing(true);
     try {
       const res = await fetch('/api/dp/move', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           eventId,
           participantId: 'SIMULATE_NEXT',
@@ -231,70 +113,18 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        showToast('Simulasi Berhasil! Pasukan bergerak maju ke pos berikutnya.');
+      if (res.ok && data.success) {
+        showToast(data.message || 'Pasukan bergerak maju ke pos berikutnya.');
         await fetchDPStatus(true);
         window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
-        setIsAdvancing(false);
-        return;
+      } else {
+        showToast(data.message || 'Gagal memajukan alur pos DP.');
       }
     } catch (e) {
-      console.warn('Backend move error, using local fallback:', e);
+      showToast('Gagal terhubung ke server untuk memperbarui pos DP.');
     } finally {
       setIsAdvancing(false);
     }
-
-    // Fallback lokal jika backend tidak merespons
-    setDpData((prev) => {
-      const updated = JSON.parse(JSON.stringify(prev));
-
-      // POS 2 -> POS 3
-      if (updated[1].activeTeam && !updated[2].activeTeam) {
-        updated[2].activeTeam = {
-          ...updated[1].activeTeam,
-          entryTime: '08:42 WIB',
-          elapsedTime: '01 Menit',
-          notes: 'Mulai pemanasan langkah tegap dan peregangan danton.',
-        };
-        updated[2].status = 'IN_PROGRESS';
-        updated[2].statusLabel = 'SEDANG PEMANASAN';
-        updated[2].badgeColor = { bg: '#FEF3C7', text: '#B45309', border: '#FDE68A' };
-
-        // POS 1 -> POS 2
-        if (updated[0].activeTeam) {
-          updated[1].activeTeam = {
-            ...updated[0].activeTeam,
-            entryTime: '08:42 WIB',
-            elapsedTime: '01 Menit',
-            notes: 'Mulai sesi foto formasi dan danton.',
-          };
-          updated[1].status = 'IN_PROGRESS';
-          updated[1].statusLabel = 'SESI FOTO BERLANGSUNG';
-        }
-
-        // Antrean POS 1 masuk ke POS 1
-        if (updated[0].queueTeams && updated[0].queueTeams.length > 0) {
-          const nextInQueue = updated[0].queueTeams.shift();
-          updated[0].activeTeam = {
-            orderNumber: nextInQueue.orderNumber,
-            school: nextInQueue.school,
-            teamName: nextInQueue.teamName.toUpperCase(),
-            danton: 'Danton Peleton',
-            members: 16,
-            entryTime: '08:42 WIB',
-            elapsedTime: '01 Menit',
-            notes: 'Verifikasi kelengkapan berkas fisik & absen peleton.',
-          };
-        } else {
-          updated[0].activeTeam = null;
-          updated[0].status = 'EMPTY';
-        }
-      }
-
-      showToast('Simulasi Alur DP Berhasil! Pasukan bergerak maju ke pos berikutnya.');
-      return updated;
-    });
-    window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
   };
 
   const handleResetSimulation = async () => {
@@ -303,27 +133,27 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
       const res = await fetch('/api/dp/reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ eventId }),
       });
       const data = await res.json();
-      if (data.success) {
-        showToast('Alur susunan pos DP berhasil direset ke awal.');
+      if (res.ok && data.success) {
+        showToast('Alur seluruh pos DP berhasil direset ke kondisi steril.');
         await fetchDPStatus(true);
         window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
-        setIsResetting(false);
-        return;
+      } else {
+        showToast(data.message || 'Gagal mereset alur pos DP.');
       }
     } catch (e) {
-      console.warn('Backend reset error, using local fallback:', e);
+      showToast('Gagal terhubung ke server saat mereset alur DP.');
     } finally {
       setIsResetting(false);
     }
-
-    setDpData(INITIAL_DP_BANJAR_DATA);
-    localStorage.setItem(STORAGE_KEY_LIVE_DP, JSON.stringify(INITIAL_DP_BANJAR_DATA));
-    showToast('Alur simulasi berhasil direset ke susunan awal.');
-    window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
   };
+
+  if (loading && dpData.length === 0) {
+    return <TableSkeleton rows={4} showKpis={false} />;
+  }
 
   return (
     <div

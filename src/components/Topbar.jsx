@@ -81,11 +81,14 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
         return;
       }
 
-      // Deteksi notifikasi baru (Evaluasi Juri Masuk / Hasil Dipublikasikan) untuk toast halus
+      // Deteksi notifikasi baru (Evaluasi Juri / Hasil Dipublikasikan / Revisi / Validasi) untuk toast halus
       const newest = list.find(
         (n) =>
           !seenIdsRef.current.has(n.id) &&
-          (n.type === 'FEEDBACK' || n.type === 'RESULTS_PUBLISHED')
+          (n.type === 'FEEDBACK' ||
+            n.type === 'RESULTS_PUBLISHED' ||
+            n.type === 'REVISION_REQUIRED' ||
+            n.type === 'VALIDATED')
       );
       for (const n of list) seenIdsRef.current.add(n.id);
 

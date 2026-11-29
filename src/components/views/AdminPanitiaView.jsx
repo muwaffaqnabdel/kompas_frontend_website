@@ -7,7 +7,7 @@ import AdminPanitiaTimelineConfig from './admin-panitia/AdminPanitiaTimelineConf
 import AdminPanitiaReadiness from './admin-panitia/AdminPanitiaReadiness';
 import AdminPanitiaDPConfig from './admin-panitia/AdminPanitiaDPConfig';
 import AdminPanitiaJudgesConfig from './admin-panitia/AdminPanitiaJudgesConfig';
-import AdminPanitiaCriteriaConfig, { STORAGE_KEY_SCORING_LOCKED } from './admin-panitia/AdminPanitiaCriteriaConfig';
+import AdminPanitiaCriteriaConfig from './admin-panitia/AdminPanitiaCriteriaConfig';
 import AdminPanitiaDPMonitoring from './admin-panitia/AdminPanitiaDPMonitoring';
 import AdminPanitiaParticipantTable from './admin-panitia/AdminPanitiaParticipantTable';
 import AdminPanitiaDocRequirements from './admin-panitia/AdminPanitiaDocRequirements';
@@ -16,7 +16,7 @@ import AdminPanitiaResults from './admin-panitia/AdminPanitiaResults';
 import { getStoredBanner, saveStoredBanner } from '../../data/publicEvents';
 import { DashboardSkeleton } from '../common/Skeleton';
 
-export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
+export default function AdminPanitiaView({ activeTab = 'dashboard', onSelectTab }) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState([]);
@@ -27,13 +27,8 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
   const [participantSubTab, setParticipantSubTab] = useState('list'); // 'list' | 'requirements'
 
   const [dpFlowLocked, setDpFlowLocked] = useState(false);
-  const [scoringLocked, setScoringLocked] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY_SCORING_LOCKED) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [scoringLocked, setScoringLocked] = useState(false);
+  const [lockingField, setLockingField] = useState(null); // 'dpFlowLocked' | 'scoringLocked' | null
 
   // 1. Ambil daftar event yang dapat diakses oleh Admin Panitia ini
   useEffect(() => {
@@ -119,6 +114,49 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
       alert('Terjadi kesalahan koneksi.');
     }
   };
+
+  // 3b. Toggle & persist status kunci Flow DP / Kriteria Nilai langsung ke Database
+  const handleToggleLockField = async (field, nextValue) => {
+    if (!selectedEventId || lockingField) return;
+    const prevValue = field === 'dpFlowLocked' ? dpFlowLocked : scoringLocked;
+    const setter = field === 'dpFlowLocked' ? setDpFlowLocked : setScoringLocked;
+
+    setter(nextValue);
+    setLockingField(field);
+    setCurrentEvent((prev) => (prev ? { ...prev, [field]: nextValue } : prev));
+
+    try {
+      const res = await fetch('/api/panitia/event', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          eventId: selectedEventId,
+          [field]: nextValue,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal memperbarui status kunci di server.');
+      }
+
+      const label = field === 'dpFlowLocked' ? 'Flow 4 Pos DP' : 'Kriteria Penilaian';
+      setNotification({
+        type: 'success',
+        text: `${label} berhasil ${nextValue ? 'dikunci' : 'dibuka kembali'} di database.`,
+      });
+      await fetchEventDetail(selectedEventId);
+    } catch (err) {
+      setter(prevValue);
+      setCurrentEvent((prev) => (prev ? { ...prev, [field]: prevValue } : prev));
+      alert(err.message || 'Gagal menyimpan status kunci.');
+    } finally {
+      setLockingField(null);
+    }
+  };
+
+  const handleToggleDpFlowLock = (nextVal) => handleToggleLockField('dpFlowLocked', Boolean(nextVal));
+  const handleToggleScoringLock = (nextVal) => handleToggleLockField('scoringLocked', Boolean(nextVal));
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -331,14 +369,16 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
           <AdminPanitiaReadiness
             currentEvent={currentEvent}
             dpFlowLocked={dpFlowLocked}
-            setDpFlowLocked={setDpFlowLocked}
+            setDpFlowLocked={handleToggleDpFlowLock}
             scoringLocked={scoringLocked}
-            setScoringLocked={setScoringLocked}
+            setScoringLocked={handleToggleScoringLock}
+            lockingField={lockingField}
+            onSelectTab={onSelectTab}
           />
           <AdminPanitiaDPConfig
             currentEvent={currentEvent}
             dpFlowLocked={dpFlowLocked}
-            setDpFlowLocked={setDpFlowLocked}
+            setDpFlowLocked={handleToggleDpFlowLock}
           />
         </>
       )}
@@ -360,14 +400,16 @@ export default function AdminPanitiaView({ activeTab = 'dashboard' }) {
           <AdminPanitiaReadiness
             currentEvent={currentEvent}
             dpFlowLocked={dpFlowLocked}
-            setDpFlowLocked={setDpFlowLocked}
+            setDpFlowLocked={handleToggleDpFlowLock}
             scoringLocked={scoringLocked}
-            setScoringLocked={setScoringLocked}
+            setScoringLocked={handleToggleScoringLock}
+            lockingField={lockingField}
+            onSelectTab={onSelectTab}
           />
           <AdminPanitiaCriteriaConfig
             currentEvent={currentEvent}
             scoringLocked={scoringLocked}
-            setScoringLocked={setScoringLocked}
+            setScoringLocked={handleToggleScoringLock}
           />
         </>
       )}

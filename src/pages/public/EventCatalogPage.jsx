@@ -1,41 +1,98 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
   ArrowUpRight,
+  MapPin,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
-import { getStoredPublicEvents } from '../../data/publicEvents';
+import { getStoredBanner } from '../../data/publicEvents';
+import { CardGridSkeleton } from '../../components/common/Skeleton';
+
+const STATUS_META = {
+  REGISTRATION_OPEN: { label: 'PENDAFTARAN DIBUKA', group: 'OPEN', className: 'pub-badge-open' },
+  DRAFT_SETUP: { label: 'SEGERA DIBUKA', group: 'OPEN', className: 'pub-badge-soon' },
+  VALIDATION: { label: 'TAHAP VALIDASI', group: 'OPEN', className: 'pub-badge-soon' },
+  TECHNICAL_MEETING: { label: 'TECHNICAL MEETING', group: 'LIVE', className: 'pub-badge-soon' },
+  SCHEDULING: { label: 'PENJADWALAN', group: 'LIVE', className: 'pub-badge-soon' },
+  LIVE: { label: 'SEDANG BERLANGSUNG', group: 'LIVE', className: 'pub-badge-open' },
+  SCORING_REVIEW: { label: 'REKAP PENILAIAN', group: 'LIVE', className: 'pub-badge-soon' },
+  PUBLISHED: { label: 'HASIL DIPUBLIKASI', group: 'CLOSED', className: 'pub-badge-closed' },
+  ARCHIVED: { label: 'SELESAI / ARSIP', group: 'CLOSED', className: 'pub-badge-closed' },
+};
+
+const BANNER_GRADIENTS = [
+  'linear-gradient(115deg, #0F1D33 0%, #1B3252 55%, #C94B3C 100%)',
+  'linear-gradient(115deg, #1E3A5F 0%, #1F6F60 65%, #0F2922 100%)',
+  'linear-gradient(115deg, #2A2438 0%, #5C3D46 60%, #C94B3C 100%)',
+];
+
+function formatEventDate(dateVal) {
+  if (!dateVal) return 'Jadwal menyusul';
+  try {
+    return new Date(dateVal).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return String(dateVal);
+  }
+}
 
 export default function EventCatalogPage() {
-  const [events, setEvents] = useState(getStoredPublicEvents());
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [selectedStatus, setSelectedStatus] = useState('ALL');
+
+  const fetchEvents = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/events');
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal memuat daftar event dari server.');
+      }
+      setEvents(Array.isArray(data.events) ? data.events : []);
+    } catch (err) {
+      setError(err.message || 'Gagal terhubung ke server.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const handleUpdate = () => {
-      setEvents(getStoredPublicEvents());
-    };
+    fetchEvents();
+    const handleUpdate = () => fetchEvents();
     window.addEventListener('kompas_event_updated', handleUpdate);
     return () => window.removeEventListener('kompas_event_updated', handleUpdate);
   }, []);
 
-  const filteredEvents = events.filter((evt) => {
-    const titleStr = (evt.title || evt.name || '').toLowerCase();
-    const locStr = (evt.location || '').toLowerCase();
-    const orgStr = (evt.organizer || '').toLowerCase();
-    const query = searchQuery.toLowerCase();
+  const filteredEvents = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return events.filter((evt) => {
+      const titleStr = (evt.name || '').toLowerCase();
+      const locStr = (evt.location || '').toLowerCase();
+      const orgStr = (evt.organizer || evt.adminPanitia?.fullName || '').toLowerCase();
+      const descStr = (evt.description || '').toLowerCase();
 
-    const matchesSearch =
-      titleStr.includes(query) ||
-      locStr.includes(query) ||
-      orgStr.includes(query);
+      const matchesSearch =
+        !query ||
+        titleStr.includes(query) ||
+        locStr.includes(query) ||
+        orgStr.includes(query) ||
+        descStr.includes(query);
 
-    const matchesCategory =
-      selectedCategory === 'ALL' ||
-      (evt.category || '').toLowerCase().includes(selectedCategory.toLowerCase());
+      const meta = STATUS_META[evt.status] || { group: 'OPEN' };
+      const matchesStatus = selectedStatus === 'ALL' || meta.group === selectedStatus;
 
-    return matchesSearch && matchesCategory;
-  });
+      return matchesSearch && matchesStatus;
+    });
+  }, [events, searchQuery, selectedStatus]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -103,7 +160,7 @@ export default function EventCatalogPage() {
                 <Search size={18} color="var(--pub-muted)" />
                 <input
                   type="text"
-                  placeholder="Cari nama lomba, kota, atau penyelenggara..."
+                  placeholder="Cari nama lomba, lokasi, atau penyelenggara..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{
@@ -118,39 +175,68 @@ export default function EventCatalogPage() {
                 />
               </div>
 
-              {/* Category Filter Tabs */}
+              {/* Status Filter Tabs */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                 {[
-                  { id: 'ALL', label: 'Semua Kategori' },
-                  { id: 'SMA', label: 'SMA/SMK Sederajat' },
-                  { id: 'SMP', label: 'SMP/MTs Sederajat' },
-                  { id: 'Purna', label: 'Purna / Umum' },
-                ].map((cat) => (
+                  { id: 'ALL', label: `Semua Event (${events.length})` },
+                  { id: 'OPEN', label: 'Pendaftaran Dibuka' },
+                  { id: 'LIVE', label: 'Berlangsung' },
+                  { id: 'CLOSED', label: 'Selesai / Arsip' },
+                ].map((tab) => (
                   <button
-                    key={cat.id}
-                    onClick={() => setSelectedCategory(cat.id)}
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSelectedStatus(tab.id)}
                     style={{
                       fontFamily: 'var(--font-heading)',
                       fontSize: '0.8125rem',
                       fontWeight: 600,
                       padding: '0.45rem 0.9rem',
                       borderRadius: 'var(--pub-radius-pill)',
-                      border: selectedCategory === cat.id ? '1px solid var(--pub-coral)' : '1px solid var(--pub-line)',
-                      backgroundColor: selectedCategory === cat.id ? 'var(--pub-coral)' : 'transparent',
-                      color: selectedCategory === cat.id ? '#FFFFFF' : 'var(--pub-ink)',
+                      border: selectedStatus === tab.id ? '1px solid var(--pub-coral)' : '1px solid var(--pub-line)',
+                      backgroundColor: selectedStatus === tab.id ? 'var(--pub-coral)' : 'transparent',
+                      color: selectedStatus === tab.id ? '#FFFFFF' : 'var(--pub-ink)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                     }}
                   >
-                    {cat.label}
+                    {tab.label}
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Event Cards Grid */}
-          {filteredEvents.length > 0 ? (
+          {/* Loading State */}
+          {loading ? (
+            <CardGridSkeleton count={3} minWidth="320px" />
+          ) : error ? (
+            <div
+              className="pub-card"
+              style={{
+                textAlign: 'center',
+                padding: '3.5rem 2rem',
+                backgroundColor: 'var(--pub-surface)',
+              }}
+            >
+              <AlertCircle size={32} color="var(--pub-coral)" style={{ marginBottom: '0.75rem' }} />
+              <h3 className="pub-heading" style={{ fontSize: '1.25rem', color: 'var(--pub-ink)', marginBottom: '0.5rem' }}>
+                Gagal Memuat Katalog Event
+              </h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--pub-muted)', marginBottom: '1.25rem' }}>
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={fetchEvents}
+                className="pub-btn-outline"
+                style={{ fontSize: '0.875rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <RefreshCw size={15} />
+                <span>Coba Muat Ulang</span>
+              </button>
+            </div>
+          ) : filteredEvents.length > 0 ? (
             <div
               style={{
                 display: 'grid',
@@ -160,10 +246,26 @@ export default function EventCatalogPage() {
             >
               {filteredEvents.map((evt, index) => {
                 const boardNumber = String(index + 1).padStart(2, '0');
+                const statusInfo = STATUS_META[evt.status] || {
+                  label: evt.status || 'TERBUKA',
+                  className: 'pub-badge-open',
+                };
+                const bannerUrl =
+                  evt.bannerUrl ||
+                  (evt.slug ? getStoredBanner(evt.slug) : null) ||
+                  (evt.id ? getStoredBanner(evt.id) : null);
+                const fallbackGradient = BANNER_GRADIENTS[index % BANNER_GRADIENTS.length];
+                const organizerName = evt.organizer || evt.adminPanitia?.fullName || 'Panitia Pelaksana KOMPAS';
+                const totalTeams = evt.totalParticipantsCount ?? evt._count?.participants ?? 0;
+                const categoryLabel =
+                  Array.isArray(evt.categories) && evt.categories.length > 0
+                    ? evt.categories.slice(0, 2).join(' · ')
+                    : 'KOMPETISI PASKIBRA';
+
                 return (
                   <Link
                     key={evt.id}
-                    to={`/event/${evt.slug}`}
+                    to={`/event/${evt.slug || evt.id}`}
                     style={{
                       textDecoration: 'none',
                       color: 'inherit',
@@ -183,10 +285,11 @@ export default function EventCatalogPage() {
                         boxShadow: '0 4px 20px -2px rgba(23, 32, 51, 0.06)',
                         transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                         cursor: 'pointer',
+                        height: '100%',
                       }}
                     >
-                      {/* 1. Header Board Tag */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      {/* 1. Header Board Tag + Status */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <span
                           className="pub-mono"
                           style={{
@@ -199,6 +302,9 @@ export default function EventCatalogPage() {
                         >
                           EVENT BOARD / {boardNumber}
                         </span>
+                        <span className={statusInfo.className} style={{ fontSize: '0.675rem' }}>
+                          {statusInfo.label}
+                        </span>
                       </div>
 
                       {/* 2. Banner Inner Container with Title & Category */}
@@ -208,17 +314,17 @@ export default function EventCatalogPage() {
                           height: '175px',
                           position: 'relative',
                           overflow: 'hidden',
-                          backgroundColor: 'var(--pub-navy)',
+                          background: fallbackGradient,
                           padding: '1.35rem 1.5rem',
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                         }}
                       >
-                        {evt.bannerUrl && (
+                        {bannerUrl && (
                           <img
-                            src={evt.bannerUrl}
-                            alt={evt.title}
+                            src={bannerUrl}
+                            alt={evt.name}
                             style={{
                               position: 'absolute',
                               inset: 0,
@@ -233,17 +339,15 @@ export default function EventCatalogPage() {
                           />
                         )}
 
-                        {/* Gradient overlay for text legibility while keeping banner crisp and visible */}
                         <div
                           style={{
                             position: 'absolute',
                             inset: 0,
-                            background: 'linear-gradient(180deg, rgba(23, 32, 51, 0.2) 0%, rgba(23, 32, 51, 0.78) 100%)',
+                            background: 'linear-gradient(180deg, rgba(23, 32, 51, 0.22) 0%, rgba(23, 32, 51, 0.8) 100%)',
                             pointerEvents: 'none',
                           }}
                         />
 
-                        {/* Category Top Label inside Banner */}
                         <div style={{ position: 'relative', zIndex: 1 }}>
                           <span
                             className="pub-mono"
@@ -256,16 +360,15 @@ export default function EventCatalogPage() {
                               textShadow: '0 1px 3px rgba(0, 0, 0, 0.4)',
                             }}
                           >
-                            {evt.category ? evt.category.toUpperCase() : 'KOMPETISI PASKIBRA'}
+                            {categoryLabel.toUpperCase()}
                           </span>
                         </div>
 
-                        {/* Large Bold Event Title inside Banner */}
                         <div style={{ position: 'relative', zIndex: 1 }}>
                           <h2
                             className="pub-heading"
                             style={{
-                              fontSize: '1.45rem',
+                              fontSize: '1.4rem',
                               fontWeight: 800,
                               color: '#FFFFFF',
                               lineHeight: 1.25,
@@ -273,12 +376,12 @@ export default function EventCatalogPage() {
                               textShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
                             }}
                           >
-                            {evt.title || evt.name}
+                            {evt.name}
                           </h2>
                         </div>
                       </div>
 
-                      {/* 3. Information Section (Hanya Nama Event [di banner], Oleh, dan Tanggal) */}
+                      {/* 3. Information Section */}
                       <div
                         style={{
                           display: 'grid',
@@ -287,7 +390,6 @@ export default function EventCatalogPage() {
                           padding: '0.25rem 0.25rem',
                         }}
                       >
-                        {/* Tanggal Event */}
                         <div>
                           <div
                             className="pub-mono"
@@ -305,17 +407,16 @@ export default function EventCatalogPage() {
                           <div
                             style={{
                               fontFamily: 'var(--font-heading)',
-                              fontSize: '1.05rem',
+                              fontSize: '1rem',
                               fontWeight: 800,
                               color: 'var(--pub-ink)',
                               lineHeight: 1.3,
                             }}
                           >
-                            {evt.date}
+                            {formatEventDate(evt.eventDate)}
                           </div>
                         </div>
 
-                        {/* Oleh / Penyelenggara */}
                         <div>
                           <div
                             className="pub-mono"
@@ -333,23 +434,30 @@ export default function EventCatalogPage() {
                           <div
                             style={{
                               fontFamily: 'var(--font-heading)',
-                              fontSize: '0.95rem',
+                              fontSize: '0.925rem',
                               fontWeight: 700,
                               color: 'var(--pub-ink)',
                               lineHeight: 1.3,
                             }}
                           >
-                            {evt.organizer}
+                            {organizerName}
                           </div>
                         </div>
                       </div>
+
+                      {evt.location && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.825rem', color: 'var(--pub-ink-soft)', padding: '0 0.25rem' }}>
+                          <MapPin size={14} color="var(--pub-coral)" style={{ flexShrink: 0 }} />
+                          <span>{evt.location}</span>
+                        </div>
+                      )}
 
                       {/* 4. Bottom Divider + Link Info + Circular Arrow Button */}
                       <div
                         style={{
                           borderTop: '1px solid var(--pub-line-subtle)',
                           paddingTop: '1rem',
-                          marginTop: '0.25rem',
+                          marginTop: 'auto',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
@@ -362,7 +470,7 @@ export default function EventCatalogPage() {
                             color: 'var(--pub-muted)',
                           }}
                         >
-                          {evt.registeredCount ? `${evt.registeredCount} tim terdaftar` : 'Lihat Detail & Juknis'}
+                          {totalTeams > 0 ? `${totalTeams} tim terdaftar` : 'Lihat Detail & Persyaratan'}
                         </div>
 
                         <div
@@ -397,21 +505,26 @@ export default function EventCatalogPage() {
               }}
             >
               <h3 className="pub-heading" style={{ fontSize: '1.35rem', color: 'var(--pub-ink)', marginBottom: '0.5rem' }}>
-                Tidak ada event yang sesuai pencarian
+                {events.length === 0 ? 'Belum ada event terdaftar' : 'Tidak ada event yang sesuai pencarian'}
               </h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--pub-muted)', marginBottom: '1.5rem' }}>
-                Coba sesuaikan kata kunci pencarian atau ubah filter kategori di atas.
+                {events.length === 0
+                  ? 'Event kompetisi Paskibra resmi akan segera tampil di katalog ini.'
+                  : 'Coba sesuaikan kata kunci pencarian atau ubah filter status di atas.'}
               </p>
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('ALL');
-                }}
-                className="pub-btn-outline"
-                style={{ fontSize: '0.875rem' }}
-              >
-                Reset Semua Filter
-              </button>
+              {events.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedStatus('ALL');
+                  }}
+                  className="pub-btn-outline"
+                  style={{ fontSize: '0.875rem' }}
+                >
+                  Reset Semua Filter
+                </button>
+              )}
             </div>
           )}
         </div>

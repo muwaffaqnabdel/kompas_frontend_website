@@ -86,6 +86,20 @@ const OPERATORS_MAP = {
 
 const getFlowStorageKey = (eventId) => `kompas_dp_flow_state_${eventId || 'default'}`;
 
+function formatWibTime(dateVal = new Date()) {
+  try {
+    return (
+      new Date(dateVal).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }) + ' WIB'
+    );
+  } catch {
+    return '-';
+  }
+}
+
 const getInitialFlowState = () => ({
   pos1: null,
   pos2: null,
@@ -115,6 +129,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
   const initialEventId = userAssignedEvent?.eventId || FORDA_EVENT_ID;
   const initialPosIndex = userAssignedEvent?.assignedDp?.orderIndex || 1;
 
+  const [availableEvents, setAvailableEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState(initialEventId);
   const [posIndex, setPosIndex] = useState(initialPosIndex);
   const [dpStatus, setDpStatus] = useState('IN_PROGRESS'); // WAITING, IN_PROGRESS, COMPLETED, BLOCKED
@@ -123,6 +138,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(() => new Date().toLocaleTimeString('id-ID') + ' WIB');
   const [participants, setParticipants] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
 
   // Synchronized Flow State across Pos 1 -> 2 -> 3 -> 4 & Juri
   const [flowState, setFlowState] = useState(() => {
@@ -152,24 +168,58 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     }
   };
 
-  // State Riwayat Transisi
-  const [transitionLogs, setTransitionLogs] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_TRANSITION_LOGS);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // State Riwayat Transisi (100% DB via GET /api/dp/logs)
+  const [transitionLogs, setTransitionLogs] = useState([]);
 
-  // Sinkronisasi logs ke localStorage
-  useEffect(() => {
+  const fetchTransitionLogs = async (targetEventId = selectedEventId, { silent = false } = {}) => {
+    if (!targetEventId) return;
+    if (!silent) setLogsLoading(true);
     try {
-      localStorage.setItem(STORAGE_KEY_TRANSITION_LOGS, JSON.stringify(transitionLogs));
-    } catch (e) {
-      console.warn('Failed to save transition logs:', e);
+      const res = await fetch(
+        `/api/dp/logs?eventId=${encodeURIComponent(targetEventId)}`,
+        { credentials: 'include' }
+      );
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.logs)) {
+        setTransitionLogs(data.logs);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat log transisi DB:', err);
+    } finally {
+      if (!silent) setLogsLoading(false);
     }
-  }, [transitionLogs]);
+  };
+
+  // Muat daftar seluruh event nyata dari DB untuk dropdown Panitia DP
+  useEffect(() => {
+    let cancelled = false;
+    const loadEvents = async () => {
+      try {
+        const res = await fetch('/api/events', { credentials: 'include' });
+        const data = await res.json();
+        if (!cancelled && res.ok && data.success && Array.isArray(data.events)) {
+          setAvailableEvents(data.events);
+          setSelectedEventId((prev) => {
+            if (prev && data.events.some((ev) => ev.id === prev)) return prev;
+            if (userAssignedEvent?.eventId && data.events.some((ev) => ev.id === userAssignedEvent.eventId)) {
+              return userAssignedEvent.eventId;
+            }
+            return data.events[0]?.id || prev;
+          });
+        }
+      } catch (err) {
+        console.warn('Gagal memuat daftar event DB:', err);
+      }
+    };
+    loadEvents();
+    return () => {
+      cancelled = true;
+    };
+  }, [userAssignedEvent?.eventId]);
+
+  useEffect(() => {
+    fetchTransitionLogs(selectedEventId, { silent: activeTab !== 'logs' });
+  }, [selectedEventId, activeTab]);
 
   // Perbarui saat profil login berganti
   useEffect(() => {
@@ -372,33 +422,41 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     };
   }, [selectedEventId]);
 
-  // Nama Event
+  // Nama Event & hak ganti event dinamis dari DB
+  const canSwitchEvent =
+    user?.globalRole === 'SUPER_ADMIN' ||
+    !userAssignedEvent?.eventId ||
+    (user?.assignedEvents?.length || 0) > 1;
+  const activeEventObj = availableEvents.find((ev) => ev.id === selectedEventId) || null;
   const eventName =
-    selectedEventId === FORDA_EVENT_ID
-      ? 'FORDA Jawa Tengah 2026'
-      : 'LKBB Nasional 2026';
+    activeEventObj?.name ||
+    userAssignedEvent?.eventName ||
+    'Event Lomba';
 
   // Nama Operator
   const operatorName =
     user?.fullName ||
     OPERATORS_MAP[selectedEventId]?.[posIndex] ||
-    'Ahmad Fauzi (Petugas Pos DP FORDA)';
+    `Petugas Pos 0${posIndex}`;
 
-  // Helper catat log transisi baru
+  // Helper catat log transisi (optimistic + sinkronisasi otomatis dari DB)
   const addTransitionLog = (action, actionType, team) => {
-    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    const timeStr = formatWibTime(new Date());
     const newLog = {
       id: `log-${Date.now()}`,
       time: timeStr,
-      orderNumber: team?.queueNumber || team?.orderNumber || '01',
+      orderNumber: team?.queueNumber || team?.orderNumber || '—',
       teamName: team?.teamName || 'PASKIBRA',
       school: team?.schoolName || team?.school || 'Sekolah',
       action,
       actionType,
       operator: operatorName,
-      status: 'SUKSES',
+      status: actionType === 'JURI_OPEN' ? 'AKTIF' : 'SUKSES',
     };
     setTransitionLogs((prev) => [newLog, ...prev]);
+    setTimeout(() => {
+      fetchTransitionLogs(selectedEventId, { silent: true });
+    }, 600);
   };
 
   // Tim aktif di pos saat ini sesuai sinkronisasi alur
@@ -456,9 +514,16 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
       return;
     }
 
+    const nowIso = new Date().toISOString();
+    const stampedTeam = {
+      ...team,
+      enteredAt: nowIso,
+      entryTime: formatWibTime(nowIso),
+    };
+
     const nextState = {
       ...flowState,
-      pos1: team,
+      pos1: stampedTeam,
       calledTeamIds: Array.from(new Set([...(flowState.calledTeamIds || []), team.id])),
     };
     saveFlowState(nextState);
@@ -572,10 +637,11 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         return;
       }
 
+      const nowIso = new Date().toISOString();
       const nextState = {
         ...flowState,
         pos1: null, // Pos 1 kembali steril & siap memanggil tim berikutnya
-        pos2: currentActiveTeam, // Tim masuk aktif ke Pos 2
+        pos2: { ...currentActiveTeam, enteredAt: nowIso, entryTime: formatWibTime(nowIso) }, // Tim masuk aktif ke Pos 2
         transferredToPos2TeamIds: Array.from(
           new Set([...(flowState.transferredToPos2TeamIds || []), currentActiveTeam.id])
         ),
@@ -616,10 +682,11 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         return;
       }
 
+      const nowIso = new Date().toISOString();
       const nextState = {
         ...flowState,
         pos2: null, // Pos 2 steril
-        pos3: currentActiveTeam, // Tim masuk aktif ke Pos 3
+        pos3: { ...currentActiveTeam, enteredAt: nowIso, entryTime: formatWibTime(nowIso) }, // Tim masuk aktif ke Pos 3
       };
       saveFlowState(nextState);
 
@@ -657,10 +724,11 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         return;
       }
 
+      const nowIso = new Date().toISOString();
       const nextState = {
         ...flowState,
         pos3: null, // Pos 3 steril
-        pos4: currentActiveTeam, // Tim masuk ke Pos 4
+        pos4: { ...currentActiveTeam, enteredAt: nowIso, entryTime: formatWibTime(nowIso) }, // Tim masuk ke Pos 4
         isJuriScoringOpen: false, // Terkunci sampai operator DP 4 menekan "Buka Penilaian Juri"
       };
       saveFlowState(nextState);
@@ -772,25 +840,29 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         <PanitiaDPTransitionLogs
           logs={transitionLogs}
           eventName={eventName}
-          onClearLogs={() => {
-            setTransitionLogs([]);
-            localStorage.removeItem(STORAGE_KEY_TRANSITION_LOGS);
-          }}
+          loading={logsLoading}
+          onRefresh={() => fetchTransitionLogs(selectedEventId, { silent: false })}
         />
       </div>
     );
   }
+
+  const activeTeamFull = currentActiveTeam?.id
+    ? participants.find((p) => p.id === currentActiveTeam.id) || null
+    : null;
 
   // ==============================================================
   // RENDER TAB: WORKSTATION / ANTREAN PASUKAN
   // ==============================================================
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', maxWidth: '1000px', margin: '0 auto', fontFamily: 'var(--font-sans)' }}>
-      {/* 1. Header Workstation Pos DP dengan Pos Switcher, Event Selector & Live Sync Control */}
+      {/* 1. Header Workstation Pos DP dengan Pos Switcher, Event Selector Dinamis DB & Live Sync Control */}
       <PanitiaDPHeader
         posIndex={posIndex}
         onSelectPos={(idx) => setPosIndex(idx)}
         eventId={selectedEventId}
+        events={availableEvents}
+        canSwitchEvent={canSwitchEvent}
         onSelectEvent={(eId) => setSelectedEventId(eId)}
         eventName={eventName}
         operatorName={operatorName}
@@ -811,8 +883,12 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         teamName={currentActiveTeam?.teamName}
         school={currentActiveTeam?.schoolName || currentActiveTeam?.school}
         orderNumber={currentActiveTeam?.queueNumber || currentActiveTeam?.orderNumber}
-        members={16}
-        entryTime={posIndex === 4 ? 'Sedang Tampil' : '08:15 WIB'}
+        members={activeTeamFull?.membersCount ?? currentActiveTeam?.membersCount ?? currentActiveTeam?.members ?? 16}
+        entryTime={
+          currentActiveTeam?.entryTime ||
+          (currentActiveTeam?.enteredAt ? formatWibTime(currentActiveTeam.enteredAt) : '-')
+        }
+        activeTeamData={activeTeamFull}
         allParticipants={participants}
         isJuriScoringOpen={flowState.isJuriScoringOpen}
         onOpenJuriScoring={handleOpenJuriScoring}

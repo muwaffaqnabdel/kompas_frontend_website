@@ -1,16 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
-  FileText,
   Eye,
-  ExternalLink,
   ShieldCheck,
   Search,
   X,
-  Printer,
-  ZoomIn,
-  ZoomOut,
-  AlertCircle,
   FileCheck,
   Users,
   Camera,
@@ -18,50 +12,9 @@ import {
   Award,
   Unlock,
   Lock,
-  ArrowRight,
-  Sparkles,
-  Shield,
-  Volume2,
+  User,
 } from 'lucide-react';
-
-// Helper generator pratinjau dokumen untuk Operator DP 1 Dokumen
-function renderDocHtml(docTitle, teamName, schoolName) {
-  if (docTitle.toLowerCase().includes('surat') || docTitle.toLowerCase().includes('rekomendasi')) {
-    return `
-      <div style="text-align: center; border-bottom: 2px solid #0F172A; padding-bottom: 12px; margin-bottom: 18px;">
-        <div style="font-size: 13px; font-weight: 700; text-transform: uppercase;">PEMERINTAH DAERAH PROVINSI KHUSUS JAKARTA</div>
-        <div style="font-size: 16px; font-weight: 800; text-transform: uppercase; color: #0F172A;">${schoolName.toUpperCase()}</div>
-        <div style="font-size: 11px; color: #475569;">Jalan Budi Utomo No. 7, Sawah Besar, Jakarta Pusat</div>
-      </div>
-      <div style="text-align: center; margin-bottom: 16px;">
-        <h2 style="font-size: 14px; font-weight: 800; text-decoration: underline; margin: 0;">SURAT TUGAS & REKOMENDASI KEPALA SEKOLAH</h2>
-        <div style="font-size: 11px; font-family: monospace; font-weight: 700; color: #334155;">No: 421.3 / 184 / SMAN1 / TGS-PASKIBRA / 2026</div>
-      </div>
-      <p style="font-size: 12.5px; line-height: 1.6; color: #1E293B;">
-        Kepala Sekolah dengan ini menugaskan kontingen <strong>${teamName}</strong> beranggotakan 16 Personel Pasukan Utama untuk berkompetisi sportif pada gelaran LKBB Resmi.
-      </p>
-      <div style="margin-top: 24px; display: flex; justify-content: flex-end; text-align: center;">
-        <div style="width: 220px;">
-          <div style="font-size: 12px; color: #334155;">Kepala Sekolah,</div>
-          <div style="margin: 8px 0; color: #059669; font-weight: 800; font-size: 12px; border: 1.5px dashed #059669; padding: 4px 8px; border-radius: 4px;">[STEMPEL BASAH & TTD SAH]</div>
-          <div style="font-weight: 800; font-size: 12px; text-decoration: underline;">Dr. H. Bambang Sutrisno, M.Pd.</div>
-          <div style="font-size: 11px; font-family: monospace; color: #64748B;">NIP. 19740512 199903 1 004</div>
-        </div>
-      </div>
-    `;
-  }
-  return `
-    <div style="text-align: center; border-bottom: 2px solid #0F172A; padding-bottom: 12px; margin-bottom: 16px;">
-      <h2 style="font-size: 15px; font-weight: 800; text-transform: uppercase;">${docTitle}</h2>
-      <div style="font-size: 12px; color: #475569;">Kontingen: ${teamName} (${schoolName})</div>
-    </div>
-    <div style="padding: 16px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 12px; line-height: 1.6;">
-      <div style="font-weight: 800; color: #0F172A; margin-bottom: 8px;">VERIFIKASI BERKAS RESMI DI POS DP 1</div>
-      <div>• Status Berkas: <strong>TERVERIFIKASI SAH</strong></div>
-      <div>• Pemeriksaan Fisik: Sesuai petunjuk teknis pendaftaran resmi.</div>
-    </div>
-  `;
-}
+import DocumentPreviewModal from '../../common/DocumentPreviewModal';
 
 export default function PanitiaDPWorkstation({
   posIndex = 1,
@@ -72,57 +25,41 @@ export default function PanitiaDPWorkstation({
   school,
   orderNumber,
   members = 16,
-  entryTime = '08:15 WIB',
+  entryTime = '-',
+  activeTeamData = null,
   allParticipants = [],
   isJuriScoringOpen = false,
   onOpenJuriScoring,
 }) {
-  // State untuk Pos 1 Dokumen
-  const [doc1Checked, setDoc1Checked] = useState(true);
-  const [doc2Checked, setDoc2Checked] = useState(true);
-  const [doc3Checked, setDoc3Checked] = useState(true);
-  const [docVerificationNote, setDocVerificationNote] = useState('Berkas fisik lengkap dan sesuai stempel basah kepala sekolah.');
+  // State untuk Pos 1 Dokumen & Cek Fisik Pasukan (100% DB)
+  const [pos1Tab, setPos1Tab] = useState('docs'); // 'docs' | 'members'
+  const [checkedDocs, setCheckedDocs] = useState({});
+  const [docVerificationNote, setDocVerificationNote] = useState('Berkas fisik dan kehadiran pasukan telah diperiksa sesuai data pendaftaran.');
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [previewZoom, setPreviewZoom] = useState(1);
   const [showAllDocsModal, setShowAllDocsModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const isDocCheckPos = posIndex === 1;
+  const activeDocs = Array.isArray(activeTeamData?.documents) ? activeTeamData.documents : [];
+  const activeMembers = Array.isArray(activeTeamData?.members) ? activeTeamData.members : [];
+
+  // Reset checklist fisik saat ganti tim aktif di Pos 1
+  useEffect(() => {
+    setPos1Tab('docs');
+    const nextMap = {};
+    for (const d of activeDocs) {
+      nextMap[d.id] = d.status === 'VERIFIED';
+    }
+    setCheckedDocs(nextMap);
+  }, [activeTeamData?.id, activeDocs.length]);
 
   // Filter participants untuk modal dokumen
   const filteredParticipants = allParticipants.filter(
     (p) =>
-      p.teamName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.schoolName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      String(p.queueNumber).includes(searchQuery)
+      (p.teamName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (p.schoolName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(p.queueNumber || '').includes(searchQuery)
   );
-
-  const openInNewTab = (title, tName, sName) => {
-    const win = window.open('', '_blank');
-    if (!win) return;
-    const content = renderDocHtml(title, tName, sName);
-    win.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${title} - ${tName}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-        <style>
-          body { font-family: 'Plus Jakarta Sans', sans-serif; padding: 40px; background: #0F172A; color: #1E293B; }
-          .sheet { max-width: 800px; margin: 0 auto; background: #FFF; padding: 48px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
-          .btn-print { background: #059669; color: #FFF; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
-        </style>
-      </head>
-      <body>
-        <div style="max-width: 800px; margin: 0 auto; text-align: right;">
-          <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
-        </div>
-        <div class="sheet">${content}</div>
-      </body>
-      </html>
-    `);
-    win.document.close();
-  };
 
   // Cek apakah pos ini memiliki tim aktif
   const hasActiveTeam = !!teamName;
@@ -371,7 +308,7 @@ export default function PanitiaDPWorkstation({
             </div>
 
             {/* ============================================================== */}
-            {/* VARIANT 1: POS 1 - PENGECEKAN DOKUMEN & BERKAS                 */}
+            {/* VARIANT 1: POS 1 - PENGECEKAN DOKUMEN ASLI & PAS FOTO PASUKAN */}
             {/* ============================================================== */}
             {posIndex === 1 && (
               <div
@@ -383,198 +320,240 @@ export default function PanitiaDPWorkstation({
                   marginBottom: '1.25rem',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.6rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     <FileCheck size={18} color="var(--pub-teal)" />
                     <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-                      Pemeriksaan Berkas yang Diunggah Kontingen ({teamName})
+                      Verifikasi Fisik &amp; Berkas Asli ({teamName})
                     </h3>
                   </div>
-                  <span style={{ fontSize: '0.725rem', color: 'var(--pub-teal)', fontWeight: 700 }}>
-                    ✓ Wajib divalidasi sebelum tim dialirkan ke Pos 02
-                  </span>
-                </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  {/* Berkas 1: Surat Tugas */}
-                  <div
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: '8px',
-                      padding: '0.75rem 1rem',
-                      border: '1px solid var(--pub-line)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <input
-                        type="checkbox"
-                        id="doc1Check"
-                        checked={doc1Checked}
-                        onChange={(e) => setDoc1Checked(e.target.checked)}
-                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--pub-teal)' }}
-                      />
-                      <div>
-                        <label htmlFor="doc1Check" style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--pub-ink)', cursor: 'pointer' }}>
-                          Surat Tugas & Rekomendasi Kepala Sekolah
-                        </label>
-                        <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', marginTop: '0.1rem' }}>
-                          📄 Surat_Rekomendasi_Kepsek.pdf · 1.2 MB · Stempel Basah Sah
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span style={{ backgroundColor: 'var(--pub-teal-light)', color: 'var(--pub-teal)', padding: '0.2rem 0.55rem', borderRadius: 'var(--pub-radius-pill)', fontSize: '0.7rem', fontWeight: 800 }}>
-                        TERVERIFIKASI
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewZoom(1);
-                          setPreviewDoc({ title: 'Surat Tugas & Rekomendasi Kepala Sekolah', teamName, school });
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-coral)', backgroundColor: '#FFFFFF', color: 'var(--pub-coral)', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        <Eye size={12} />
-                        <span>Lihat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openInNewTab('Surat Tugas & Rekomendasi Kepala Sekolah', teamName, school)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: 'var(--pub-canvas)', color: 'var(--pub-ink)', fontSize: '0.725rem', fontWeight: 600, cursor: 'pointer' }}
-                      >
-                        <ExternalLink size={12} />
-                        <span>Tab Baru</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Berkas 2: Kartu Pelajar Kolektif */}
-                  <div
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: '8px',
-                      padding: '0.75rem 1rem',
-                      border: '1px solid var(--pub-line)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <input
-                        type="checkbox"
-                        id="doc2Check"
-                        checked={doc2Checked}
-                        onChange={(e) => setDoc2Checked(e.target.checked)}
-                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--pub-teal)' }}
-                      />
-                      <div>
-                        <label htmlFor="doc2Check" style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--pub-ink)', cursor: 'pointer' }}>
-                          Scan Kartu Pelajar Kolektif (16 Anggota)
-                        </label>
-                        <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', marginTop: '0.1rem' }}>
-                          📄 Kartu_Pelajar_Kolektif_16Anggota.pdf · 3.4 MB · NISN Aktif
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span style={{ backgroundColor: 'var(--pub-teal-light)', color: 'var(--pub-teal)', padding: '0.2rem 0.55rem', borderRadius: 'var(--pub-radius-pill)', fontSize: '0.7rem', fontWeight: 800 }}>
-                        TERVERIFIKASI
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewZoom(1);
-                          setPreviewDoc({ title: 'Scan Kartu Pelajar Kolektif 16 Anggota', teamName, school });
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-coral)', backgroundColor: '#FFFFFF', color: 'var(--pub-coral)', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        <Eye size={12} />
-                        <span>Lihat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openInNewTab('Scan Kartu Pelajar Kolektif 16 Anggota', teamName, school)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: 'var(--pub-canvas)', color: 'var(--pub-ink)', fontSize: '0.725rem', fontWeight: 600, cursor: 'pointer' }}
-                      >
-                        <ExternalLink size={12} />
-                        <span>Tab Baru</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Berkas 3: Formulir Pendaftaran */}
-                  <div
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: '8px',
-                      padding: '0.75rem 1rem',
-                      border: '1px solid var(--pub-line)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <input
-                        type="checkbox"
-                        id="doc3Check"
-                        checked={doc3Checked}
-                        onChange={(e) => setDoc3Checked(e.target.checked)}
-                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--pub-teal)' }}
-                      />
-                      <div>
-                        <label htmlFor="doc3Check" style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--pub-ink)', cursor: 'pointer' }}>
-                          Formulir Pendaftaran & Pakta Integritas Kontingen
-                        </label>
-                        <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', marginTop: '0.1rem' }}>
-                          📄 Formulir_Pakta_Integritas_Meterai.pdf · 840 KB
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span style={{ backgroundColor: 'var(--pub-teal-light)', color: 'var(--pub-teal)', padding: '0.2rem 0.55rem', borderRadius: 'var(--pub-radius-pill)', fontSize: '0.7rem', fontWeight: 800 }}>
-                        TERVERIFIKASI
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewZoom(1);
-                          setPreviewDoc({ title: 'Formulir Pendaftaran & Pakta Integritas Bermeterai', teamName, school });
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-coral)', backgroundColor: '#FFFFFF', color: 'var(--pub-coral)', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        <Eye size={12} />
-                        <span>Lihat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openInNewTab('Formulir Pendaftaran & Pakta Integritas Bermeterai', teamName, school)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: 'var(--pub-canvas)', color: 'var(--pub-ink)', fontSize: '0.725rem', fontWeight: 600, cursor: 'pointer' }}
-                      >
-                        <ExternalLink size={12} />
-                        <span>Tab Baru</span>
-                      </button>
-                    </div>
+                  {/* Sub-Tab: Berkas vs Anggota & Pas Foto */}
+                  <div style={{ display: 'flex', gap: '0.35rem', backgroundColor: '#FFFFFF', padding: '0.2rem', borderRadius: '9px', border: '1px solid var(--pub-line)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setPos1Tab('docs')}
+                      style={{
+                        padding: '0.32rem 0.72rem',
+                        borderRadius: '7px',
+                        border: 'none',
+                        backgroundColor: pos1Tab === 'docs' ? 'var(--pub-teal)' : 'transparent',
+                        color: pos1Tab === 'docs' ? '#FFFFFF' : 'var(--pub-muted)',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Berkas ({activeDocs.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPos1Tab('members')}
+                      style={{
+                        padding: '0.32rem 0.72rem',
+                        borderRadius: '7px',
+                        border: 'none',
+                        backgroundColor: pos1Tab === 'members' ? 'var(--pub-teal)' : 'transparent',
+                        color: pos1Tab === 'members' ? '#FFFFFF' : 'var(--pub-muted)',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Pasukan &amp; Pas Foto ({activeMembers.length})
+                    </button>
                   </div>
                 </div>
+
+                {pos1Tab === 'docs' ? (
+                  activeDocs.length === 0 ? (
+                    <div
+                      style={{
+                        padding: '1.25rem',
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: '8px',
+                        border: '1px dashed var(--pub-line)',
+                        textAlign: 'center',
+                        fontSize: '0.82rem',
+                        color: 'var(--pub-muted)',
+                      }}
+                    >
+                      Belum ada file berkas yang tercatat di database untuk tim ini.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                      {activeDocs.map((doc) => {
+                        const isChecked = Boolean(checkedDocs[doc.id]);
+                        return (
+                          <div
+                            key={doc.id}
+                            style={{
+                              backgroundColor: '#FFFFFF',
+                              borderRadius: '8px',
+                              padding: '0.75rem 1rem',
+                              border: '1px solid var(--pub-line)',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: '0.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 240px' }}>
+                              <input
+                                type="checkbox"
+                                id={`dp1-doc-${doc.id}`}
+                                checked={isChecked}
+                                onChange={(e) =>
+                                  setCheckedDocs((prev) => ({ ...prev, [doc.id]: e.target.checked }))
+                                }
+                                style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--pub-teal)', flexShrink: 0 }}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <label
+                                  htmlFor={`dp1-doc-${doc.id}`}
+                                  style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--pub-ink)', cursor: 'pointer', display: 'block' }}
+                                >
+                                  {doc.title}
+                                </label>
+                                <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', marginTop: '0.1rem' }}>
+                                  {doc.fileName} {doc.fileSize || doc.size ? `· ${doc.fileSize || doc.size}` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                              <span
+                                style={{
+                                  backgroundColor:
+                                    doc.status === 'VERIFIED'
+                                      ? 'var(--pub-teal-light)'
+                                      : doc.status === 'REVISION'
+                                      ? '#FEE2E2'
+                                      : '#FEF3C7',
+                                  color:
+                                    doc.status === 'VERIFIED'
+                                      ? 'var(--pub-teal)'
+                                      : doc.status === 'REVISION'
+                                      ? '#B91C1C'
+                                      : '#B45309',
+                                  padding: '0.2rem 0.55rem',
+                                  borderRadius: 'var(--pub-radius-pill)',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 800,
+                                }}
+                              >
+                                {doc.status === 'VERIFIED'
+                                  ? 'TERVERIFIKASI'
+                                  : doc.status === 'REVISION'
+                                  ? 'REVISI'
+                                  : 'PENDING'}
+                              </span>
+                              {doc.fileUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewDoc({
+                                      title: `${doc.title} — ${teamName}`,
+                                      fileName: doc.fileName,
+                                      fileSize: doc.fileSize || doc.size,
+                                      fileUrl: doc.fileUrl,
+                                    })
+                                  }
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.3rem',
+                                    padding: '0.32rem 0.65rem',
+                                    borderRadius: '6px',
+                                    border: '1px solid var(--pub-coral)',
+                                    backgroundColor: '#FFFFFF',
+                                    color: 'var(--pub-coral)',
+                                    fontSize: '0.73rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Eye size={12} />
+                                  <span>Lihat File</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : activeMembers.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '1.25rem',
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: '8px',
+                      border: '1px dashed var(--pub-line)',
+                      textAlign: 'center',
+                      fontSize: '0.82rem',
+                      color: 'var(--pub-muted)',
+                    }}
+                  >
+                    Belum ada daftar anggota pasukan yang diinput kontingen ini.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(205px, 1fr))', gap: '0.65rem' }}>
+                    {activeMembers.map((m) => (
+                      <div
+                        key={m.id}
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          border: m.roleInTeam === 'DANTON' ? '1.5px solid var(--pub-coral)' : '1px solid var(--pub-line)',
+                          borderRadius: '10px',
+                          padding: '0.65rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.6rem',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '48px',
+                            height: '62px',
+                            borderRadius: '7px',
+                            backgroundColor: '#F1F5F9',
+                            overflow: 'hidden',
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {m.photoUrl ? (
+                            <img src={m.photoUrl} alt={m.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <User size={16} color="#94A3B8" />
+                          )}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <span style={{ fontSize: '0.62rem', fontWeight: 800, color: m.roleInTeam === 'DANTON' ? '#DC2626' : '#047857', textTransform: 'uppercase' }}>
+                            {m.roleInTeam}
+                          </span>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F172A', wordBreak: 'break-word' }}>
+                            {m.fullName}
+                          </div>
+                          {m.nisn && (
+                            <div style={{ fontSize: '0.68rem', color: '#64748B', fontFamily: 'var(--font-mono)' }}>
+                              NISN: {m.nisn}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Catatan Verifikator */}
                 <div style={{ marginTop: '0.85rem' }}>
                   <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.25rem' }}>
-                    Catatan Petugas Dokumen:
+                    Catatan Petugas Pos DP 1:
                   </label>
                   <input
                     type="text"
@@ -921,123 +900,12 @@ export default function PanitiaDPWorkstation({
       </div>
 
       {/* ============================================================== */}
-      {/* MODAL 1: PRATINJAU DOKUMEN HIGH-RESOLUTION                     */}
+      {/* MODAL 1: PRATINJAU DOKUMEN UNIVERSAL (PDF, GAMBAR, WORD/OFFICE) */}
       {/* ============================================================== */}
-      {previewDoc && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.75)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '1rem',
-          }}
-          onClick={() => setPreviewDoc(null)}
-        >
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              width: '100%',
-              maxWidth: '820px',
-              maxHeight: '92vh',
-              borderRadius: '12px',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              border: '1px solid var(--pub-line)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div
-              style={{
-                padding: '1rem 1.5rem',
-                borderBottom: '1px solid var(--pub-line)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                backgroundColor: 'var(--pub-surface)',
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.725rem', color: 'var(--pub-coral)', fontWeight: 800, textTransform: 'uppercase' }}>
-                  Pratinjau Berkas Resmi · Pos DP 1
-                </div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--pub-ink)', margin: '0.15rem 0 0 0' }}>
-                  {previewDoc.title}
-                </h3>
-                <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>
-                  Kontingen: {previewDoc.teamName} ({previewDoc.school})
-                </div>
-              </div>
-
-              {/* Controls Toolbar */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setPreviewZoom((z) => Math.min(z + 0.15, 1.6))}
-                  title="Perbesar"
-                  style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: '#FFFFFF', cursor: 'pointer' }}
-                >
-                  <ZoomIn size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewZoom((z) => Math.max(z - 0.15, 0.7))}
-                  title="Perkecil"
-                  style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: '#FFFFFF', cursor: 'pointer' }}
-                >
-                  <ZoomOut size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openInNewTab(previewDoc.title, previewDoc.teamName, previewDoc.school)}
-                  title="Buka Lembar Penuh & Cetak"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid var(--pub-line)', backgroundColor: 'var(--pub-canvas)', color: 'var(--pub-ink)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  <Printer size={13} />
-                  <span>Cetak / PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(null)}
-                  style={{ background: 'none', border: 'none', color: 'var(--pub-muted)', cursor: 'pointer', padding: '0.35rem', marginLeft: '0.5rem' }}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Content Preview */}
-            <div style={{ padding: '2rem', overflowY: 'auto', backgroundColor: '#0F172A', display: 'flex', justifyContent: 'center' }}>
-              <div
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  width: '100%',
-                  maxWidth: '680px',
-                  padding: '2.5rem',
-                  borderRadius: '6px',
-                  boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
-                  transform: `scale(${previewZoom})`,
-                  transformOrigin: 'top center',
-                  transition: 'transform 0.15s ease',
-                }}
-                dangerouslySetInnerHTML={{
-                  __html: renderDocHtml(previewDoc.title, previewDoc.teamName, previewDoc.school),
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
 
       {/* ============================================================== */}
-      {/* MODAL 2: SEMUA DOKUMEN PESERTA EVENT (VERIFIKASI POS DOKUMEN) */}
+      {/* MODAL 2: SEMUA DOKUMEN PESERTA EVENT (100% DB SUPABASE)        */}
       {/* ============================================================== */}
       {showAllDocsModal && (
         <div
@@ -1082,13 +950,13 @@ export default function PanitiaDPWorkstation({
             >
               <div>
                 <div style={{ fontSize: '0.725rem', color: 'var(--pub-teal)', fontWeight: 800, textTransform: 'uppercase' }}>
-                  Akses Khusus Operator Dokumen · Pos DP 1
+                  Operator Dokumen · Pos DP 1
                 </div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--pub-ink)', margin: '0.2rem 0 0 0' }}>
-                  Seluruh Berkas Pendaftaran Peserta Lomba
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--pub-ink)', margin: '0.2rem 0 0 0' }}>
+                  Seluruh Berkas Kontingen Tervalidasi
                 </h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
-                  Verifikasi silang berkas administratif seluruh kontingen peserta.
+                  Klik dokumen mana saja untuk pratinjau langsung tanpa mengunduh file.
                 </p>
               </div>
 
@@ -1116,69 +984,97 @@ export default function PanitiaDPWorkstation({
               </div>
             </div>
 
-            {/* Table of All Participants' Documents */}
+            {/* Table of All Participants' Real Documents */}
             <div style={{ padding: '1.25rem 1.75rem', overflowY: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.825rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '2px solid var(--pub-line)', textAlign: 'left' }}>
-                    <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>NO</th>
-                    <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>KONTINGEN & SEKOLAH</th>
-                    <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>STATUS BERKAS</th>
-                    <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>DAFTAR DOKUMEN</th>
-                    <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700, textAlign: 'center' }}>AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredParticipants.map((p, idx) => (
-                    <tr key={p.id || idx} style={{ borderBottom: '1px solid var(--pub-line)' }}>
-                      <td style={{ padding: '0.75rem', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{p.queueNumber || `0${idx + 1}`}</td>
-                      <td style={{ padding: '0.75rem' }}>
-                        <div style={{ fontWeight: 800, color: 'var(--pub-ink)' }}>{p.teamName}</div>
-                        <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)' }}>{p.schoolName}</div>
-                      </td>
-                      <td style={{ padding: '0.75rem' }}>
-                        <span
-                          style={{
-                            backgroundColor: p.status === 'VALIDATED' ? 'var(--pub-teal-light)' : '#FEF3C7',
-                            color: p.status === 'VALIDATED' ? 'var(--pub-teal)' : '#B45309',
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: 'var(--pub-radius-pill)',
-                            fontSize: '0.7rem',
-                            fontWeight: 800,
-                          }}
-                        >
-                          {p.status === 'VALIDATED' ? 'LENGKAP & SAH' : 'PERLU REVISI'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                          <span style={{ fontSize: '0.725rem', color: 'var(--pub-ink)' }}>✓ Surat Rekomendasi Kepsek</span>
-                          <span style={{ fontSize: '0.725rem', color: 'var(--pub-ink)' }}>✓ Scan Kartu Pelajar 16 Anggota</span>
-                          <span style={{ fontSize: '0.725rem', color: 'var(--pub-ink)' }}>✓ Formulir & Pakta Integritas</span>
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAllDocsModal(false);
-                            setPreviewZoom(1);
-                            setPreviewDoc({
-                              title: 'Surat Tugas & Berkas Pendaftaran',
-                              teamName: p.teamName,
-                              school: p.schoolName,
-                            });
-                          }}
-                          className="pub-btn-outline"
-                          style={{ fontSize: '0.725rem', padding: '0.3rem 0.6rem', fontWeight: 700 }}
-                        >
-                          Buka Berkas
-                        </button>
-                      </td>
+              {filteredParticipants.length === 0 ? (
+                <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--pub-muted)', fontSize: '0.85rem' }}>
+                  Belum ada kontingen tervalidasi untuk ditampilkan.
+                </div>
+              ) : (
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.825rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '2px solid var(--pub-line)', textAlign: 'left' }}>
+                      <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>NO</th>
+                      <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>KONTINGEN &amp; SEKOLAH</th>
+                      <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>STATUS</th>
+                      <th style={{ padding: '0.65rem 0.75rem', color: 'var(--pub-muted)', fontWeight: 700 }}>BERKAS ASLI DIUNGGAH</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filteredParticipants.map((p, idx) => {
+                      const docs = Array.isArray(p.documents) ? p.documents : [];
+                      return (
+                        <tr key={p.id || idx} style={{ borderBottom: '1px solid var(--pub-line)' }}>
+                          <td style={{ padding: '0.75rem', fontWeight: 800, fontFamily: 'var(--font-mono)', verticalAlign: 'top' }}>
+                            {p.queueNumber || String(idx + 1).padStart(2, '0')}
+                          </td>
+                          <td style={{ padding: '0.75rem', verticalAlign: 'top' }}>
+                            <div style={{ fontWeight: 800, color: 'var(--pub-ink)' }}>{p.teamName}</div>
+                            <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)' }}>
+                              {p.schoolName} · {p.membersCount ?? p.members?.length ?? 0} Personel
+                            </div>
+                          </td>
+                          <td style={{ padding: '0.75rem', verticalAlign: 'top' }}>
+                            <span
+                              style={{
+                                backgroundColor: 'var(--pub-teal-light)',
+                                color: 'var(--pub-teal)',
+                                padding: '0.2rem 0.55rem',
+                                borderRadius: 'var(--pub-radius-pill)',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                              }}
+                            >
+                              {p.status}
+                            </span>
+                          </td>
+                          <td style={{ padding: '0.75rem', verticalAlign: 'top' }}>
+                            {docs.length === 0 ? (
+                              <span style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>Belum ada file</span>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {docs.map((d) => (
+                                  <div key={d.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', backgroundColor: 'var(--pub-canvas)', padding: '0.35rem 0.6rem', borderRadius: '7px' }}>
+                                    <span style={{ fontSize: '0.74rem', color: 'var(--pub-ink)', fontWeight: 600 }}>
+                                      {d.title} <span style={{ color: 'var(--pub-muted)', fontWeight: 400 }}>({d.fileName})</span>
+                                    </span>
+                                    {d.fileUrl && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewDoc({
+                                            title: `${d.title} — ${p.teamName}`,
+                                            fileName: d.fileName,
+                                            fileSize: d.fileSize || d.size,
+                                            fileUrl: d.fileUrl,
+                                          })
+                                        }
+                                        style={{
+                                          padding: '0.22rem 0.55rem',
+                                          borderRadius: '6px',
+                                          border: '1px solid var(--pub-coral)',
+                                          backgroundColor: '#FFFFFF',
+                                          color: 'var(--pub-coral)',
+                                          fontSize: '0.7rem',
+                                          fontWeight: 700,
+                                          cursor: 'pointer',
+                                          whiteSpace: 'nowrap',
+                                        }}
+                                      >
+                                        Lihat
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         </div>

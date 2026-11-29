@@ -17,8 +17,11 @@ import {
   Upload,
   AlertCircle,
   Sparkles,
+  FileText,
+  Loader2,
 } from 'lucide-react';
 import { getStoredPublicEvents, saveStoredPublicEvent, getStoredBanner, saveStoredBanner, DEFAULT_PUBLIC_EVENTS } from '../../../data/publicEvents';
+import DocumentPreviewModal from '../../common/DocumentPreviewModal';
 
 const DEFAULT_BANNER_FALLBACK = 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1000&q=80';
 
@@ -77,41 +80,15 @@ export default function AdminPanitiaEventSettings({
     shortDesc: currentEvent.description || currentEvent.shortDesc || '',
     fullDesc: currentEvent.fullDesc || '',
     bannerUrl: resolveBanner(currentEvent),
-    judges:
-      currentEvent.judges?.length > 0
-        ? normalizeJudgesList(currentEvent.judges)
-        : [
-      {
-        id: 'juri-1',
-        name: 'Kolonel (Purn) Bambang S., M.Pd',
-        role: 'Ketua Dewan Juri / PBB Murni',
-        institution: 'Purna Paskibra Indonesia (PPI Pusat)',
-        verified: true,
-      },
-      {
-        id: 'juri-2',
-        name: 'Mayor Aris Setiawan',
-        role: 'Anggota Juri / Formasi & Variasi',
-        institution: 'Dispora & Kodam Jaya',
-        verified: true,
-      },
-      {
-        id: 'juri-3',
-        name: 'Dra. Endang Lestari',
-        role: 'Anggota Juri / Danton & Artikulasi',
-        institution: 'Instruktur Protokoler & Kepemudaan Nasional',
-        verified: true,
-      },
-    ],
   }));
 
-  // State untuk Tambah Juri Baru
-  const [newJudge, setNewJudge] = useState({
-    name: '',
-    role: 'Juri Penilaian Baris-Berbaris',
-    institution: '',
-  });
-  const [isAddingJudge, setIsAddingJudge] = useState(false);
+  // State untuk Dokumen Petunjuk Teknis (Juknis) Resmi
+  const [juknisUrl, setJuknisUrl] = useState(currentEvent?.juknisUrl || '');
+  const [juknisName, setJuknisName] = useState(currentEvent?.juknisName || '');
+  const [juknisUploading, setJuknisUploading] = useState(false);
+  const [juknisProgress, setJuknisProgress] = useState(0);
+  const [juknisNotice, setJuknisNotice] = useState(null);
+  const [previewJuknisOpen, setPreviewJuknisOpen] = useState(false);
 
   // Status Feedback
   const [saveStatus, setSaveStatus] = useState(null); // 'saving', 'saved', 'error'
@@ -136,13 +113,11 @@ export default function AdminPanitiaEventSettings({
         shortDesc: currentEvent.description || currentEvent.shortDesc || prev.shortDesc,
         fullDesc: currentEvent.fullDesc || prev.fullDesc || '',
         bannerUrl: resolvedBanner || prev.bannerUrl || DEFAULT_BANNER_FALLBACK,
-        judges:
-          currentEvent.judges?.length > 0
-            ? normalizeJudgesList(currentEvent.judges)
-            : prev.judges,
       }));
+      setJuknisUrl(currentEvent.juknisUrl || '');
+      setJuknisName(currentEvent.juknisName || '');
     }
-  }, [currentEvent?.id, currentEvent?.bannerUrl, currentEvent?.name, eventId]);
+  }, [currentEvent?.id, currentEvent?.bannerUrl, currentEvent?.name, currentEvent?.juknisUrl, currentEvent?.juknisName, eventId]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({
@@ -196,30 +171,146 @@ export default function AdminPanitiaEventSettings({
     e.target.value = '';
   };
 
-  // Tambah Dewan Juri
-  const handleAddJudge = () => {
-    if (!newJudge.name.trim()) return;
-    const judgeObj = {
-      id: `juri-${Date.now()}`,
-      name: newJudge.name.trim(),
-      role: newJudge.role.trim() || 'Dewan Juri Lomba',
-      institution: newJudge.institution.trim() || 'Lembaga Independen',
-      verified: true,
-    };
-    setFormData((prev) => ({
-      ...prev,
-      judges: [...prev.judges, judgeObj],
-    }));
-    setNewJudge({ name: '', role: 'Juri Penilaian Baris-Berbaris', institution: '' });
-    setIsAddingJudge(false);
+  // Upload Dokumen Petunjuk Teknis (Juknis) Resmi langsung ke Supabase Storage
+  const uploadViaSignedUrl = (signedUrl, file) =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', signedUrl, true);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          setJuknisProgress(Math.min(95, Math.round((evt.loaded / evt.total) * 90) + 5));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(true);
+        else reject(new Error(`Gagal unggah langsung (${xhr.status})`));
+      };
+      xhr.onerror = () => reject(new Error('Koneksi terputus saat mengunggah file Juknis.'));
+      xhr.send(file);
+    });
+
+  const handleJuknisUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const maxBytes = 15 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setJuknisNotice({ type: 'error', text: 'Ukuran file Juknis maksimal 15 MB.' });
+      return;
+    }
+
+    const targetEventId = currentEvent?.id || eventId;
+    if (!targetEventId) return;
+
+    setJuknisUploading(true);
+    setJuknisProgress(8);
+    setJuknisNotice(null);
+
+    try {
+      let savedUrl = null;
+      let savedName = file.name;
+
+      // Fast path: direct browser -> Supabase Storage signed upload
+      try {
+        const signedRes = await fetch('/api/panitia/event/juknis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'signed-url',
+            eventId: targetEventId,
+            fileName: file.name,
+          }),
+        });
+        const signedData = await signedRes.json();
+        if (signedRes.ok && signedData.success && signedData.signedUrl && signedData.fileUrl) {
+          await uploadViaSignedUrl(signedData.signedUrl, file);
+          setJuknisProgress(96);
+
+          const saveRes = await fetch('/api/panitia/event/juknis', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              action: 'save',
+              eventId: targetEventId,
+              juknisUrl: signedData.fileUrl,
+              juknisName: file.name,
+            }),
+          });
+          const saveData = await saveRes.json();
+          if (!saveRes.ok || !saveData.success) {
+            throw new Error(saveData.message || 'Gagal menyimpan tautan Juknis.');
+          }
+          savedUrl = saveData.juknisUrl || signedData.fileUrl;
+          savedName = saveData.juknisName || file.name;
+        }
+      } catch (signedErr) {
+        console.warn('[JUKNIS SIGNED UPLOAD FALLBACK]', signedErr?.message);
+      }
+
+      // Fallback: multipart upload via Next.js route
+      if (!savedUrl) {
+        setJuknisProgress(45);
+        const fd = new FormData();
+        fd.append('eventId', targetEventId);
+        fd.append('file', file);
+        const res = await fetch('/api/panitia/event/juknis', {
+          method: 'POST',
+          credentials: 'include',
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Gagal mengunggah file Juknis.');
+        }
+        savedUrl = data.juknisUrl;
+        savedName = data.juknisName || file.name;
+      }
+
+      setJuknisProgress(100);
+      setJuknisUrl(savedUrl);
+      setJuknisName(savedName);
+      setJuknisNotice({
+        type: 'success',
+        text: `File Juknis "${savedName}" berhasil diunggah dan langsung bisa dibaca di Website Publik.`,
+      });
+    } catch (err) {
+      setJuknisNotice({ type: 'error', text: err.message || 'Terjadi kesalahan saat mengunggah file Juknis.' });
+    } finally {
+      setJuknisUploading(false);
+      setTimeout(() => setJuknisProgress(0), 600);
+    }
   };
 
-  // Hapus Juri
-  const handleDeleteJudge = (judgeId) => {
-    setFormData((prev) => ({
-      ...prev,
-      judges: prev.judges.filter((j) => j.id !== judgeId),
-    }));
+  const handleDeleteJuknis = async () => {
+    const targetEventId = currentEvent?.id || eventId;
+    if (!targetEventId || !juknisUrl) return;
+    if (!window.confirm('Hapus file Juknis dari event ini? Pengunjung website tidak akan bisa membukanya sampai file baru diunggah.')) {
+      return;
+    }
+
+    setJuknisUploading(true);
+    setJuknisNotice(null);
+    try {
+      const res = await fetch(`/api/panitia/event/juknis?eventId=${encodeURIComponent(targetEventId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal menghapus file Juknis.');
+      }
+      setJuknisUrl('');
+      setJuknisName('');
+      setJuknisNotice({ type: 'success', text: 'File Juknis berhasil dihapus.' });
+    } catch (err) {
+      setJuknisNotice({ type: 'error', text: err.message || 'Gagal menghapus file Juknis.' });
+    } finally {
+      setJuknisUploading(false);
+    }
   };
 
   // Simpan Perubahan
@@ -883,7 +974,7 @@ export default function AdminPanitiaEventSettings({
             </div>
           </div>
 
-          {/* 3. SEKSI DEWAN JURI RESMI */}
+          {/* 3. SEKSI UPLOAD DOKUMEN PETUNJUK TEKNIS (JUKNIS) RESMI */}
           <div
             style={{
               backgroundColor: 'var(--pub-surface)',
@@ -893,238 +984,230 @@ export default function AdminPanitiaEventSettings({
               boxShadow: 'var(--pub-shadow-card)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
                 <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-                  Dewan Juri Resmi (Siapa Saja Jurinya)
+                  Dokumen Petunjuk Teknis (Juknis) Resmi
                 </h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
-                  Nama dan institusi juri ditampilkan di card web publik untuk menjamin transparansi & kredibilitas ajang.
+                <p style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0', lineHeight: 1.5 }}>
+                  Unggah file Juknis lomba (PDF, DOCX, atau gambar). Pengunjung website publik dapat langsung membaca file Juknis ini tanpa harus mengunduh.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsAddingJudge(!isAddingJudge)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.5rem 0.95rem',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'rgba(201, 75, 60, 0.1)',
-                  color: 'var(--pub-coral)',
-                  border: '1px solid rgba(201, 75, 60, 0.3)',
-                  fontSize: '0.8125rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <Plus size={15} />
-                <span>Tambah Juri</span>
-              </button>
+              {juknisUrl && (
+                <span
+                  style={{
+                    backgroundColor: 'var(--pub-teal-light)',
+                    color: 'var(--pub-teal)',
+                    padding: '0.25rem 0.65rem',
+                    borderRadius: 'var(--pub-radius-pill)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  TERPUBLIKASI DI WEB
+                </span>
+              )}
             </div>
 
-            {/* Form Tambah Juri Expandable */}
-            {isAddingJudge && (
+            {juknisNotice && (
               <div
                 style={{
-                  backgroundColor: 'var(--pub-canvas)',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  border: '1px solid var(--pub-line)',
-                  marginBottom: '1.25rem',
+                  marginBottom: '1rem',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  backgroundColor: juknisNotice.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                  color: juknisNotice.type === 'error' ? '#B91C1C' : '#047857',
+                  border: `1px solid ${juknisNotice.type === 'error' ? '#FECACA' : '#A7F3D0'}`,
                 }}
               >
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.75rem' }}>
-                  Formulir Penugasan Juri Baru
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.85rem' }}>
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--pub-muted)', marginBottom: '0.25rem' }}>
-                      Nama Lengkap & Gelar Juri:
-                    </label>
-                    <input
-                      type="text"
-                      value={newJudge.name}
-                      onChange={(e) => setNewJudge({ ...newJudge, name: e.target.value })}
-                      placeholder="Contoh: Mayor (Inf) Hendra Gunawan, S.H"
-                      style={{
-                        width: '100%',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--pub-line)',
-                        backgroundColor: '#FFFFFF',
-                        fontSize: '0.825rem',
-                        color: 'var(--pub-ink)',
-                        outline: 'none',
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--pub-muted)', marginBottom: '0.25rem' }}>
-                      Asal Lembaga / Instansi:
-                    </label>
-                    <input
-                      type="text"
-                      value={newJudge.institution}
-                      onChange={(e) => setNewJudge({ ...newJudge, institution: e.target.value })}
-                      placeholder="Contoh: Dispora DKI / Kodam Jaya"
-                      style={{
-                        width: '100%',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--pub-line)',
-                        backgroundColor: '#FFFFFF',
-                        fontSize: '0.825rem',
-                        color: 'var(--pub-ink)',
-                        outline: 'none',
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--pub-muted)', marginBottom: '0.25rem' }}>
-                      Bidang / Aspek Penilaian:
-                    </label>
-                    <input
-                      type="text"
-                      value={newJudge.role}
-                      onChange={(e) => setNewJudge({ ...newJudge, role: e.target.value })}
-                      placeholder="Contoh: PBB Murni / Formasi Variasi / Danton"
-                      style={{
-                        width: '100%',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--pub-line)',
-                        backgroundColor: '#FFFFFF',
-                        fontSize: '0.825rem',
-                        color: 'var(--pub-ink)',
-                        outline: 'none',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => setIsAddingJudge(false)}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--pub-line)',
-                      backgroundColor: 'transparent',
-                      color: 'var(--pub-muted)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddJudge}
-                    className="pub-btn-coral"
-                    style={{
-                      padding: '0.45rem 1rem',
-                      fontSize: '0.775rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    Tambahkan ke Daftar
-                  </button>
-                </div>
+                {juknisNotice.type === 'error' ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+                <span>{juknisNotice.text}</span>
               </div>
             )}
 
-            {/* List Dewan Juri Terdaftar */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {formData.judges && formData.judges.length > 0 ? (
-                formData.judges.map((judge, idx) => (
+            {juknisUrl ? (
+              <div
+                style={{
+                  padding: '1rem 1.15rem',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--pub-canvas)',
+                  border: '1px solid var(--pub-line)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: '1 1 220px' }}>
                   <div
-                    key={judge.id || idx}
                     style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      backgroundColor: 'rgba(201, 75, 60, 0.12)',
+                      color: 'var(--pub-coral)',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.85rem 1rem',
-                      borderRadius: '10px',
-                      backgroundColor: 'var(--pub-canvas)',
-                      border: '1px solid var(--pub-line)',
+                      justifyContent: 'center',
+                      flexShrink: 0,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <div
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--pub-navy)',
-                          color: '#FFFFFF',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '0.85rem',
-                          fontWeight: 700,
-                          flexShrink: 0,
-                          fontFamily: 'var(--font-heading)',
-                        }}
-                      >
-                        {(judge.name || judge.fullName || 'J').charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
-                          {judge.name || judge.fullName || 'Dewan Juri'}
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.1rem' }}>
-                          <span style={{ color: 'var(--pub-coral)', fontWeight: 600 }}>{judge.role || 'Dewan Juri'}</span>
-                          <span>·</span>
-                          <span>{judge.institution || 'Dewan Juri Resmi'}</span>
-                        </div>
-                      </div>
+                    <FileText size={20} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '0.875rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-ink)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {juknisName || 'Petunjuk Teknis (Juknis) Resmi'}
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <span
-                        style={{
-                          backgroundColor: 'var(--pub-teal-light)',
-                          color: 'var(--pub-teal)',
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: 'var(--pub-radius-pill)',
-                          fontSize: '0.6875rem',
-                          fontWeight: 700,
-                        }}
-                      >
-                        Terverifikasi
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteJudge(judge.id)}
-                        style={{
-                          backgroundColor: 'transparent',
-                          border: 'none',
-                          color: '#EF4444',
-                          cursor: 'pointer',
-                          padding: '0.35rem',
-                          borderRadius: '6px',
-                          display: 'flex',
-                          alignItems: 'center',
-                        }}
-                        title="Hapus Juri"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', marginTop: '0.15rem' }}>
+                      Tampil langsung di halaman detail event website utama
                     </div>
                   </div>
-                ))
-              ) : (
-                <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--pub-muted)', fontSize: '0.85rem' }}>
-                  Belum ada dewan juri yang ditugaskan. Klik tombol "Tambah Juri" di atas.
                 </div>
-              )}
-            </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewJuknisOpen(true)}
+                    className="pub-btn-coral"
+                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.9rem' }}
+                  >
+                    <Eye size={14} />
+                    <span>Lihat Juknis</span>
+                  </button>
+
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      padding: '0.45rem 0.85rem',
+                      borderRadius: 'var(--pub-radius-pill)',
+                      border: '1px solid var(--pub-line)',
+                      backgroundColor: '#FFFFFF',
+                      color: 'var(--pub-ink)',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: juknisUploading ? 'not-allowed' : 'pointer',
+                      opacity: juknisUploading ? 0.6 : 1,
+                    }}
+                  >
+                    {juknisUploading ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
+                    <span>{juknisUploading ? `${juknisProgress}%` : 'Ganti File'}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                      onChange={handleJuknisUpload}
+                      disabled={juknisUploading}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleDeleteJuknis}
+                    disabled={juknisUploading}
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: '1px solid #FECACA',
+                      color: '#DC2626',
+                      cursor: juknisUploading ? 'not-allowed' : 'pointer',
+                      padding: '0.45rem',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                    }}
+                    title="Hapus File Juknis"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.6rem',
+                  padding: '2rem 1.5rem',
+                  borderRadius: '14px',
+                  border: '1.5px dashed var(--pub-line)',
+                  backgroundColor: 'var(--pub-canvas)',
+                  cursor: juknisUploading ? 'wait' : 'pointer',
+                  textAlign: 'center',
+                  transition: 'border-color 0.2s ease',
+                }}
+              >
+                <div
+                  style={{
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '12px',
+                    backgroundColor: 'rgba(201, 75, 60, 0.1)',
+                    color: 'var(--pub-coral)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {juknisUploading ? <Loader2 size={22} className="spin" /> : <Upload size={22} />}
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
+                    {juknisUploading ? `Mengunggah File Juknis... (${juknisProgress}%)` : 'Klik untuk Upload File Juknis Resmi'}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--pub-muted)', marginTop: '0.2rem' }}>
+                    Mendukung PDF, DOC, DOCX, JPG, atau PNG (maksimal 15 MB)
+                  </div>
+                </div>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                  onChange={handleJuknisUpload}
+                  disabled={juknisUploading}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            )}
+
+            {juknisUploading && juknisProgress > 0 && (
+              <div style={{ marginTop: '0.75rem', height: '6px', backgroundColor: 'var(--pub-line)', borderRadius: '999px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${juknisProgress}%`,
+                    backgroundColor: 'var(--pub-coral)',
+                    transition: 'width 0.2s ease',
+                  }}
+                />
+              </div>
+            )}
           </div>
+
+          <DocumentPreviewModal
+            isOpen={previewJuknisOpen}
+            onClose={() => setPreviewJuknisOpen(false)}
+            url={juknisUrl}
+            fileName={juknisName || 'Petunjuk Teknis (Juknis) Resmi'}
+            title={`Petunjuk Teknis — ${formData.title || currentEvent?.name || 'Event'}`}
+          />
         </div>
 
         {/* ================================================================ */}

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { compressDocumentImageIfNeeded } from '../../../utils/imageCompress';
+import DocumentPreviewModal from '../../common/DocumentPreviewModal';
 
 function formatBytesUi(bytes) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -72,6 +73,7 @@ export default function PesertaDataTimBerkas({
   const [schoolName, setSchoolName] = useState('');
   const [uploadingReqId, setUploadingReqId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState({ percent: 0, label: '' });
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [savingTeam, setSavingTeam] = useState(false);
   const [submittingAll, setSubmittingAll] = useState(false);
   const [toast, setToast] = useState(null);
@@ -573,15 +575,32 @@ export default function PesertaDataTimBerkas({
                       <span>📎 {doc.fileName}</span>
                       {doc.fileSize && <span style={{ color: '#64748B' }}>({doc.fileSize})</span>}
                       {doc.fileUrl && (
-                        <a
-                          href={doc.fileUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ color: 'var(--pub-teal)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', textDecoration: 'none' }}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewDoc({
+                              title: doc.title,
+                              fileName: doc.fileName,
+                              fileSize: doc.fileSize,
+                              fileUrl: doc.fileUrl,
+                            })
+                          }
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: 'var(--pub-teal)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.2rem',
+                            cursor: 'pointer',
+                            fontWeight: 700,
+                            fontSize: 'inherit',
+                          }}
                         >
                           <span>Lihat</span>
                           <ExternalLink size={12} />
-                        </a>
+                        </button>
                       )}
                     </div>
                   )}
@@ -998,6 +1017,9 @@ export default function PesertaDataTimBerkas({
           </button>
         </div>
       </div>
+
+      {/* Modal Pratinjau Dokumen Universal */}
+      <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }

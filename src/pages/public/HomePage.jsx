@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,7 +8,10 @@ import {
   Layers,
   ClipboardCheck,
   Users,
+  Calendar,
+  MapPin,
 } from 'lucide-react';
+import { getStoredBanner } from '../../data/publicEvents';
 
 // ---------------------------------------------------------------------------
 // FORMATION BACKGROUND PARALLAX (PASKIBRA MARCHING FORMATION DOTS & LINES)
@@ -131,36 +134,61 @@ export default function HomePage() {
   const [heroTilt, setHeroTilt] = useState({ x: 0, y: 0, active: false });
   const heroCardRef = useRef(null);
 
-  // Stacked Event Card Data in Hero
+  // Live DB Events State
+  const [dbEvents, setDbEvents] = useState([]);
+  const [eventsLoaded, setEventsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadPublicEvents = async () => {
+      try {
+        const res = await fetch('/api/events');
+        const data = await res.json();
+        if (active && res.ok && data.success && Array.isArray(data.events)) {
+          setDbEvents(data.events);
+        }
+      } catch (err) {
+        console.warn('[HomePage] Failed fetching /api/events:', err);
+      } finally {
+        if (active) setEventsLoaded(true);
+      }
+    };
+    loadPublicEvents();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Stacked Event Card Data in Hero (Statis agar tampil instan tanpa loading saat web dibuka)
   const [heroCardIndex, setHeroCardIndex] = useState(0);
   const heroStackedCards = [
     {
       num: '01',
-      category: 'INOVASI & TEKNOLOGI',
-      title: 'Nusantara Young Innovators',
-      date: '12–14 Sep 2025',
-      location: 'Jakarta & daring',
-      registered: '312 tim terdaftar',
+      category: 'BARIS BERBARIS & PASKIBRA',
+      title: 'LKBB Nasional Paskibra 2026',
+      date: '15 Nov 2026',
+      location: 'GOR Remaja Jakarta Timur',
+      registered: '32 kuota pangkalan',
       statusText: 'PENDAFTARAN DIBUKA',
       statusBg: '#DDF4EC',
       statusColor: '#176F5B',
       statusBorder: '#BCE8DB',
-      link: '/event/lkbb-nasional-2026',
+      link: '/event',
       gradient: 'linear-gradient(115deg, #DE7E5D 0%, #D88967 32%, #5E4E5C 70%, #202737 100%)',
       backColor: '#1E695A',
     },
     {
       num: '02',
-      category: 'BARIS BERBARIS & PASKIBRA',
-      title: 'LKBB Nasional Paskibra 2026',
-      date: '15 Nov 2026',
-      location: 'GOR Remaja Jakarta Timur',
-      registered: '32 tim terdaftar',
+      category: 'KOMPETISI PELAJAR DAERAH',
+      title: 'Festival Baris Berbaris Nusantara',
+      date: '05 Des 2026',
+      location: 'Semarang, Jawa Tengah',
+      registered: '40 kuota pangkalan',
       statusText: 'PENDAFTARAN DIBUKA',
       statusBg: '#DDF4EC',
       statusColor: '#176F5B',
       statusBorder: '#BCE8DB',
-      link: '/event/lkbb-nasional-2026',
+      link: '/event',
       gradient: 'linear-gradient(115deg, #2D6A4F 0%, #205942 35%, #183F30 70%, #0D261C 100%)',
       backColor: '#8C3026',
     },
@@ -170,18 +198,145 @@ export default function HomePage() {
       title: 'Piala Walikota Paskibra 2026',
       date: '28 Des 2026',
       location: 'Stadion Patriot, Bekasi',
-      registered: '40 kuota pangkalan',
+      registered: '32 kuota pangkalan',
       statusText: 'SEGERA DIBUKA',
       statusBg: '#FEF3C7',
       statusColor: '#B46A1A',
       statusBorder: '#FDE68A',
-      link: '/event/piala-walikota-2026',
+      link: '/event',
       gradient: 'linear-gradient(115deg, #C94B3C 0%, #B84335 35%, #593333 70%, #1A212E 100%)',
       backColor: '#1A2F4C',
     },
   ];
 
-  const currentHeroCard = heroStackedCards[heroCardIndex];
+  const currentHeroCard = heroStackedCards[heroCardIndex] || heroStackedCards[0];
+
+  // Featured Event Cards untuk Section 7 (Dinamis dari Database)
+  const featuredEventCards = useMemo(() => {
+    const palettes = [
+      {
+        gradient: 'linear-gradient(115deg, #DE7E5D 0%, #D88967 32%, #5E4E5C 70%, #202737 100%)',
+      },
+      {
+        gradient: 'linear-gradient(115deg, #2D6A4F 0%, #205942 35%, #183F30 70%, #0D261C 100%)',
+      },
+      {
+        gradient: 'linear-gradient(115deg, #C94B3C 0%, #B84335 35%, #593333 70%, #1A212E 100%)',
+      },
+    ];
+
+    const statusBadgeStyle = (status) => {
+      if (status === 'REGISTRATION_OPEN' || status === 'LIVE') {
+        return {
+          statusText: status === 'LIVE' ? 'SEDANG BERLANGSUNG' : 'PENDAFTARAN DIBUKA',
+          badgeClass: 'pub-badge-open',
+        };
+      }
+      if (status === 'PUBLISHED' || status === 'ARCHIVED') {
+        return {
+          statusText: status === 'PUBLISHED' ? 'HASIL DIPUBLIKASI' : 'SELESAI / ARSIP',
+          badgeClass: 'pub-badge-closed',
+        };
+      }
+      return {
+        statusText: status === 'VALIDATION' ? 'TAHAP VALIDASI' : status === 'TECHNICAL_MEETING' ? 'TECHNICAL MEETING' : 'SEGERA DIBUKA',
+        badgeClass: 'pub-badge-soon',
+      };
+    };
+
+    const formatShortDate = (val) => {
+      if (!val) return 'Jadwal menyusul';
+      try {
+        return new Date(val).toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      } catch {
+        return String(val);
+      }
+    };
+
+    if (dbEvents.length === 0) {
+      return [
+        {
+          id: 'kompas-placeholder',
+          num: '01',
+          category: 'KOMPETISI PASKIBRA RESMI',
+          title: 'Katalog Event KOMPAS',
+          desc: 'Jelajahi kompetisi baris-berbaris resmi dengan pendaftaran terpusat dan penjurian digital transparan.',
+          date: 'Terjadwal Resmi',
+          location: 'Indonesia',
+          registered: 'Lihat katalog resmi',
+          statusText: 'PLATFORM RESMI',
+          badgeClass: 'pub-badge-open',
+          link: '/event',
+          bannerUrl: null,
+          ...palettes[0],
+        },
+      ];
+    }
+
+    return dbEvents.slice(0, 3).map((ev, idx) => {
+      const palette = palettes[idx % palettes.length];
+      const badge = statusBadgeStyle(ev.status);
+      const totalTeams = ev.totalParticipantsCount ?? ev._count?.participants ?? 0;
+      const categoryLabel =
+        Array.isArray(ev.categories) && ev.categories.length > 0
+          ? ev.categories.slice(0, 2).join(' · ').toUpperCase()
+          : 'BARIS BERBARIS & PASKIBRA';
+      const bannerUrl =
+        ev.bannerUrl ||
+        (ev.slug ? getStoredBanner(ev.slug) : null) ||
+        (ev.id ? getStoredBanner(ev.id) : null);
+
+      return {
+        id: ev.id,
+        num: String(idx + 1).padStart(2, '0'),
+        category: categoryLabel,
+        title: ev.name,
+        desc:
+          ev.description ||
+          'Kompetisi baris-berbaris resmi terintegrasi dengan pendaftaran digital dan penilaian transparan Dewan Juri.',
+        date: formatShortDate(ev.eventDate),
+        location: ev.location || 'Lokasi menyusul',
+        registered: totalTeams > 0 ? `${totalTeams} tim terdaftar` : 'Pendaftaran dibuka',
+        link: `/event/${ev.slug || ev.id}`,
+        bannerUrl,
+        ...badge,
+        ...palette,
+      };
+    });
+  }, [dbEvents]);
+
+  const platformStats = useMemo(() => {
+    const totalTeams = dbEvents.reduce(
+      (sum, ev) => sum + (ev.totalParticipantsCount ?? ev._count?.participants ?? 0),
+      0
+    );
+    const activeEventsCount = dbEvents.filter((ev) => ev.status !== 'ARCHIVED').length;
+    const uniqueLocations = new Set(
+      dbEvents.map((ev) => (ev.location || '').trim()).filter(Boolean)
+    ).size;
+
+    return [
+      {
+        stat: eventsLoaded ? `${totalTeams} tim terdaftar` : 'Pendaftaran terpusat',
+        note: uniqueLocations > 0 ? `tersebar di ${uniqueLocations} lokasi lomba` : 'tercatat langsung di sistem KOMPAS',
+        dotColor: 'var(--pub-coral)',
+      },
+      {
+        stat: eventsLoaded ? `${activeEventsCount} event aktif` : 'Katalog lomba resmi',
+        note: 'sedang berjalan & terbuka di platform',
+        dotColor: 'var(--pub-teal)',
+      },
+      {
+        stat: 'Penjurian digital AI',
+        note: 'rekap otomatis & catatan evaluasi suara',
+        dotColor: 'var(--pub-amber)',
+      },
+    ];
+  }, [dbEvents, eventsLoaded]);
 
   // Role showcase data
   const roleShowcase = {
@@ -318,11 +473,11 @@ export default function HomePage() {
       { threshold: 0.1, rootMargin: '0px 0px -30px 0px' }
     );
 
-    const revealElements = document.querySelectorAll('.pub-reveal-on-scroll');
+    const revealElements = document.querySelectorAll('.pub-reveal-on-scroll:not(.pub-revealed)');
     revealElements.forEach((el) => observer.observe(el));
 
     return () => observer.disconnect();
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, featuredEventCards.length]);
 
   // ---------------------------------------------------------------------------
   // HERO MOUSE MOVE 3D TILT HANDLERS (DESKTOP ONLY)
@@ -717,7 +872,7 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  {/* Gradient Banner Box */}
+                  {/* Gradient / Image Banner Box */}
                   <div
                     style={{
                       marginTop: '1.25rem',
@@ -727,14 +882,45 @@ export default function HomePage() {
                       padding: '1.75rem 1.85rem',
                       color: '#FFFFFF',
                       boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.15)',
+                      position: 'relative',
+                      overflow: 'hidden',
                     }}
                   >
+                    {currentHeroCard.bannerUrl && (
+                      <>
+                        <img
+                          src={currentHeroCard.bannerUrl}
+                          alt={currentHeroCard.title}
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.35) 0%, rgba(15, 29, 51, 0.82) 100%)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      </>
+                    )}
                     <div
                       style={{
+                        position: 'relative',
+                        zIndex: 1,
                         fontFamily: 'var(--font-mono)',
                         fontSize: '0.6875rem',
                         fontWeight: 600,
-                        color: 'rgba(255, 255, 255, 0.85)',
+                        color: 'rgba(255, 255, 255, 0.88)',
                         letterSpacing: '0.1em',
                         textTransform: 'uppercase',
                         marginBottom: '0.65rem',
@@ -746,6 +932,8 @@ export default function HomePage() {
                     <h3
                       className="pub-heading"
                       style={{
+                        position: 'relative',
+                        zIndex: 1,
                         fontSize: 'clamp(1.4rem, 2.8vw, 1.85rem)',
                         fontWeight: 800,
                         color: '#FFFFFF',
@@ -855,11 +1043,7 @@ export default function HomePage() {
               alignItems: 'center',
             }}
           >
-            {[
-              { stat: '312 tim terdaftar', note: 'dari 48 kota di Indonesia', dotColor: 'var(--pub-coral)' },
-              { stat: '14 event aktif', note: 'sedang berjalan di platform', dotColor: 'var(--pub-teal)' },
-              { stat: '99.4% tepat waktu', note: 'alur berjalan sesuai linimasa', dotColor: 'var(--pub-amber)' },
-            ].map((item, idx) => (
+            {platformStats.map((item, idx) => (
               <div
                 key={idx}
                 className={`pub-reveal-on-scroll pub-stagger-${idx + 1}`}
@@ -1412,167 +1596,210 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Asymmetric 3-Card Grid */}
+          {/* Dynamic Asymmetric Featured Events Grid (from Database) */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: featuredEventCards.length > 1 ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
               gap: '2rem',
             }}
           >
             {/* Card 1 (Prominent Hero Event) */}
-            <div
-              className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-1 pub-touch-tap"
-              style={{
-                backgroundColor: 'var(--pub-surface)',
-                borderRadius: '24px',
-                padding: '1.75rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div>
-                <div className="pub-event-banner-wrap" style={{ marginBottom: '1.5rem' }}>
-                  <div
-                    className="pub-event-banner-inner"
-                    style={{
-                      background: 'linear-gradient(115deg, #DE7E5D 0%, #D88967 32%, #5E4E5C 70%, #202737 100%)',
-                      padding: '1.75rem',
-                      color: '#FFFFFF',
-                      position: 'relative',
-                      borderRadius: '18px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.85 }}>
-                        INOVASI & TEKNOLOGI
-                      </span>
-                      <span
+            {featuredEventCards[0] && (
+              <Link
+                to={featuredEventCards[0].link}
+                style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+              >
+                <div
+                  className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-1 pub-touch-tap"
+                  style={{
+                    backgroundColor: 'var(--pub-surface)',
+                    borderRadius: '24px',
+                    padding: '1.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    height: '100%',
+                  }}
+                >
+                  <div>
+                    <div className="pub-event-banner-wrap" style={{ marginBottom: '1.5rem' }}>
+                      <div
+                        className="pub-event-banner-inner"
                         style={{
-                          width: '28px',
-                          height: '28px',
-                          borderRadius: '50%',
-                          backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '0.75rem',
-                          fontFamily: 'var(--font-mono)',
-                          fontWeight: 700,
+                          background: featuredEventCards[0].gradient,
+                          padding: '1.75rem',
+                          color: '#FFFFFF',
+                          position: 'relative',
+                          borderRadius: '18px',
+                          overflow: 'hidden',
                         }}
                       >
-                        01
-                      </span>
-                    </div>
+                        {featuredEventCards[0].bannerUrl && (
+                          <>
+                            <img
+                              src={featuredEventCards[0].bannerUrl}
+                              alt={featuredEventCards[0].title}
+                              style={{
+                                position: 'absolute',
+                                inset: 0,
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block',
+                              }}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                            <div
+                              style={{
+                                position: 'absolute',
+                                inset: 0,
+                                background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
+                                pointerEvents: 'none',
+                              }}
+                            />
+                          </>
+                        )}
+                        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.9 }}>
+                            {featuredEventCards[0].category}
+                          </span>
+                          <span
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.75rem',
+                              fontFamily: 'var(--font-mono)',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {featuredEventCards[0].num}
+                          </span>
+                        </div>
 
-                    <h3 className="pub-heading" style={{ fontSize: '1.65rem', color: '#FFFFFF', margin: '0 0 1.25rem 0' }}>
-                      Nusantara Young Innovators
-                    </h3>
+                        <h3 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.65rem', color: '#FFFFFF', margin: '0 0 1.25rem 0' }}>
+                          {featuredEventCards[0].title}
+                        </h3>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <div className="pub-event-arrow-circle" style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#FFFFFF', color: '#172033', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <ArrowUpRight size={18} />
+                        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+                          <div className="pub-event-arrow-circle" style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#FFFFFF', color: '#172033', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <ArrowUpRight size={18} />
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <span className="pub-badge-open">PENDAFTARAN DIBUKA</span>
-                </div>
-
-                <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                  Kompetisi inovasi teknologi dan kreasi formasi untuk pelajar se-Indonesia.
-                </p>
-              </div>
-
-              <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>📅 12–14 Sep 2025</span>
-                <span>312 tim terdaftar</span>
-              </div>
-            </div>
-
-            {/* Right Column Stack (Card 2 & Card 3) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-              {/* Card 2 */}
-              <div
-                className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-2 pub-touch-tap"
-                style={{
-                  backgroundColor: 'var(--pub-surface)',
-                  borderRadius: '24px',
-                  padding: '1.5rem',
-                }}
-              >
-                <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
-                  <div
-                    className="pub-event-banner-inner"
-                    style={{
-                      background: 'linear-gradient(115deg, #2D6A4F 0%, #205942 35%, #183F30 70%, #0D261C 100%)',
-                      padding: '1.25rem 1.5rem',
-                      color: '#FFFFFF',
-                      borderRadius: '16px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.85 }}>
-                        BARIS BERBARIS
-                      </span>
-                      <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                        02
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                      <span className={featuredEventCards[0].badgeClass || 'pub-badge-open'}>
+                        {featuredEventCards[0].statusText}
                       </span>
                     </div>
-                    <h4 className="pub-heading" style={{ fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
-                      Festival Baris Berbaris Nusantara
-                    </h4>
+
+                    <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
+                      {featuredEventCards[0].desc}
+                    </p>
+                  </div>
+
+                  <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Calendar size={14} color="var(--pub-coral)" />
+                      {featuredEventCards[0].date}
+                    </span>
+                    <span>{featuredEventCards[0].registered}</span>
                   </div>
                 </div>
+              </Link>
+            )}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="pub-badge-soon">SEGERA DIBUKA</span>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)' }}>📍 Bandung</span>
-                </div>
-              </div>
-
-              {/* Card 3 */}
-              <div
-                className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-3 pub-touch-tap"
-                style={{
-                  backgroundColor: 'var(--pub-surface)',
-                  borderRadius: '24px',
-                  padding: '1.5rem',
-                }}
-              >
-                <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
-                  <div
-                    className="pub-event-banner-inner"
-                    style={{
-                      background: 'linear-gradient(115deg, #D49A3D 0%, #C7832F 35%, #593333 70%, #1A212E 100%)',
-                      padding: '1.25rem 1.5rem',
-                      color: '#FFFFFF',
-                      borderRadius: '16px',
-                    }}
+            {/* Right Column Stack (Card 2 & Card 3 from DB) */}
+            {featuredEventCards.length > 1 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                {featuredEventCards.slice(1, 3).map((card, idx) => (
+                  <Link
+                    key={card.id}
+                    to={card.link}
+                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.85 }}>
-                        VARIASI & FORMASI
-                      </span>
-                      <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                        03
-                      </span>
-                    </div>
-                    <h4 className="pub-heading" style={{ fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
-                      Piala Walikota Paskibra 2026
-                    </h4>
-                  </div>
-                </div>
+                    <div
+                      className={`pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-${idx + 2} pub-touch-tap`}
+                      style={{
+                        backgroundColor: 'var(--pub-surface)',
+                        borderRadius: '24px',
+                        padding: '1.5rem',
+                      }}
+                    >
+                      <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
+                        <div
+                          className="pub-event-banner-inner"
+                          style={{
+                            background: card.gradient,
+                            padding: '1.25rem 1.5rem',
+                            color: '#FFFFFF',
+                            borderRadius: '16px',
+                            position: 'relative',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {card.bannerUrl && (
+                            <>
+                              <img
+                                src={card.bannerUrl}
+                                alt={card.title}
+                                style={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'cover',
+                                  display: 'block',
+                                }}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
+                                  pointerEvents: 'none',
+                                }}
+                              />
+                            </>
+                          )}
+                          <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.9 }}>
+                              {card.category}
+                            </span>
+                            <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
+                              {card.num}
+                            </span>
+                          </div>
+                          <h4 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
+                            {card.title}
+                          </h4>
+                        </div>
+                      </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="pub-badge-open">PENDAFTARAN DIBUKA</span>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)' }}>📍 Bekasi</span>
-                </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <span className={card.badgeClass || 'pub-badge-open'}>{card.statusText}</span>
+                        <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <MapPin size={13} color="var(--pub-coral)" />
+                          {card.location}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

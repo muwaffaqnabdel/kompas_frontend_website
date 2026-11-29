@@ -75,7 +75,7 @@ export default function DashboardPage() {
         return <PesertaView activeTab={activeTab} onSelectTab={handleSelectTab} />;
       case 'ADMIN_PANITIA':
       default:
-        return <AdminPanitiaView activeTab={activeTab} />;
+        return <AdminPanitiaView activeTab={activeTab} onSelectTab={handleSelectTab} />;
     }
   };
 

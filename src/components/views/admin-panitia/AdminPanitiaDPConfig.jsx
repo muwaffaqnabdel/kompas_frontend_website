@@ -13,9 +13,8 @@ import {
   FileText,
   Sparkles,
 } from 'lucide-react';
+import { TableSkeleton } from '../../common/Skeleton';
 
-const STORAGE_KEY_DPS = 'kompas_dp_flow_items';
-const STORAGE_KEY_STAFF = 'kompas_dp_staff_accounts';
 const STORAGE_KEY_CUSTOM_NAMES = 'kompas_dp_custom_names';
 
 // 4 Opsi Standar Sesuai Arahan
@@ -170,50 +169,20 @@ export default function AdminPanitiaDPConfig({
   dpFlowLocked = false,
   setDpFlowLocked,
 }) {
-  const eventId = currentEvent?.id || currentEvent?.slug || 'evt-lkbb-2026';
+  const eventId = currentEvent?.id || currentEvent?.slug || '';
 
-  // 1. Pos DP State (Loaded from localStorage or fallback)
-  const [dps, setDps] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${STORAGE_KEY_DPS}_${eventId}`);
-      if (saved) return JSON.parse(saved);
-      const generalSaved = localStorage.getItem(STORAGE_KEY_DPS);
-      return generalSaved ? JSON.parse(generalSaved) : DEFAULT_DPS;
-    } catch {
-      return DEFAULT_DPS;
-    }
-  });
+  // 1. Pos DP & Staff State (100% dari Database, tanpa flash dummy/localStorage)
+  const [dps, setDps] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [loadingConfig, setLoadingConfig] = useState(true);
 
-  // 2. Custom DP Names State (Menampung nama pos kustom tambahan dari tombol +)
+  // 2. Custom DP Names State (Preferensi daftar nama pos kustom UI)
   const [customDpNames, setCustomDpNames] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CUSTOM_NAMES);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
-    }
-  });
-
-  // 3. Staff Panitia DP State (dengan auto-healing jika ada assignedDpId yang korup/NaN)
-  const [staffList, setStaffList] = useState(() => {
-    try {
-      const raw = localStorage.getItem(`${STORAGE_KEY_STAFF}_${eventId}`) || localStorage.getItem(STORAGE_KEY_STAFF);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((s, idx) => {
-            const isInvalid =
-              s.assignedDpId === null ||
-              s.assignedDpId === undefined ||
-              String(s.assignedDpId) === 'NaN' ||
-              Number.isNaN(Number(s.assignedDpId)) && typeof s.assignedDpId === 'number';
-            return isInvalid ? { ...s, assignedDpId: idx + 1 } : s;
-          });
-        }
-      }
-      return DEFAULT_STAFF;
-    } catch {
-      return DEFAULT_STAFF;
     }
   });
 
@@ -249,56 +218,58 @@ export default function AdminPanitiaDPConfig({
     setTimeout(() => setSaveFeedback(null), 3500);
   };
 
-  // Sinkronkan ke API backend saat pertama kali
-  useEffect(() => {
-    const fetchDpConfig = async () => {
-      try {
-        const [resDp, resStaff] = await Promise.all([
-          fetch(`/api/panitia/dp?eventId=${eventId}`, { credentials: 'include' }),
-          fetch(`/api/panitia/dp/staff?eventId=${eventId}`, { credentials: 'include' }),
-        ]);
-        const dataDp = await resDp.json();
-        const dataStaff = await resStaff.json();
+  // Sinkronkan 100% dari API backend DB
+  const fetchDpConfig = async () => {
+    if (!eventId) {
+      setLoadingConfig(false);
+      return;
+    }
+    setLoadingConfig(true);
+    try {
+      const [resDp, resStaff] = await Promise.all([
+        fetch(`/api/panitia/dp?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+        fetch(`/api/panitia/dp/staff?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+      ]);
+      const dataDp = await resDp.json();
+      const dataStaff = await resStaff.json();
 
-        if (dataDp.success && Array.isArray(dataDp.decisionPoints) && dataDp.decisionPoints.length > 0) {
-          setDps(dataDp.decisionPoints);
-          localStorage.setItem(`${STORAGE_KEY_DPS}_${eventId}`, JSON.stringify(dataDp.decisionPoints));
-        }
-
-        if (dataStaff.success && Array.isArray(dataStaff.staff) && dataStaff.staff.length > 0) {
-          setStaffList(dataStaff.staff);
-          localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(dataStaff.staff));
-        }
-      } catch (err) {
-        console.warn('Backend DP API offline, menggunakan persistensi lokal:', err);
+      if (resDp.ok && dataDp.success && Array.isArray(dataDp.decisionPoints)) {
+        setDps(dataDp.decisionPoints);
       }
-    };
+      if (resStaff.ok && dataStaff.success && Array.isArray(dataStaff.staff)) {
+        setStaffList(dataStaff.staff);
+      }
+    } catch (err) {
+      console.warn('Gagal memuat konfigurasi DP dari database:', err);
+    } finally {
+      setLoadingConfig(false);
+    }
+  };
 
+  useEffect(() => {
+    setDps([]);
+    setStaffList([]);
     fetchDpConfig();
   }, [eventId]);
 
-  // Simpan seluruh flow DP & Staff
+  // Simpan seluruh flow DP ke Database
   const handleSaveFlow = async () => {
     try {
-      localStorage.setItem(`${STORAGE_KEY_DPS}_${eventId}`, JSON.stringify(dps));
-      localStorage.setItem(STORAGE_KEY_DPS, JSON.stringify(dps));
-      localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(staffList));
-      localStorage.setItem(STORAGE_KEY_STAFF, JSON.stringify(staffList));
-      localStorage.setItem(STORAGE_KEY_CUSTOM_NAMES, JSON.stringify(customDpNames));
-
-      // Kirim ke backend
-      await fetch('/api/panitia/dp', {
+      const res = await fetch('/api/panitia/dp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ eventId, decisionPoints: dps }),
       });
-
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal menyimpan konfigurasi DP ke database.');
+      }
+      await fetchDpConfig();
       window.dispatchEvent(new CustomEvent('kompas_dp_flow_updated', { detail: { dps, staffList } }));
-      showToast('Konfigurasi Alur Pos DP & Petugas berhasil disimpan ke server!');
+      showToast('Konfigurasi Alur Pos DP & Petugas berhasil disimpan ke database!');
     } catch (err) {
-      console.warn('Gagal sync backend, disimpan lokal:', err);
-      showToast('Konfigurasi Alur Pos DP berhasil disimpan di lokal.');
+      alert(err.message || 'Gagal menyimpan konfigurasi alur DP ke server.');
     }
   };
 
@@ -445,15 +416,7 @@ export default function AdminPanitiaDPConfig({
     const updatedDps = [...dps, newDpItem];
     setDps(updatedDps);
 
-    // Persistensi langsung ke localStorage
-    try {
-      localStorage.setItem(`${STORAGE_KEY_DPS}_${eventId}`, JSON.stringify(updatedDps));
-      localStorage.setItem(STORAGE_KEY_DPS, JSON.stringify(updatedDps));
-    } catch (err) {
-      console.warn('Storage save failed:', err);
-    }
-
-    // Kirim pembaruan ke backend
+    // Kirim pembaruan ke backend DB
     try {
       await fetch('/api/panitia/dp', {
         method: 'POST',
@@ -461,6 +424,7 @@ export default function AdminPanitiaDPConfig({
         credentials: 'include',
         body: JSON.stringify({ eventId, decisionPoints: updatedDps }),
       });
+      await fetchDpConfig();
     } catch (err) {
       console.warn('Backend sync add failed:', err);
     }
@@ -506,17 +470,7 @@ export default function AdminPanitiaDPConfig({
     });
     setStaffList(updatedStaff);
 
-    // Simpan ke localStorage
-    try {
-      localStorage.setItem(`${STORAGE_KEY_DPS}_${eventId}`, JSON.stringify(reindexed));
-      localStorage.setItem(STORAGE_KEY_DPS, JSON.stringify(reindexed));
-      localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(updatedStaff));
-      localStorage.setItem(STORAGE_KEY_STAFF, JSON.stringify(updatedStaff));
-    } catch (e) {
-      console.warn('Storage save failed:', e);
-    }
-
-    // Kirim sinkronisasi ke backend
+    // Kirim sinkronisasi ke backend DB
     try {
       await fetch('/api/panitia/dp', {
         method: 'POST',
@@ -524,6 +478,7 @@ export default function AdminPanitiaDPConfig({
         credentials: 'include',
         body: JSON.stringify({ eventId, decisionPoints: reindexed }),
       });
+      await fetchDpConfig();
     } catch (err) {
       console.warn('Backend sync delete failed:', err);
     }
@@ -555,8 +510,6 @@ export default function AdminPanitiaDPConfig({
 
     const updated = [...staffList, newStaffItem];
     setStaffList(updated);
-    localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(updated));
-    localStorage.setItem(STORAGE_KEY_STAFF, JSON.stringify(updated));
 
     try {
       await fetch('/api/panitia/dp/staff', {
@@ -567,11 +520,13 @@ export default function AdminPanitiaDPConfig({
           eventId,
           name: newStaffItem.name,
           email: newStaffItem.email,
+          password: newStaff.password || undefined,
           assignedDpId: newStaffItem.assignedDpId,
         }),
       });
+      await fetchDpConfig();
     } catch (err) {
-      console.warn('Backend sync failed, saved locally:', err);
+      console.warn('Backend sync failed:', err);
     }
 
     setNewStaff({
@@ -611,8 +566,6 @@ export default function AdminPanitiaDPConfig({
 
     const updated = staffList.map((s) => (s.id === editingStaff.id ? updatedStaffMember : s));
     setStaffList(updated);
-    localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(updated));
-    localStorage.setItem(STORAGE_KEY_STAFF, JSON.stringify(updated));
 
     try {
       await fetch(`/api/panitia/dp/staff/${editingStaff.id}`, {
@@ -627,8 +580,9 @@ export default function AdminPanitiaDPConfig({
           status: updatedStaffMember.status,
         }),
       });
+      await fetchDpConfig();
     } catch (err) {
-      console.warn('Backend sync failed, saved locally:', err);
+      console.warn('Backend sync failed:', err);
     }
 
     window.dispatchEvent(new CustomEvent('kompas_dp_flow_updated', { detail: { dps, staffList: updated } }));
@@ -645,20 +599,23 @@ export default function AdminPanitiaDPConfig({
 
     const updated = staffList.filter((s) => s.id !== staffId);
     setStaffList(updated);
-    localStorage.setItem(`${STORAGE_KEY_STAFF}_${eventId}`, JSON.stringify(updated));
-    localStorage.setItem(STORAGE_KEY_STAFF, JSON.stringify(updated));
 
     try {
-      await fetch(`/api/panitia/dp/staff/${staffId}?eventId=${eventId}`, {
+      await fetch(`/api/panitia/dp/staff/${staffId}?eventId=${encodeURIComponent(eventId)}`, {
         method: 'DELETE',
         credentials: 'include',
       });
+      await fetchDpConfig();
     } catch (err) {
-      console.warn('Backend delete sync failed, saved locally:', err);
+      console.warn('Backend delete sync failed:', err);
     }
 
     showToast('Akun petugas berhasil dihapus.');
   };
+
+  if (loadingConfig && dps.length === 0) {
+    return <TableSkeleton rows={4} columns={4} />;
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: 'var(--font-sans)' }}>

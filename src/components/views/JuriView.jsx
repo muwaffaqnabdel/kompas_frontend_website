@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Award,
   Filter,
@@ -102,7 +103,8 @@ export const DEFAULT_ABA_ABA_LIST = [
 ];
 
 export default function JuriView() {
-  const { user, activeEvent, loading: authLoading, refreshSession } = useAuth();
+  const { user, activeEvent, loading: authLoading, refreshSession, logout } = useAuth();
+  const navigate = useNavigate();
 
   // State Sesi & Otorisasi Dewan Juri (Integrasi #1: /api/juri/session + AuthContext)
   const [selectedEventId, setSelectedEventId] = useState('');
@@ -284,7 +286,9 @@ export default function JuriView() {
       setSessionState('UNAUTHENTICATED');
       setViewStep('LIST');
       setSelectedTeam(null);
-      await refreshSession();
+      await logout();
+      navigate('/login', { replace: true });
+      window.location.replace('/login');
     }
   };
 
@@ -1001,7 +1005,7 @@ export default function JuriView() {
           </div>
 
           {/* Dropdown Selector Kategori */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', maxWidth: '100%' }}>
             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
               Kategori:
             </span>
@@ -1018,6 +1022,7 @@ export default function JuriView() {
                 color: 'var(--pub-ink)',
                 cursor: 'pointer',
                 outline: 'none',
+                maxWidth: '100%',
               }}
             >
               <option value="ALL">

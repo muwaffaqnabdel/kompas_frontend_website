@@ -428,7 +428,7 @@ export default function LoginPage() {
             <div style={{ fontSize: '0.675rem', fontWeight: 700, color: 'var(--pub-muted)', marginBottom: '0.25rem' }}>
               Role Lain:
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem' }}>
+            <div className="kompas-grid-3" style={{ gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => handleQuickLogin('admin@kompas.id')}

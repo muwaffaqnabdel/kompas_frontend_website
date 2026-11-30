@@ -508,10 +508,11 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
           }}
         >
           <div
+            className="kompas-modal-box"
             style={{
               width: '100%',
               maxWidth: '820px',
-              maxHeight: '92vh',
+              maxHeight: '92dvh',
               backgroundColor: '#FFFFFF',
               borderRadius: '18px',
               display: 'flex',
@@ -521,22 +522,22 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
             }}
           >
             {/* Header */}
-            <div style={{ padding: '1.15rem 1.4rem', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--pub-coral)', textTransform: 'uppercase' }}>
                   Verifikasi Kontingen
                 </div>
-                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: 800, color: '#0F172A', margin: '0.15rem 0 0 0' }}>
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: 800, color: '#0F172A', margin: '0.15rem 0 0 0', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {inspectTeam.schoolName} — {inspectTeam.teamName}
                 </h3>
               </div>
-              <button type="button" onClick={() => setInspectTeam(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B' }}>
+              <button type="button" onClick={() => setInspectTeam(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', flexShrink: 0 }}>
                 <X size={20} />
               </button>
             </div>
 
             {/* Sub-tab Modal */}
-            <div style={{ padding: '0.75rem 1.4rem 0', display: 'flex', gap: '0.5rem', borderBottom: '1px solid #E2E8F0' }}>
+            <div style={{ padding: '0.65rem 1.25rem 0', display: 'flex', gap: '0.5rem', borderBottom: '1px solid #E2E8F0', overflowX: 'auto', flexShrink: 0 }}>
               {[
                 { id: 'docs', label: `Berkas Persyaratan (${inspectTeam.docsSummary.uploaded}/${inspectTeam.docsSummary.total})` },
                 { id: 'members', label: `Pasukan & Pas Foto (${inspectTeam.membersCount} Orang)` },
@@ -888,7 +889,7 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="kompas-form-2col" style={{ gap: '0.75rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.3rem' }}>
                   Nomor Urut Undian

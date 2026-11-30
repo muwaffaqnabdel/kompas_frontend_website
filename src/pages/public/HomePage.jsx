@@ -10,6 +10,7 @@ import {
   Users,
   Calendar,
   MapPin,
+  Trophy,
 } from 'lucide-react';
 import { getStoredBanner } from '../../data/publicEvents';
 
@@ -376,27 +377,39 @@ export default function HomePage() {
 
   const currentRole = roleShowcase[activeRole];
 
-  // Process / Timeline Steps
+  // Process / Timeline Steps (Bento 2x2 Connected Grid - Seragam Coral KOMPAS)
   const processSteps = [
     {
       num: '01',
       title: 'Daftar',
-      desc: 'Pendaftaran tim sekolah, pengunggahan berkas digital (surat tugas, kartu pelajar, surat dokter), dan verifikasi panitia terpusat.',
+      role: 'Kontingen & Panitia',
+      output: 'Berkas Terverifikasi',
+      icon: FileText,
+      desc: 'Pendaftaran tim sekolah, unggah berkas digital (surat tugas, kartu pelajar, surat keterangan), dan verifikasi panitia terpusat.',
     },
     {
       num: '02',
-      title: 'Kirim',
-      desc: 'Pengumpulan kelengkapan teknis, penentuan nomor urut tampil saat Technical Meeting, dan konfirmasi gladi bersih.',
+      title: 'Technical Meeting',
+      role: 'Pembina & Panitia',
+      output: 'Nomor Urut Tampil',
+      icon: Calendar,
+      desc: 'Finalisasi daftar pasukan, akses juknis resmi, penentuan nomor urut tampil saat Technical Meeting, dan konfirmasi jadwal gladi.',
     },
     {
       num: '03',
-      title: 'Nilai',
-      desc: 'Pelaksanaan lomba di lapangan dengan alur 4 Pos DP (Atomic Lock), penilaian cepat digital juri, dan perekaman evaluasi suara AI.',
+      title: 'Penilaian Lapangan',
+      role: 'Dewan Juri & Lapangan',
+      output: 'Skor & Evaluasi Suara AI',
+      icon: ClipboardCheck,
+      desc: 'Pemanggilan pasukan yang teratur menuju arena, input skor digital cepat oleh dewan juri, serta perekaman catatan evaluasi suara AI.',
     },
     {
       num: '04',
-      title: 'Bagikan',
-      desc: 'Rekapitulasi otomatis tanpa kalkulator manual, publikasi hasil transparan, dan pengunduhan lembar evaluasi resmi.',
+      title: 'Hasil & Evaluasi',
+      role: 'Semua Pihak',
+      output: 'Klasemen & Lembar Resmi',
+      icon: Trophy,
+      desc: 'Rekapitulasi nilai otomatis tanpa kalkulator manual, publikasi klasemen transparan, dan unduh lembar evaluasi resmi untuk pembinaan.',
     },
   ];
 
@@ -604,25 +617,90 @@ export default function HomePage() {
           transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        /* Interactive Process Steps (Tahapan Lomba) */
+        /* Interactive Process Steps (Bento 2x2 Connected Grid) */
+        .pub-process-header {
+          display: grid;
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+          gap: 2.25rem;
+          align-items: end;
+          margin-bottom: 2.5rem;
+        }
+
+        .pub-process-bento-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1.35rem;
+        }
+
         .pub-process-card {
-          transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          padding: 1.75rem 1.85rem;
+          background-color: var(--pub-surface);
+          border: 1px solid var(--pub-line);
+          border-radius: 20px;
+          box-shadow: 0 4px 16px -6px rgba(23, 32, 51, 0.05);
+          transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+          overflow: hidden;
+        }
+
+        .pub-process-card::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 3px;
+          background-color: var(--step-accent, var(--pub-coral));
+          opacity: 0.85;
+          transition: opacity 0.2s ease, height 0.2s ease;
+        }
+
+        .pub-process-icon-box {
+          transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .pub-process-next-arrow {
+          transition: transform 0.22s ease;
         }
 
         @media (hover: hover) and (pointer: fine) {
           .pub-process-card:hover {
-            transform: translateX(5px);
-            border-left: 3px solid var(--pub-coral);
-            box-shadow: 0 6px 18px -3px rgba(23, 32, 51, 0.07);
+            transform: translateY(-4px);
+            border-color: var(--step-border, var(--pub-line));
+            box-shadow: 0 14px 32px -10px rgba(23, 32, 51, 0.11);
           }
-          .pub-process-card:hover .pub-step-num {
-            transform: scale(1.1);
+          .pub-process-card:hover .pub-process-icon-box {
+            transform: scale(1.06);
+          }
+          .pub-process-card:hover .pub-process-next-arrow {
+            transform: translateX(3px);
           }
         }
 
         .pub-step-num {
           transition: transform 0.2s ease;
           display: inline-block;
+        }
+
+        @media (max-width: 860px) {
+          .pub-process-header {
+            grid-template-columns: 1fr;
+            gap: 1.15rem;
+            margin-bottom: 2rem;
+          }
+        }
+
+        @media (max-width: 679px) {
+          .pub-process-bento-grid {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+          }
+          .pub-process-card {
+            padding: 1.35rem 1.35rem;
+            border-radius: 16px;
+          }
         }
 
         /* Interactive Event Cards */
@@ -681,7 +759,7 @@ export default function HomePage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
               gap: '3.5rem',
               alignItems: 'center',
             }}
@@ -776,7 +854,7 @@ export default function HomePage() {
                     backgroundColor: currentHeroCard.backColor,
                     borderRadius: '28px',
                     transform: heroTilt.active
-                      ? `rotate(2.8deg) translate(${ -heroTilt.y * 1.2 }px, ${ -heroTilt.x * 1.2 }px)`
+                      ? `rotate(2.8deg) translate(${-heroTilt.y * 1.2}px, ${-heroTilt.x * 1.2}px)`
                       : 'rotate(2.8deg)',
                     zIndex: 1,
                     boxShadow: '0 16px 36px -10px rgba(0, 0, 0, 0.15)',
@@ -796,7 +874,7 @@ export default function HomePage() {
                     padding: '14px 16px',
                     boxShadow: '0 8px 20px -2px rgba(0, 0, 0, 0.2)',
                     transform: heroTilt.active
-                      ? `rotate(11deg) translate(${ heroTilt.y * 1.6 }px, ${ heroTilt.x * 1.6 }px)`
+                      ? `rotate(11deg) translate(${heroTilt.y * 1.6}px, ${heroTilt.x * 1.6}px)`
                       : 'rotate(11deg)',
                     pointerEvents: 'none',
                     transition: heroTilt.active ? 'transform 0.1s ease-out' : 'transform 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -1113,9 +1191,9 @@ export default function HomePage() {
                   margin: 0,
                 }}
               >
-                <span style={{ display: 'block', whiteSpace: 'nowrap' }}>Kompetisi besar</span>
-                <span style={{ display: 'block', whiteSpace: 'nowrap' }}>tidak harus terasa</span>
-                <span style={{ display: 'block', whiteSpace: 'nowrap' }}>berantakan.</span>
+                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>Kompetisi besar</span>
+                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>tidak harus terasa</span>
+                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>berantakan.</span>
               </h2>
             </div>
 
@@ -1348,18 +1426,11 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 5. PROCESS SECTION ("Satu garis besar, banyak langkah ringan") */}
       {/* ============================================================ */}
-      <section style={{ padding: '5rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
+      <section style={{ padding: '5.25rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
         <div className="pub-container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: '3.5rem',
-              alignItems: 'start',
-            }}
-          >
-            {/* Left Headline */}
-            <div className="pub-reveal-on-scroll">
+          {/* Balanced Top Header: Title Left + Intro Right */}
+          <div className="pub-process-header pub-reveal-on-scroll">
+            <div>
               <div
                 style={{
                   fontFamily: 'var(--font-mono)',
@@ -1376,616 +1447,722 @@ export default function HomePage() {
               <h2
                 className="pub-heading"
                 style={{
-                  fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                  lineHeight: 1.2,
+                  fontSize: 'clamp(1.95rem, 3.6vw, 2.75rem)',
+                  lineHeight: 1.16,
                   color: 'var(--pub-ink)',
+                  margin: 0,
+                  letterSpacing: '-0.025em',
                 }}
               >
                 Satu garis besar,<br />
-                banyak langkah<br />
-                yang lebih ringan.
+                banyak langkah yang lebih ringan.
               </h2>
             </div>
 
-            {/* Right Process Steps dengan Micro-interaction */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {processSteps.map((step, idx) => (
-                <div
-                  key={idx}
-                  className={`pub-process-card pub-reveal-on-scroll pub-stagger-${idx + 1}`}
+              <div>
+                <p
                   style={{
-                    padding: '1.25rem 1.5rem',
-                    backgroundColor: 'var(--pub-surface)',
-                    border: '1px solid var(--pub-line)',
-                    borderRadius: '14px',
-                    cursor: 'default',
+                    fontSize: '0.95rem',
+                    color: 'var(--pub-ink-soft)',
+                    lineHeight: 1.65,
+                    margin: 0,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
-                    <span
-                      className="pub-step-num"
+                  Empat fase terhubung dari pendaftaran kontingen hingga pengumuman juara — setiap pihak tahu langkah berikutnya tanpa kebingungan.
+                </p>
+              </div>
+            </div>
+
+            {/* 2x2 Connected Bento Grid (Seragam Coral Tahap 1) */}
+            <div className="pub-process-bento-grid">
+              {processSteps.map((step, idx) => {
+                const StepIcon = step.icon;
+                return (
+                  <div
+                    key={step.num}
+                    className={`pub-process-card pub-reveal-on-scroll pub-stagger-${idx + 1}`}
+                    style={{
+                      '--step-accent': '#C94B3C',
+                      '--step-border': '#F9D6D1',
+                      cursor: 'default',
+                    }}
+                  >
+                    {/* Top Row: Icon + Judul Tahap langsung + Nomor Pojok 01–04 */}
+                    <div
                       style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.8125rem',
-                        fontWeight: 700,
-                        color: 'var(--pub-coral)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '1rem',
+                        marginBottom: '1.15rem',
                       }}
                     >
-                      {step.num}
-                    </span>
-                    <h3 className="pub-heading" style={{ fontSize: '1.1rem', color: 'var(--pub-ink)', margin: 0 }}>
-                      {step.title}
-                    </h3>
-                  </div>
-                  <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, margin: 0, paddingLeft: '1.75rem' }}>
-                    {step.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 6. ROLE SHOWCASE ("Semua orang punya konteks")               */}
-      {/* ============================================================ */}
-      <section style={{ padding: '5.5rem 0', backgroundColor: '#EDE7DC', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container" style={{ maxWidth: '980px' }}>
-          <div className="pub-reveal-on-scroll" style={{ marginBottom: '2.5rem' }}>
-            <div
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: 'var(--pub-coral)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                marginBottom: '0.75rem',
-              }}
-            >
-              UNTUK SETIAP PERAN
-            </div>
-            <h2
-              className="pub-heading"
-              style={{
-                fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                lineHeight: 1.2,
-                color: 'var(--pub-ink)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              Semua orang punya konteks.<br />
-              Semua orang perlu kejelasan.
-            </h2>
-
-            {/* Segmented control tabs dengan Transisi Halus */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {[
-                { id: 'penyelenggara', label: 'Penyelenggara' },
-                { id: 'admin', label: 'Admin Panitia' },
-                { id: 'juri', label: 'Juri' },
-                { id: 'peserta', label: 'Peserta' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveRole(tab.id)}
-                  className="pub-btn-interactive"
-                  style={{
-                    fontFamily: 'var(--font-heading)',
-                    fontSize: '0.875rem',
-                    fontWeight: 600,
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: 'var(--pub-radius-pill)',
-                    border: 'none',
-                    backgroundColor: activeRole === tab.id ? '#172033' : 'rgba(255, 255, 255, 0.6)',
-                    color: activeRole === tab.id ? '#FFFFFF' : 'var(--pub-ink)',
-                    cursor: 'pointer',
-                    boxShadow: activeRole === tab.id ? '0 4px 12px rgba(23, 32, 51, 0.2)' : 'none',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Role Card */}
-          <div
-            className="pub-animate-fade pub-reveal-on-scroll pub-stagger-1"
-            key={activeRole}
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '24px',
-              padding: '2.75rem',
-              boxShadow: '0 12px 32px -8px rgba(23, 32, 51, 0.08)',
-              border: '1px solid rgba(228, 222, 212, 0.8)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '1.5rem',
-                  fontWeight: 800,
-                  color: 'var(--pub-coral)',
-                }}
-              >
-                {currentRole.num}
-              </span>
-              <h3 className="pub-heading" style={{ fontSize: '1.65rem', color: 'var(--pub-ink)', margin: 0 }}>
-                {currentRole.title}
-              </h3>
-            </div>
-
-            <p style={{ fontSize: '1rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, marginBottom: '2rem', maxWidth: '720px' }}>
-              {currentRole.desc}
-            </p>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '2rem' }}>
-              {currentRole.tags.map((tag, tIdx) => (
-                <span
-                  key={tIdx}
-                  style={{
-                    fontSize: '0.8125rem',
-                    fontWeight: 600,
-                    backgroundColor: 'var(--pub-canvas)',
-                    color: 'var(--pub-ink)',
-                    padding: '0.45rem 0.95rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--pub-line)',
-                  }}
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-
-            <Link
-              to="/dashboard"
-              className="pub-btn-coral pub-btn-interactive"
-              style={{ fontSize: '0.875rem', padding: '0.65rem 1.4rem' }}
-            >
-              <span>Coba Workspace Role Ini di Dashboard</span>
-              <ArrowRight size={15} className="pub-arrow-icon" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 7. FEATURED EVENTS ("Temukan ruang untuk mulai")             */}
-      {/* ============================================================ */}
-      <section style={{ padding: '5.5rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container">
-          <div className="pub-reveal-on-scroll" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2.5rem' }}>
-            <div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--pub-coral)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                EVENT AKTIF
-              </div>
-              <h2 className="pub-heading" style={{ fontSize: 'clamp(2rem, 3.8vw, 2.75rem)', color: 'var(--pub-ink)' }}>
-                Temukan ruang untuk mulai.
-              </h2>
-            </div>
-
-            <Link
-              to="/event"
-              className="pub-btn-interactive"
-              style={{
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                color: 'var(--pub-ink)',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
-            >
-              <span>Lihat semua event</span>
-              <ArrowRight size={15} className="pub-arrow-icon" />
-            </Link>
-          </div>
-
-          {/* Dynamic Asymmetric Featured Events Grid (from Database) */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: featuredEventCards.length > 1 ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
-              gap: '2rem',
-            }}
-          >
-            {/* Card 1 (Prominent Hero Event) */}
-            {featuredEventCards[0] && (
-              <Link
-                to={featuredEventCards[0].link}
-                style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
-              >
-                <div
-                  className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-1 pub-touch-tap"
-                  style={{
-                    backgroundColor: 'var(--pub-surface)',
-                    borderRadius: '24px',
-                    padding: '1.75rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    height: '100%',
-                  }}
-                >
-                  <div>
-                    <div className="pub-event-banner-wrap" style={{ marginBottom: '1.5rem' }}>
-                      <div
-                        className="pub-event-banner-inner"
-                        style={{
-                          background: featuredEventCards[0].gradient,
-                          padding: '1.75rem',
-                          color: '#FFFFFF',
-                          position: 'relative',
-                          borderRadius: '18px',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {featuredEventCards[0].bannerUrl && (
-                          <>
-                            <img
-                              src={featuredEventCards[0].bannerUrl}
-                              alt={featuredEventCards[0].title}
-                              style={{
-                                position: 'absolute',
-                                inset: 0,
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                display: 'block',
-                              }}
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: 'absolute',
-                                inset: 0,
-                                background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
-                                pointerEvents: 'none',
-                              }}
-                            />
-                          </>
-                        )}
-                        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.9 }}>
-                            {featuredEventCards[0].category}
-                          </span>
-                          <span
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', minWidth: 0 }}>
+                          <div
+                            className="pub-process-icon-box"
                             style={{
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '50%',
-                              backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                              width: '44px',
+                              height: '44px',
+                              borderRadius: '12px',
+                              backgroundColor: '#FEF2F0',
+                              border: '1px solid #F9D6D1',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              fontSize: '0.75rem',
-                              fontFamily: 'var(--font-mono)',
-                              fontWeight: 700,
+                              color: '#C94B3C',
+                              flexShrink: 0,
                             }}
                           >
-                            {featuredEventCards[0].num}
-                          </span>
-                        </div>
-
-                        <h3 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.65rem', color: '#FFFFFF', margin: '0 0 1.25rem 0' }}>
-                          {featuredEventCards[0].title}
-                        </h3>
-
-                        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'flex-end' }}>
-                          <div className="pub-event-arrow-circle" style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#FFFFFF', color: '#172033', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <ArrowUpRight size={18} />
+                            <StepIcon size={20} strokeWidth={2} />
                           </div>
+
+                          <h3
+                            className="pub-heading"
+                            style={{
+                              fontSize: '1.25rem',
+                              fontWeight: 800,
+                              color: 'var(--pub-ink)',
+                              margin: 0,
+                              letterSpacing: '-0.02em',
+                              lineHeight: 1.25,
+                            }}
+                          >
+                            {step.title}
+                          </h3>
                         </div>
-                      </div>
-                    </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                      <span className={featuredEventCards[0].badgeClass || 'pub-badge-open'}>
-                        {featuredEventCards[0].statusText}
-                      </span>
-                    </div>
-
-                    <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                      {featuredEventCards[0].desc}
-                    </p>
-                  </div>
-
-                  <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Calendar size={14} color="var(--pub-coral)" />
-                      {featuredEventCards[0].date}
-                    </span>
-                    <span>{featuredEventCards[0].registered}</span>
-                  </div>
-                </div>
-              </Link>
-            )}
-
-            {/* Right Column Stack (Card 2 & Card 3 from DB) */}
-            {featuredEventCards.length > 1 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                {featuredEventCards.slice(1, 3).map((card, idx) => (
-                  <Link
-                    key={card.id}
-                    to={card.link}
-                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
-                  >
-                    <div
-                      className={`pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-${idx + 2} pub-touch-tap`}
-                      style={{
-                        backgroundColor: 'var(--pub-surface)',
-                        borderRadius: '24px',
-                        padding: '1.5rem',
-                      }}
-                    >
-                      <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
-                        <div
-                          className="pub-event-banner-inner"
+                        <span
+                          className="pub-step-num"
                           style={{
-                            background: card.gradient,
-                            padding: '1.25rem 1.5rem',
-                            color: '#FFFFFF',
-                            borderRadius: '16px',
-                            position: 'relative',
-                            overflow: 'hidden',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '1.75rem',
+                            fontWeight: 800,
+                            lineHeight: 1,
+                            letterSpacing: '-0.04em',
+                            color: 'rgba(23, 32, 51, 0.12)',
+                            userSelect: 'none',
+                            flexShrink: 0,
                           }}
                         >
-                          {card.bannerUrl && (
-                            <>
-                              <img
-                                src={card.bannerUrl}
-                                alt={card.title}
-                                style={{
-                                  position: 'absolute',
-                                  inset: 0,
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'cover',
-                                  display: 'block',
-                                }}
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                              <div
-                                style={{
-                                  position: 'absolute',
-                                  inset: 0,
-                                  background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
-                                  pointerEvents: 'none',
-                                }}
-                              />
-                            </>
-                          )}
-                          <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.9 }}>
-                              {card.category}
-                            </span>
-                            <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                              {card.num}
-                            </span>
-                          </div>
-                          <h4 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
-                            {card.title}
-                          </h4>
-                        </div>
+                          {step.num}
+                        </span>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <span className={card.badgeClass || 'pub-badge-open'}>{card.statusText}</span>
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <MapPin size={13} color="var(--pub-coral)" />
-                          {card.location}
+                      {/* Body Description */}
+                      <p
+                        style={{
+                          fontSize: '0.92rem',
+                          color: 'var(--pub-ink-soft)',
+                          lineHeight: 1.65,
+                          margin: '0 0 1.4rem 0',
+                        }}
+                      >
+                        {step.desc}
+                      </p>
+
+                      {/* Footer Meta: Role & Output */}
+                      <div
+                        style={{
+                          marginTop: 'auto',
+                          paddingTop: '1rem',
+                          borderTop: '1px solid var(--pub-line)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.6rem',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            color: 'var(--pub-muted)',
+                          }}
+                        >
+                          {step.role}
+                        </span>
+
+                        <span
+                          style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            color: '#C94B3C',
+                            backgroundColor: '#FEF2F0',
+                            border: '1px solid #F9D6D1',
+                            padding: '0.26rem 0.65rem',
+                            borderRadius: '999px',
+                          }}
+                        >
+                          {step.output}
                         </span>
                       </div>
                     </div>
-                  </Link>
-                ))}
+                    );
+            })}
+                  </div>
+        </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* 6. ROLE SHOWCASE ("Semua orang punya konteks")               */}
+          {/* ============================================================ */}
+          <section style={{ padding: '5.5rem 0', backgroundColor: '#EDE7DC', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
+            <div className="pub-container" style={{ maxWidth: '980px' }}>
+              <div className="pub-reveal-on-scroll" style={{ marginBottom: '2.5rem' }}>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: 'var(--pub-coral)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    marginBottom: '0.75rem',
+                  }}
+                >
+                  UNTUK SETIAP PERAN
+                </div>
+                <h2
+                  className="pub-heading"
+                  style={{
+                    fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
+                    lineHeight: 1.2,
+                    color: 'var(--pub-ink)',
+                    marginBottom: '1.75rem',
+                  }}
+                >
+                  Semua orang punya konteks.<br />
+                  Semua orang perlu kejelasan.
+                </h2>
+
+                {/* Segmented control tabs dengan Transisi Halus */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {[
+                    { id: 'penyelenggara', label: 'Penyelenggara' },
+                    { id: 'admin', label: 'Admin Panitia' },
+                    { id: 'juri', label: 'Juri' },
+                    { id: 'peserta', label: 'Peserta' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveRole(tab.id)}
+                      className="pub-btn-interactive"
+                      style={{
+                        fontFamily: 'var(--font-heading)',
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        padding: '0.55rem 1.25rem',
+                        borderRadius: 'var(--pub-radius-pill)',
+                        border: 'none',
+                        backgroundColor: activeRole === tab.id ? '#172033' : 'rgba(255, 255, 255, 0.6)',
+                        color: activeRole === tab.id ? '#FFFFFF' : 'var(--pub-ink)',
+                        cursor: 'pointer',
+                        boxShadow: activeRole === tab.id ? '0 4px 12px rgba(23, 32, 51, 0.2)' : 'none',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
-        </div>
-      </section>
 
-      {/* ============================================================ */}
-      {/* 8. CORAL CTA BANNER ("Event Anda layak punya alur")          */}
-      {/* ============================================================ */}
-      <section style={{ padding: '4.5rem 0', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container" style={{ maxWidth: '1020px' }}>
-          <div
-            className="pub-reveal-on-scroll"
-            style={{
-              backgroundColor: 'var(--pub-coral)',
-              borderRadius: '28px',
-              padding: '4rem 3.5rem',
-              color: '#FFFFFF',
-              boxShadow: '0 20px 48px -10px rgba(201, 75, 60, 0.35)',
-            }}
-          >
-            <div
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                color: 'rgba(255, 255, 255, 0.85)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                marginBottom: '1rem',
-              }}
-            >
-              MULAI SEKARANG
-            </div>
-
-            <h2
-              className="pub-heading"
-              style={{
-                fontSize: 'clamp(2rem, 4.2vw, 3.2rem)',
-                color: '#FFFFFF',
-                lineHeight: 1.15,
-                marginBottom: '1.25rem',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Event Anda layak punya alur<br />
-              yang sebaik idenya.
-            </h2>
-
-            <p
-              style={{
-                fontSize: '1.05rem',
-                color: 'rgba(255, 255, 255, 0.9)',
-                lineHeight: 1.65,
-                maxWidth: '600px',
-                marginBottom: '2.5rem',
-              }}
-            >
-              Kurangi beban koordinasi manual. Beri pengalaman yang lebih baik untuk peserta, juri, dan tim kepanitiaan Anda.
-            </p>
-
-            <Link
-              to="/untuk-penyelenggara"
-              className="pub-btn-interactive"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                fontFamily: 'var(--font-heading)',
-                fontSize: '1rem',
-                fontWeight: 700,
-                backgroundColor: '#141E2E',
-                color: '#FFFFFF',
-                padding: '0.85rem 1.85rem',
-                borderRadius: 'var(--pub-radius-pill)',
-                textDecoration: 'none',
-                boxShadow: '0 8px 24px rgba(20, 30, 46, 0.3)',
-              }}
-            >
-              <span>Mulai kelola event</span>
-              <ArrowRight size={16} className="pub-arrow-icon" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 9. FAQ SECTION ("Hal yang mungkin ingin Anda tahu")          */}
-      {/* ============================================================ */}
-      <section style={{ padding: '5rem 0 6.5rem', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: '3.5rem',
-              alignItems: 'start',
-            }}
-          >
-            {/* Left Headline */}
-            <div className="pub-reveal-on-scroll">
+              {/* Role Card */}
               <div
+                className="pub-animate-fade pub-reveal-on-scroll pub-stagger-1"
+                key={activeRole}
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--pub-coral)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  marginBottom: '0.75rem',
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '24px',
+                  padding: '2.75rem',
+                  boxShadow: '0 12px 32px -8px rgba(23, 32, 51, 0.08)',
+                  border: '1px solid rgba(228, 222, 212, 0.8)',
                 }}
               >
-                PERTANYAAN UMUM
-              </div>
-              <h2
-                className="pub-heading"
-                style={{
-                  fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                  lineHeight: 1.2,
-                  color: 'var(--pub-ink)',
-                  marginBottom: '1.25rem',
-                }}
-              >
-                Hal yang mungkin<br />
-                ingin Anda tahu.
-              </h2>
-              <Link
-                to="/faq"
-                className="pub-btn-interactive"
-                style={{
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
-                  color: 'var(--pub-coral)',
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                }}
-              >
-                <span>Punya pertanyaan lain? Hubungi tim kami</span>
-                <ArrowRight size={14} className="pub-arrow-icon" />
-              </Link>
-            </div>
-
-            {/* Right Accordion List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {faqs.map((faq, idx) => {
-                const isOpen = openFaqIndex === idx;
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className={`pub-process-card pub-touch-tap pub-reveal-on-scroll pub-stagger-${idx + 1}`}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
+                  <span
                     style={{
-                      padding: '1.25rem 1.5rem',
-                      backgroundColor: 'var(--pub-surface)',
-                      borderRadius: '14px',
-                      border: '1px solid var(--pub-line)',
-                      cursor: 'pointer',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '1.5rem',
+                      fontWeight: 800,
+                      color: 'var(--pub-coral)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--pub-ink)', margin: 0, paddingRight: '1rem' }}>
-                        {faq.q}
-                      </h4>
-                      <ChevronDown
-                        size={18}
-                        color="var(--pub-coral)"
-                        style={{
-                          transform: isOpen ? 'rotate(180deg)' : 'none',
-                          transition: 'transform 0.2s ease',
-                          flexShrink: 0,
-                        }}
-                      />
-                    </div>
+                    {currentRole.num}
+                  </span>
+                  <h3 className="pub-heading" style={{ fontSize: '1.65rem', color: 'var(--pub-ink)', margin: 0 }}>
+                    {currentRole.title}
+                  </h3>
+                </div>
 
-                    {isOpen && (
-                      <p style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, margin: 0 }}>
-                        {faq.a}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+                <p style={{ fontSize: '1rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, marginBottom: '2rem', maxWidth: '720px' }}>
+                  {currentRole.desc}
+                </p>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '2rem' }}>
+                  {currentRole.tags.map((tag, tIdx) => (
+                    <span
+                      key={tIdx}
+                      style={{
+                        fontSize: '0.8125rem',
+                        fontWeight: 600,
+                        backgroundColor: 'var(--pub-canvas)',
+                        color: 'var(--pub-ink)',
+                        padding: '0.45rem 0.95rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--pub-line)',
+                      }}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <Link
+                  to="/dashboard"
+                  className="pub-btn-coral pub-btn-interactive"
+                  style={{ fontSize: '0.875rem', padding: '0.65rem 1.4rem' }}
+                >
+                  <span>Coba Workspace Role Ini di Dashboard</span>
+                  <ArrowRight size={15} className="pub-arrow-icon" />
+                </Link>
+              </div>
             </div>
-          </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* 7. FEATURED EVENTS ("Temukan ruang untuk mulai")             */}
+          {/* ============================================================ */}
+          <section style={{ padding: '5.5rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
+            <div className="pub-container">
+              <div className="pub-reveal-on-scroll" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2.5rem' }}>
+                <div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      color: 'var(--pub-coral)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.1em',
+                      marginBottom: '0.5rem',
+                    }}
+                  >
+                    EVENT AKTIF
+                  </div>
+                  <h2 className="pub-heading" style={{ fontSize: 'clamp(2rem, 3.8vw, 2.75rem)', color: 'var(--pub-ink)' }}>
+                    Temukan ruang untuk mulai.
+                  </h2>
+                </div>
+
+                <Link
+                  to="/event"
+                  className="pub-btn-interactive"
+                  style={{
+                    fontSize: '0.9rem',
+                    fontWeight: 700,
+                    color: 'var(--pub-ink)',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span>Lihat semua event</span>
+                  <ArrowRight size={15} className="pub-arrow-icon" />
+                </Link>
+              </div>
+
+              {/* Dynamic Asymmetric Featured Events Grid (from Database) */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: featuredEventCards.length > 1 ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
+                  gap: '2rem',
+                }}
+              >
+                {/* Card 1 (Prominent Hero Event) */}
+                {featuredEventCards[0] && (
+                  <Link
+                    to={featuredEventCards[0].link}
+                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+                  >
+                    <div
+                      className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-1 pub-touch-tap"
+                      style={{
+                        backgroundColor: 'var(--pub-surface)',
+                        borderRadius: '24px',
+                        padding: '1.75rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        height: '100%',
+                      }}
+                    >
+                      <div>
+                        <div className="pub-event-banner-wrap" style={{ marginBottom: '1.5rem' }}>
+                          <div
+                            className="pub-event-banner-inner"
+                            style={{
+                              background: featuredEventCards[0].gradient,
+                              padding: '1.75rem',
+                              color: '#FFFFFF',
+                              position: 'relative',
+                              borderRadius: '18px',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {featuredEventCards[0].bannerUrl && (
+                              <>
+                                <img
+                                  src={featuredEventCards[0].bannerUrl}
+                                  alt={featuredEventCards[0].title}
+                                  style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    display: 'block',
+                                  }}
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                />
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
+                                    pointerEvents: 'none',
+                                  }}
+                                />
+                              </>
+                            )}
+                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.9 }}>
+                                {featuredEventCards[0].category}
+                              </span>
+                              <span
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '50%',
+                                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: '0.75rem',
+                                  fontFamily: 'var(--font-mono)',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {featuredEventCards[0].num}
+                              </span>
+                            </div>
+
+                            <h3 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.65rem', color: '#FFFFFF', margin: '0 0 1.25rem 0' }}>
+                              {featuredEventCards[0].title}
+                            </h3>
+
+                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+                              <div className="pub-event-arrow-circle" style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#FFFFFF', color: '#172033', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <ArrowUpRight size={18} />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                          <span className={featuredEventCards[0].badgeClass || 'pub-badge-open'}>
+                            {featuredEventCards[0].statusText}
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
+                          {featuredEventCards[0].desc}
+                        </p>
+                      </div>
+
+                      <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <Calendar size={14} color="var(--pub-coral)" />
+                          {featuredEventCards[0].date}
+                        </span>
+                        <span>{featuredEventCards[0].registered}</span>
+                      </div>
+                    </div>
+                  </Link>
+                )}
+
+                {/* Right Column Stack (Card 2 & Card 3 from DB) */}
+                {featuredEventCards.length > 1 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                    {featuredEventCards.slice(1, 3).map((card, idx) => (
+                      <Link
+                        key={card.id}
+                        to={card.link}
+                        style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+                      >
+                        <div
+                          className={`pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-${idx + 2} pub-touch-tap`}
+                          style={{
+                            backgroundColor: 'var(--pub-surface)',
+                            borderRadius: '24px',
+                            padding: '1.5rem',
+                          }}
+                        >
+                          <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
+                            <div
+                              className="pub-event-banner-inner"
+                              style={{
+                                background: card.gradient,
+                                padding: '1.25rem 1.5rem',
+                                color: '#FFFFFF',
+                                borderRadius: '16px',
+                                position: 'relative',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              {card.bannerUrl && (
+                                <>
+                                  <img
+                                    src={card.bannerUrl}
+                                    alt={card.title}
+                                    style={{
+                                      position: 'absolute',
+                                      inset: 0,
+                                      width: '100%',
+                                      height: '100%',
+                                      objectFit: 'cover',
+                                      display: 'block',
+                                    }}
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                  />
+                                  <div
+                                    style={{
+                                      position: 'absolute',
+                                      inset: 0,
+                                      background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
+                                      pointerEvents: 'none',
+                                    }}
+                                  />
+                                </>
+                              )}
+                              <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.9 }}>
+                                  {card.category}
+                                </span>
+                                <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
+                                  {card.num}
+                                </span>
+                              </div>
+                              <h4 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
+                                {card.title}
+                              </h4>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                            <span className={card.badgeClass || 'pub-badge-open'}>{card.statusText}</span>
+                            <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                              <MapPin size={13} color="var(--pub-coral)" />
+                              {card.location}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* 8. CORAL CTA BANNER ("Event Anda layak punya alur")          */}
+          {/* ============================================================ */}
+          <section style={{ padding: '4.5rem 0', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+            <div className="pub-container" style={{ maxWidth: '1020px' }}>
+              <div
+                className="pub-reveal-on-scroll"
+                style={{
+                  backgroundColor: 'var(--pub-coral)',
+                  borderRadius: '28px',
+                  padding: '4rem 3.5rem',
+                  color: '#FFFFFF',
+                  boxShadow: '0 20px 48px -10px rgba(201, 75, 60, 0.35)',
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: 'rgba(255, 255, 255, 0.85)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    marginBottom: '1rem',
+                  }}
+                >
+                  MULAI SEKARANG
+                </div>
+
+                <h2
+                  className="pub-heading"
+                  style={{
+                    fontSize: 'clamp(2rem, 4.2vw, 3.2rem)',
+                    color: '#FFFFFF',
+                    lineHeight: 1.15,
+                    marginBottom: '1.25rem',
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  Event Anda layak punya alur<br />
+                  yang sebaik idenya.
+                </h2>
+
+                <p
+                  style={{
+                    fontSize: '1.05rem',
+                    color: 'rgba(255, 255, 255, 0.9)',
+                    lineHeight: 1.65,
+                    maxWidth: '600px',
+                    marginBottom: '2.5rem',
+                  }}
+                >
+                  Kurangi beban koordinasi manual. Beri pengalaman yang lebih baik untuk peserta, juri, dan tim kepanitiaan Anda.
+                </p>
+
+                <Link
+                  to="/untuk-penyelenggara"
+                  className="pub-btn-interactive"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: '1rem',
+                    fontWeight: 700,
+                    backgroundColor: '#141E2E',
+                    color: '#FFFFFF',
+                    padding: '0.85rem 1.85rem',
+                    borderRadius: 'var(--pub-radius-pill)',
+                    textDecoration: 'none',
+                    boxShadow: '0 8px 24px rgba(20, 30, 46, 0.3)',
+                  }}
+                >
+                  <span>Mulai kelola event</span>
+                  <ArrowRight size={16} className="pub-arrow-icon" />
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* 9. FAQ SECTION ("Hal yang mungkin ingin Anda tahu")          */}
+          {/* ============================================================ */}
+          <section style={{ padding: '5rem 0 6.5rem', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+            <div className="pub-container">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: '3.5rem',
+                  alignItems: 'start',
+                }}
+              >
+                {/* Left Headline */}
+                <div className="pub-reveal-on-scroll">
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      color: 'var(--pub-coral)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.1em',
+                      marginBottom: '0.75rem',
+                    }}
+                  >
+                    PERTANYAAN UMUM
+                  </div>
+                  <h2
+                    className="pub-heading"
+                    style={{
+                      fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
+                      lineHeight: 1.2,
+                      color: 'var(--pub-ink)',
+                      marginBottom: '1.25rem',
+                    }}
+                  >
+                    Hal yang mungkin<br />
+                    ingin Anda tahu.
+                  </h2>
+                  <Link
+                    to="/faq"
+                    className="pub-btn-interactive"
+                    style={{
+                      fontSize: '0.875rem',
+                      fontWeight: 600,
+                      color: 'var(--pub-coral)',
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                    }}
+                  >
+                    <span>Punya pertanyaan lain? Hubungi tim kami</span>
+                    <ArrowRight size={14} className="pub-arrow-icon" />
+                  </Link>
+                </div>
+
+                {/* Right Accordion List */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {faqs.map((faq, idx) => {
+                    const isOpen = openFaqIndex === idx;
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        className={`pub-process-card pub-touch-tap pub-reveal-on-scroll pub-stagger-${idx + 1}`}
+                        style={{
+                          padding: '1.25rem 1.5rem',
+                          backgroundColor: 'var(--pub-surface)',
+                          borderRadius: '14px',
+                          border: '1px solid var(--pub-line)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--pub-ink)', margin: 0, paddingRight: '1rem' }}>
+                            {faq.q}
+                          </h4>
+                          <ChevronDown
+                            size={18}
+                            color="var(--pub-coral)"
+                            style={{
+                              transform: isOpen ? 'rotate(180deg)' : 'none',
+                              transition: 'transform 0.2s ease',
+                              flexShrink: 0,
+                            }}
+                          />
+                        </div>
+
+                        {isOpen && (
+                          <p style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, margin: 0 }}>
+                            {faq.a}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>
-  );
+        );
 }

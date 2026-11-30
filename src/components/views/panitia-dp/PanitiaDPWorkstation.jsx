@@ -585,10 +585,8 @@ export default function PanitiaDPWorkstation({
                 </div>
 
                 <div
+                  className="kompas-grid-3"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '0.85rem',
                     marginBottom: '1rem',
                   }}
                 >
@@ -658,10 +656,8 @@ export default function PanitiaDPWorkstation({
                 </div>
 
                 <div
+                  className="kompas-grid-3"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '0.85rem',
                     marginBottom: '1rem',
                   }}
                 >

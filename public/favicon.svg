@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0F1D33"/>
-  <!-- Crisp reversed-K mark matching the KOMPAS. wordmark -->
-  <path d="M44 16V48M44 32H34L19 16M34 32L19 48" fill="none" stroke="#DD6E56" stroke-width="5.2" stroke-linecap="butt" stroke-linejoin="miter"/>
+  <rect width="64" height="64" rx="14" fill="#001639"/>
+  <rect x="14" y="14" width="10.5" height="24.5" fill="#FFFFFF"/>
+  <rect x="14" y="40.5" width="10.5" height="9.5" fill="#D40026"/>
+  <path d="M26.5 50V40.5C26.5 25.5 34.5 14 50 14V24.5C41.5 24.5 36.8 30 36.8 39H50V50H26.5Z" fill="#FFFFFF"/>
 </svg>

@@ -25,11 +25,7 @@ import {
   ChevronRight,
   Filter,
 } from 'lucide-react';
-import {
-  STORAGE_KEY_JUDGES,
-  DEFAULT_JUDGES,
-  getStoredJudges,
-} from './AdminPanitiaJudgesConfig';
+import { TableSkeleton } from '../../common/Skeleton';
 
 export const STORAGE_KEY_CRITERIA = 'kompas_scoring_criteria';
 export const STORAGE_KEY_SCORING_LOCKED = 'kompas_scoring_locked';
@@ -295,74 +291,66 @@ export default function AdminPanitiaCriteriaConfig({
   setScoringLocked,
   currentEvent,
 }) {
-  const eventId = currentEvent?.id || 'evt-lkbb-2026';
+  const eventId = currentEvent?.id || currentEvent?.slug || '';
 
-  // 1. Registered Judges State (from localStorage / shared)
-  const [judges, setJudges] = useState(() => getStoredJudges());
+  // 1. Registered Judges & Criteria State (100% dari Database, tanpa flash dummy/localStorage)
+  const [judges, setJudges] = useState([]);
+  const [criteria, setCriteria] = useState([]);
+  const [loadingCriteria, setLoadingCriteria] = useState(true);
 
   // Listen to external judge changes
   useEffect(() => {
     const handleJudgesUpdate = (e) => {
-      if (e.detail) setJudges(e.detail);
+      if (Array.isArray(e.detail)) setJudges(e.detail);
     };
     window.addEventListener('kompas_judges_updated', handleJudgesUpdate);
     return () => window.removeEventListener('kompas_judges_updated', handleJudgesUpdate);
   }, []);
 
-  // 2. Criteria List State with category normalization
-  const [criteria, setCriteria] = useState(() => {
-    try {
-      const saved =
-        localStorage.getItem(`${STORAGE_KEY_CRITERIA}_${eventId}`) ||
-        localStorage.getItem(STORAGE_KEY_CRITERIA);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Normalize existing items
-          const normalized = parsed.map((c, i) => ({
-            ...c,
-            category: normalizeCategory(c.category),
-            assignedJudges: c.assignedJudges || ['juri-1', 'juri-2', 'juri-3'],
-          }));
-
-          // Pastikan kategori MAKE UP / KOSTUM memiliki data default jika sebelumnya belum ada
-          const hasMakeup = normalized.some((c) => normalizeCategory(c.category) === 'MAKE UP / KOSTUM');
-          if (!hasMakeup) {
-            const makeupDefaults = DEFAULT_CRITERIA.filter((c) => c.category === 'MAKE UP / KOSTUM');
-            return [...normalized, ...makeupDefaults];
-          }
-          return normalized;
-        }
-      }
-      return DEFAULT_CRITERIA;
-    } catch {
-      return DEFAULT_CRITERIA;
-    }
-  });
-
-  // Fetch dari Backend API saat pertama kali dimuat
+  // Fetch Kriteria & Daftar Juri langsung dari Backend API DB
   useEffect(() => {
-    const fetchCriteriaData = async () => {
+    if (!eventId) {
+      setLoadingCriteria(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCriteria(true);
+    setCriteria([]);
+    setJudges([]);
+
+    const fetchCriteriaAndJudges = async () => {
       try {
-        const res = await fetch(`/api/panitia/criteria?eventId=${eventId}`, { credentials: 'include' });
-        const data = await res.json();
-        if (data.success && Array.isArray(data.criteria) && data.criteria.length > 0) {
-          const normalized = data.criteria.map((c) => ({
+        const [resCrit, resJudges] = await Promise.all([
+          fetch(`/api/panitia/criteria?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+          fetch(`/api/panitia/judges?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+        ]);
+        const dataCrit = await resCrit.json();
+        const dataJudges = await resJudges.json();
+
+        if (!cancelled && resCrit.ok && dataCrit.success && Array.isArray(dataCrit.criteria)) {
+          const normalized = dataCrit.criteria.map((c) => ({
             ...c,
             category: normalizeCategory(c.category),
-            assignedJudges: c.assignedJudges || ['juri-1', 'juri-2', 'juri-3'],
+            assignedJudges: Array.isArray(c.assignedJudges) ? c.assignedJudges : [],
           }));
           setCriteria(normalized);
-          localStorage.setItem(`${STORAGE_KEY_CRITERIA}_${eventId}`, JSON.stringify(normalized));
-          localStorage.setItem(STORAGE_KEY_CRITERIA, JSON.stringify(normalized));
           window.dispatchEvent(new CustomEvent('kompas_criteria_updated', { detail: normalized }));
         }
+
+        if (!cancelled && resJudges.ok && dataJudges.success && Array.isArray(dataJudges.judges)) {
+          setJudges(dataJudges.judges);
+        }
       } catch (err) {
-        console.warn('Backend criteria API offline, menggunakan penyimpanan lokal:', err);
+        console.warn('Gagal memuat data kriteria/juri dari database:', err);
+      } finally {
+        if (!cancelled) setLoadingCriteria(false);
       }
     };
 
-    fetchCriteriaData();
+    fetchCriteriaAndJudges();
+    return () => {
+      cancelled = true;
+    };
   }, [eventId]);
 
   // 3. Active Editing or Adding Form State
@@ -484,32 +472,30 @@ export default function AdminPanitiaCriteriaConfig({
     setCurrentPage(1);
   };
 
-  // Simpan criteria ke state, localStorage dan emit event
+  // Simpan criteria ke state dan emit event in-memory (persistensi resmi lewat API DB)
   const saveCriteriaState = (updated) => {
     setCriteria(updated);
-    try {
-      localStorage.setItem(`${STORAGE_KEY_CRITERIA}_${eventId}`, JSON.stringify(updated));
-      localStorage.setItem(STORAGE_KEY_CRITERIA, JSON.stringify(updated));
-      window.dispatchEvent(new CustomEvent('kompas_criteria_updated', { detail: updated }));
-    } catch (err) {
-      console.error('Error saving criteria config', err);
-    }
+    window.dispatchEvent(new CustomEvent('kompas_criteria_updated', { detail: updated }));
   };
 
-  // Save all criteria ke backend & localStorage
+  // Save all criteria ke backend DB
   const handleSaveAll = async () => {
     saveCriteriaState(criteria);
     try {
-      await fetch('/api/panitia/criteria', {
+      const res = await fetch('/api/panitia/criteria', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ eventId, criteria }),
       });
-      setSaveFeedback('Konfigurasi kriteria, daftar nilai, dan penugasan juri berhasil disimpan.');
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal menyimpan kriteria ke database.');
+      }
+      setSaveFeedback('Konfigurasi kriteria, daftar nilai, dan penugasan juri berhasil disimpan ke database.');
     } catch (err) {
       console.error('Error saving criteria config to backend', err);
-      setSaveFeedback('Konfigurasi berhasil disimpan secara lokal.');
+      setSaveFeedback(err.message || 'Gagal menyimpan konfigurasi kriteria ke database.');
     }
     setTimeout(() => setSaveFeedback(null), 3500);
   };
@@ -762,15 +748,14 @@ export default function AdminPanitiaCriteriaConfig({
     }
   };
 
-  // Critical Action: Lock toggle
+  // Critical Action: Lock toggle (dipersist ke DB via parent handler + endpoint lock)
   const handleToggleLockConfirm = async () => {
     const nextLock = !scoringLocked;
     if (setScoringLocked) setScoringLocked(nextLock);
-    localStorage.setItem(STORAGE_KEY_SCORING_LOCKED, String(nextLock));
 
     if (nextLock) {
-      handleSaveAll();
-      setSaveFeedback('Kriteria & daftar nilai resmi berhasil dikunci (Locked V1.0).');
+      await handleSaveAll();
+      setSaveFeedback('Kriteria & daftar nilai resmi berhasil dikunci di database.');
     } else {
       setSaveFeedback('Kunci kriteria dibuka. Konfigurasi kini dapat disunting kembali.');
     }
@@ -797,6 +782,10 @@ export default function AdminPanitiaCriteriaConfig({
 
   const avgSimulatedScore =
     filteredCriteria.length > 0 ? (totalSimulatedScore / filteredCriteria.length).toFixed(1) : 0;
+
+  if (loadingCriteria && criteria.length === 0) {
+    return <TableSkeleton rows={5} columns={4} />;
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: 'var(--font-sans)' }}>
@@ -1024,14 +1013,7 @@ export default function AdminPanitiaCriteriaConfig({
       </div>
 
       {/* Main Two-Column Layout: Form & Table (Left) vs Jury Live Simulator (Right) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(340px, 0.9fr)',
-          gap: '1.5rem',
-          alignItems: 'start',
-        }}
-      >
+      <div className="kompas-split-2col">
         {/* ======================================================== */}
         {/* KOLOM KIRI: Form Builder & Tabel Kriteria Ringkas        */}
         {/* ======================================================== */}
@@ -1167,7 +1149,7 @@ export default function AdminPanitiaCriteriaConfig({
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.65rem' }}>
+                  <div className="kompas-grid-4-dp" style={{ gap: '0.65rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.725rem', color: 'var(--muted-slate)', marginBottom: '0.2rem' }}>
                         Min Score
@@ -1694,9 +1676,8 @@ export default function AdminPanitiaCriteriaConfig({
         {/* TERFILTER SESUAI DROPDOWN KATEGORI YANG SEDANG DIPILIH   */}
         {/* ======================================================== */}
         <div
+          className="kompas-sticky-col"
           style={{
-            position: 'sticky',
-            top: '1.5rem',
             backgroundColor: 'var(--pub-surface)',
             borderRadius: 'var(--pub-radius-card)',
             padding: '1.5rem',

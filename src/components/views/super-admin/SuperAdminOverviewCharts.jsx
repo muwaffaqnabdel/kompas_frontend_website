@@ -95,7 +95,7 @@ export default function SuperAdminOverviewCharts({ events = [], stats = {} }) {
           </div>
 
           {/* Legend Items */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.8125rem' }}>
+          <div className="kompas-form-2col" style={{ gap: '0.75rem', fontSize: '0.8125rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: 'var(--pub-teal)' }} />
               <span style={{ color: 'var(--pub-ink)' }}>Buka Pendaftaran:</span>

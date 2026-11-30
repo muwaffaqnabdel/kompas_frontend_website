@@ -1,28 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Bell, X } from 'lucide-react';
 import kompasLogo from '../assets/kompas-logo.png';
-
-function getReadStorageKey(userId) {
-  return `kompas_peserta_read_notifs_${userId || 'guest'}`;
-}
-
-function readStoredIds(userId) {
-  try {
-    const raw = localStorage.getItem(getReadStorageKey(userId));
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveStoredIds(userId, ids) {
-  try {
-    localStorage.setItem(getReadStorageKey(userId), JSON.stringify(ids.slice(-100)));
-  } catch {}
-}
 
 function formatRelativeTimeId(val) {
   if (!val) return '';
@@ -39,73 +19,22 @@ function formatRelativeTimeId(val) {
   }
 }
 
-export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) {
+export default function Topbar({
+  onOpenAuth,
+  currentRole,
+  notifications = [],
+  readIds = [],
+  unreadCount = 0,
+  liveToast = null,
+  onDismissToast,
+  onMarkAllRead,
+  onClickNotificationItem,
+}) {
   const { user } = useAuth();
   const isPeserta = currentRole === 'PESERTA' && Boolean(user?.id);
 
-  const [notifications, setNotifications] = useState([]);
-  const [readIds, setReadIds] = useState([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [liveToast, setLiveToast] = useState(null);
-
   const dropdownRef = useRef(null);
-  const initializedRef = useRef(false);
-  const seenIdsRef = useRef(new Set());
-  const toastTimerRef = useRef(null);
-
-  useEffect(() => {
-    if (!user?.id) {
-      setReadIds([]);
-      setNotifications([]);
-      initializedRef.current = false;
-      seenIdsRef.current = new Set();
-      return;
-    }
-    setReadIds(readStoredIds(user.id));
-  }, [user?.id]);
-
-  const fetchNotifications = useCallback(async () => {
-    if (!isPeserta) return;
-    try {
-      const res = await fetch('/api/peserta/notifications', { credentials: 'include' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data.success || !Array.isArray(data.notifications)) return;
-
-      const list = data.notifications;
-      setNotifications(list);
-
-      if (!initializedRef.current) {
-        initializedRef.current = true;
-        seenIdsRef.current = new Set(list.map((n) => n.id));
-        return;
-      }
-
-      // Deteksi notifikasi baru (Evaluasi Juri / Hasil Dipublikasikan / Revisi / Validasi) untuk toast halus
-      const newest = list.find(
-        (n) =>
-          !seenIdsRef.current.has(n.id) &&
-          (n.type === 'FEEDBACK' ||
-            n.type === 'RESULTS_PUBLISHED' ||
-            n.type === 'REVISION_REQUIRED' ||
-            n.type === 'VALIDATED')
-      );
-      for (const n of list) seenIdsRef.current.add(n.id);
-
-      if (newest) {
-        setLiveToast(newest);
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setLiveToast(null), 6500);
-      }
-    } catch {}
-  }, [isPeserta]);
-
-  useEffect(() => {
-    if (!isPeserta) return;
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 5000);
-    return () => clearInterval(interval);
-  }, [isPeserta, fetchNotifications]);
 
   useEffect(() => {
     const handleOutsideClick = (e) => {
@@ -117,54 +46,31 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  const unreadCount = notifications.filter((n) => !readIds.includes(n.id)).length;
-
-  const markAsRead = (id) => {
-    if (!user?.id || !id) return;
-    setReadIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      saveStoredIds(user.id, next);
-      return next;
-    });
-  };
-
   const handleMarkAllRead = () => {
-    if (!user?.id) return;
-    const allIds = Array.from(new Set([...readIds, ...notifications.map((n) => n.id)]));
-    setReadIds(allIds);
-    saveStoredIds(user.id, allIds);
+    if (onMarkAllRead) onMarkAllRead();
   };
 
   const handleClickNotificationItem = (item) => {
-    markAsRead(item.id);
     setDropdownOpen(false);
-    setLiveToast(null);
-    if (onOpenNotification) {
-      onOpenNotification(item);
+    if (onClickNotificationItem) {
+      onClickNotificationItem(item);
     }
   };
 
   return (
     <header
+      className="kompas-topbar"
       style={{
         backgroundColor: 'var(--pub-navy-dark)',
         color: '#FFFFFF',
-        height: '60px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 1.5rem',
         borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
         position: 'sticky',
         top: 0,
         zIndex: 50,
+        flexShrink: 0,
         fontFamily: 'var(--font-sans)',
       }}
     >
@@ -203,9 +109,9 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
 
       {/* Right Controls: Bell (Peserta) & User Profile */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        {/* Ikon Lonceng + Badge Angka (Role Peserta) */}
+        {/* Ikon Lonceng + Badge Angka (Desktop & Tablet Landscape saja; di HP/Tablet Portrait pindah ke Sidebar) */}
         {isPeserta && (
-          <div ref={dropdownRef} style={{ position: 'relative' }}>
+          <div ref={dropdownRef} className="kompas-desktop-bell" style={{ position: 'relative' }}>
             <button
               type="button"
               onClick={() => setDropdownOpen((v) => !v)}
@@ -258,7 +164,7 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
                   top: '44px',
                   right: 0,
                   width: 'min(360px, calc(100vw - 1.5rem))',
-                  maxHeight: '420px',
+                  maxHeight: 'min(420px, calc(100dvh - 76px))',
                   backgroundColor: '#FFFFFF',
                   color: '#0F172A',
                   borderRadius: '14px',
@@ -404,7 +310,7 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
             </div>
             <button
               type="button"
-              onClick={() => setLiveToast(null)}
+              onClick={() => onDismissToast && onDismissToast()}
               style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: '2px' }}
             >
               <X size={15} />
@@ -432,9 +338,9 @@ export default function Topbar({ onOpenAuth, currentRole, onOpenNotification }) 
             >
               {user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
             </div>
-            <div style={{ textAlign: 'left', lineHeight: 1.25 }}>
-              <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#FFFFFF' }}>{user.fullName}</div>
-              <div style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>{user.email}</div>
+            <div style={{ textAlign: 'left', lineHeight: 1.25, minWidth: 0 }}>
+              <div className="kompas-topbar-name" style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#FFFFFF' }}>{user.fullName}</div>
+              <div className="kompas-topbar-email" style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>{user.email}</div>
             </div>
           </div>
         ) : (

@@ -525,6 +525,8 @@ function triggerPhoneVibration(pattern) {
                 style={{
                   width: '100%',
                   maxWidth: '370px',
+                  maxHeight: '92dvh',
+                  overflowY: 'auto',
                   backgroundColor: '#FFFFFF',
                   borderRadius: '16px',
                   border: '1px solid #E2E8F0',

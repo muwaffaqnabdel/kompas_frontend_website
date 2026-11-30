@@ -5,16 +5,16 @@
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#FAF8F5",
-  "theme_color": "#C94B3C",
+  "theme_color": "#001639",
   "icons": [
     {
-      "src": "/kompas-icon.png",
+      "src": "/kompas-icon.png?v=3",
       "sizes": "256x256",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/kompas-logo.png",
+      "src": "/kompas-logo.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

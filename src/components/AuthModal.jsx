@@ -98,10 +98,12 @@ export default function AuthModal({ isOpen, onClose }) {
       }}
     >
       <div
-        className="card"
+        className="card kompas-mobile-pad"
         style={{
           width: '100%',
           maxWidth: '460px',
+          maxHeight: '92dvh',
+          overflowY: 'auto',
           backgroundColor: '#FFFFFF',
           padding: '1.75rem',
           boxShadow: 'var(--shadow-lg)',

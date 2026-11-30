@@ -348,6 +348,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
             <React.Fragment key={dp.id || index}>
               {/* CARD POS (BANJAR ROW) */}
               <div
+                className="kompas-dp-monitor-row"
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderRadius: '14px',
@@ -362,16 +363,12 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                   boxShadow: hasActiveTeam
                     ? '0 4px 12px -2px rgba(15, 23, 42, 0.05)'
                     : 'none',
-                  padding: '1.35rem 1.5rem',
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(220px, 1.1fr) minmax(280px, 1.8fr) minmax(220px, 1.1fr)',
-                  gap: '1.5rem',
-                  alignItems: 'center',
+                  padding: '1.25rem 1.35rem',
                   transition: 'all 0.2s ease',
                 }}
               >
                 {/* KOLOM 1: IDENTITAS POS & OPERATOR */}
-                <div style={{ borderRight: '1px solid var(--pub-line)', paddingRight: '1.25rem' }}>
+                <div className="kompas-dp-monitor-col-divider">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.45rem' }}>
                     <div
                       style={{

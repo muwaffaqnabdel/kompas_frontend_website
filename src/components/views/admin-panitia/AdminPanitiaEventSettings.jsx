@@ -82,6 +82,11 @@ export default function AdminPanitiaEventSettings({
     bannerUrl: resolveBanner(currentEvent),
   }));
 
+  // State untuk Upload Banner ke Supabase Storage
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerProgress, setBannerProgress] = useState(0);
+  const [bannerNotice, setBannerNotice] = useState(null);
+
   // State untuk Dokumen Petunjuk Teknis (Juknis) Resmi
   const [juknisUrl, setJuknisUrl] = useState(currentEvent?.juknisUrl || '');
   const [juknisName, setJuknisName] = useState(currentEvent?.juknisName || '');
@@ -126,49 +131,148 @@ export default function AdminPanitiaEventSettings({
     }));
   };
 
-  // Upload gambar lokal dengan optimasi & kompresi canvas otomatis
-  const handleFileUpload = (e) => {
+  // Helper kompresi gambar banner menjadi JPEG ringan (maks. lebar 1280px) sebelum diunggah ke Supabase Storage
+  const compressBannerToBlob = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+        img.onload = () => {
+          const maxWidth = 1280;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) return reject(new Error('Gagal mengompresi gambar banner.'));
+              const baseName = (file.name || 'banner').replace(/\.[^.]+$/, '');
+              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.85
+          );
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  // Upload gambar banner langsung ke Supabase Storage (tanpa base64 di DB / localStorage)
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Harap pilih file gambar (JPG, PNG, WebP).');
+      setBannerNotice({ type: 'error', text: 'Harap pilih file gambar (JPG, PNG, WebP).' });
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        // Otomatis resize gambar agar tajam namun ringan (maksimum 1280px lebar)
-        const maxWidth = 1280;
-        let width = img.width;
-        let height = img.height;
+    const targetEventId = currentEvent?.id || eventId;
+    if (!targetEventId) return;
 
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
+    setBannerUploading(true);
+    setBannerProgress(10);
+    setBannerNotice(null);
+
+    try {
+      const optimizedFile = await compressBannerToBlob(file);
+      setBannerProgress(25);
+
+      let uploadedUrl = null;
+
+      // Fast path: signed upload langsung browser -> Supabase Storage
+      try {
+        const signedRes = await fetch('/api/panitia/event/banner', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'signed-url',
+            eventId: targetEventId,
+            fileName: optimizedFile.name,
+          }),
+        });
+        const signedData = await signedRes.json();
+        if (signedRes.ok && signedData.success && signedData.signedUrl && signedData.fileUrl) {
+          await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('PUT', signedData.signedUrl, true);
+            xhr.setRequestHeader('Content-Type', optimizedFile.type || 'image/jpeg');
+            xhr.upload.onprogress = (evt) => {
+              if (evt.lengthComputable) {
+                setBannerProgress(Math.min(92, Math.round((evt.loaded / evt.total) * 65) + 25));
+              }
+            };
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) resolve(true);
+              else reject(new Error(`Upload banner gagal (${xhr.status})`));
+            };
+            xhr.onerror = () => reject(new Error('Koneksi terputus saat mengunggah banner.'));
+            xhr.send(optimizedFile);
+          });
+
+          setBannerProgress(95);
+          const saveRes = await fetch('/api/panitia/event/banner', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              action: 'save',
+              eventId: targetEventId,
+              bannerUrl: signedData.fileUrl,
+            }),
+          });
+          const saveData = await saveRes.json();
+          if (!saveRes.ok || !saveData.success) {
+            throw new Error(saveData.message || 'Gagal menyimpan URL banner ke database.');
+          }
+          uploadedUrl = saveData.bannerUrl || signedData.fileUrl;
         }
+      } catch (signedErr) {
+        console.warn('[BANNER SIGNED UPLOAD FALLBACK]', signedErr?.message);
+      }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+      // Fallback: multipart upload via Next.js route
+      if (!uploadedUrl) {
+        setBannerProgress(55);
+        const fd = new FormData();
+        fd.append('eventId', targetEventId);
+        fd.append('file', optimizedFile);
+        const res = await fetch('/api/panitia/event/banner', {
+          method: 'POST',
+          credentials: 'include',
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Gagal mengunggah banner ke Supabase Storage.');
+        }
+        uploadedUrl = data.bannerUrl;
+      }
 
-        // Kompresi kualitas tinggi format JPEG
-        const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-        handleInputChange('bannerUrl', optimizedDataUrl);
-        saveStoredBanner(currentEvent.id, optimizedDataUrl);
-        if (currentEvent.slug) saveStoredBanner(currentEvent.slug, optimizedDataUrl);
-        if (eventId) saveStoredBanner(eventId, optimizedDataUrl);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-
-    // Reset value input agar pengguna dapat mengunggah file yang sama kembali
-    e.target.value = '';
+      setBannerProgress(100);
+      handleInputChange('bannerUrl', uploadedUrl);
+      setBannerNotice({
+        type: 'success',
+        text: 'Banner berhasil diunggah ke Supabase Storage dan langsung aktif di Website Publik.',
+      });
+    } catch (err) {
+      setBannerNotice({ type: 'error', text: err.message || 'Gagal mengunggah gambar banner.' });
+    } finally {
+      setBannerUploading(false);
+      setTimeout(() => setBannerProgress(0), 600);
+    }
   };
 
   // Upload Dokumen Petunjuk Teknis (Juknis) Resmi langsung ke Supabase Storage
@@ -525,14 +629,7 @@ export default function AdminPanitiaEventSettings({
       )}
 
       {/* Main Split Layout: Left Form (58%) & Right Sticky Live Preview (42%) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.45fr) minmax(360px, 1fr)',
-          gap: '1.75rem',
-          alignItems: 'start',
-        }}
-      >
+      <div className="kompas-split-2col">
         {/* ================================================================ */}
         {/* LEFT COLUMN: PENGATURAN DETAIL LOMBA                             */}
         {/* ================================================================ */}
@@ -610,16 +707,44 @@ export default function AdminPanitiaEventSettings({
                     color: 'var(--pub-ink)',
                     fontSize: '0.8125rem',
                     fontWeight: 600,
-                    cursor: 'pointer',
+                    cursor: bannerUploading ? 'wait' : 'pointer',
+                    opacity: bannerUploading ? 0.65 : 1,
                     whiteSpace: 'nowrap',
                   }}
-                  title="Upload gambar dari komputer lokal"
+                  title="Upload gambar banner ke Supabase Storage"
                 >
-                  <Upload size={14} />
-                  <span>Upload File</span>
-                  <input type="file" accept="image/*" onChange={handleFileUpload} style={{ display: 'none' }} />
+                  {bannerUploading ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
+                  <span>{bannerUploading ? `Upload ${bannerProgress}%` : 'Upload File'}</span>
+                  <input type="file" accept="image/*" onChange={handleFileUpload} disabled={bannerUploading} style={{ display: 'none' }} />
                 </label>
               </div>
+
+              {bannerUploading && bannerProgress > 0 && (
+                <div style={{ marginTop: '0.6rem', height: '5px', backgroundColor: 'var(--pub-line)', borderRadius: '999px', overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${bannerProgress}%`, backgroundColor: 'var(--pub-coral)', transition: 'width 0.2s ease' }} />
+                </div>
+              )}
+
+              {bannerNotice && (
+                <div
+                  style={{
+                    marginTop: '0.65rem',
+                    padding: '0.6rem 0.85rem',
+                    borderRadius: '8px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    backgroundColor: bannerNotice.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                    color: bannerNotice.type === 'error' ? '#B91C1C' : '#047857',
+                    border: `1px solid ${bannerNotice.type === 'error' ? '#FECACA' : '#A7F3D0'}`,
+                  }}
+                >
+                  {bannerNotice.type === 'error' ? <AlertCircle size={15} /> : <CheckCircle size={15} />}
+                  <span>{bannerNotice.text}</span>
+                </div>
+              )}
 
               {/* Box Thumbnail Preview Instan */}
               {formData.bannerUrl && (
@@ -704,9 +829,9 @@ export default function AdminPanitiaEventSettings({
               Informasi & Deskripsi Lomba
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+            <div className="kompas-form-2col" style={{ marginBottom: '1rem' }}>
               {/* Nama Event */}
-              <div style={{ gridColumn: 'span 2' }}>
+              <div className="kompas-span-2">
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                   Nama / Judul Kompetisi:
                 </label>
@@ -782,7 +907,7 @@ export default function AdminPanitiaEventSettings({
               </div>
 
               {/* Penyelenggara */}
-              <div style={{ gridColumn: 'span 2' }}>
+              <div className="kompas-span-2">
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                   Lembaga Penyelenggara / Organizer:
                 </label>
@@ -850,7 +975,7 @@ export default function AdminPanitiaEventSettings({
               </div>
 
               {/* Lokasi / Venue */}
-              <div style={{ gridColumn: 'span 2' }}>
+              <div className="kompas-span-2">
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                   Lokasi / Venue Utama:
                 </label>
@@ -918,7 +1043,7 @@ export default function AdminPanitiaEventSettings({
               </div>
 
               {/* Deskripsi Singkat untuk Card Publik */}
-              <div style={{ gridColumn: 'span 2' }}>
+              <div className="kompas-span-2">
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
                   <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
                     Deskripsi Singkat (Tampil di Card Web Publik):
@@ -948,7 +1073,7 @@ export default function AdminPanitiaEventSettings({
               </div>
 
               {/* Deskripsi Lengkap Petunjuk Teknis */}
-              <div style={{ gridColumn: 'span 2' }}>
+              <div className="kompas-span-2">
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                   Deskripsi Lengkap / Penjelasan Juknis (Halaman Detail):
                 </label>
@@ -1213,7 +1338,7 @@ export default function AdminPanitiaEventSettings({
         {/* ================================================================ */}
         {/* RIGHT COLUMN: STICKY REAL-TIME PUBLIC CARD PREVIEW               */}
         {/* ================================================================ */}
-        <div style={{ position: 'sticky', top: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="kompas-sticky-col" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           
           {/* Preview Header & Controls */}
           <div

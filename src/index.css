@@ -516,3 +516,279 @@ body {
   }
 }
 
+/* ============================================================ */
+/* KOMPAS GLOBAL RESPONSIVE LAYOUT SYSTEM                       */
+/* Supports: HP Portrait, HP Landscape, Tablet Portrait,        */
+/*           Tablet Landscape, and Desktop                      */
+/* ============================================================ */
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Reusable Responsive Split & Form Grids */
+.kompas-split-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.kompas-split-2col-left-narrow {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.55fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.kompas-split-equal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.kompas-form-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.kompas-span-2 {
+  grid-column: span 2;
+}
+
+.kompas-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kompas-grid-4-dp {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kompas-dp-monitor-row {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.1fr) minmax(260px, 1.8fr) minmax(200px, 1.1fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.kompas-dp-monitor-col-divider {
+  border-right: 1px solid var(--pub-line);
+  padding-right: 1.25rem;
+}
+
+.kompas-sticky-col {
+  position: sticky;
+  top: 1.25rem;
+}
+
+.kompas-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kompas-toast-float {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 99999;
+  width: min(400px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+
+.kompas-modal-box {
+  width: 100%;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Dashboard Topbar & Sidebar Adaptive Sizing */
+.kompas-topbar {
+  height: 60px;
+  padding: 0 1.5rem;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.kompas-topbar-email {
+  display: block;
+}
+
+.kompas-topbar-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kompas-sidebar-aside {
+  width: 245px;
+}
+
+/* Peserta Notification Bell Placement: Desktop Topbar vs Mobile/Tablet Drawer Sidebar */
+.kompas-desktop-bell {
+  display: block;
+}
+
+.kompas-mobile-sidebar-notif {
+  display: none !important;
+}
+
+/* Juri Score Buttons Grid (Touch-friendly on Tablet & Smartphone) */
+.kompas-juri-score-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 0.65rem;
+}
+
+.kompas-juri-score-btn {
+  min-height: 52px;
+}
+
+/* Tablet Landscape (1024px - 1200px): compact sidebar so workspace has plenty of room */
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .kompas-sidebar-aside {
+    width: 215px !important;
+  }
+  .kompas-split-2col {
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr) !important;
+    gap: 1.25rem !important;
+  }
+  .kompas-split-2col-left-narrow {
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 1.35fr) !important;
+    gap: 1.25rem !important;
+  }
+}
+
+/* Tablet Portrait & Below (<= 1023px): Stack heavy 2-column splits cleanly into 1 column */
+@media (max-width: 1023px) {
+  .kompas-split-2col,
+  .kompas-split-2col-left-narrow,
+  .kompas-dp-monitor-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1rem !important;
+  }
+  .kompas-dp-monitor-col-divider {
+    border-right: none !important;
+    padding-right: 0 !important;
+    border-bottom: 1px solid var(--pub-line);
+    padding-bottom: 0.85rem;
+  }
+  .kompas-sticky-col {
+    position: static !important;
+    top: auto !important;
+  }
+  .kompas-topbar {
+    padding: 0 1rem;
+  }
+  .kompas-desktop-bell {
+    display: none !important;
+  }
+  .kompas-mobile-sidebar-notif {
+    display: flex !important;
+  }
+}
+
+/* Smartphone Portrait & Compact Widths (<= 640px) */
+@media (max-width: 640px) {
+  .kompas-split-equal,
+  .kompas-form-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.85rem !important;
+  }
+  .kompas-span-2 {
+    grid-column: auto !important;
+  }
+  .kompas-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem !important;
+  }
+  .kompas-grid-4-dp {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+  }
+  .kompas-dp-track-line {
+    display: none !important;
+  }
+  .kompas-topbar-email {
+    display: none !important;
+  }
+  .kompas-topbar-name {
+    max-width: 125px;
+    font-size: 0.78rem !important;
+  }
+  .kompas-toast-float {
+    right: 12px !important;
+    left: 12px !important;
+    top: 12px !important;
+    width: auto !important;
+  }
+  .kompas-juri-score-grid {
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+  .kompas-juri-score-btn {
+    min-height: 48px !important;
+  }
+  .kompas-mobile-full-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 46px !important;
+  }
+  .kompas-mobile-pad {
+    padding: 1rem !important;
+  }
+  .kompas-nowrap-reset {
+    white-space: normal !important;
+  }
+}
+
+/* Very small smartphones (<= 380px) */
+@media (max-width: 380px) {
+  .kompas-grid-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Smartphone Landscape (short viewport height <= 500px in landscape) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .kompas-topbar {
+    height: 48px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .kompas-topbar-email {
+    display: none !important;
+  }
+  .kompas-modal-box {
+    max-height: 94dvh !important;
+  }
+  .kompas-split-2col,
+  .kompas-split-2col-left-narrow {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .kompas-sticky-col {
+    position: static !important;
+  }
+  .kompas-juri-score-btn {
+    min-height: 44px !important;
+  }
+  .kompas-desktop-bell {
+    display: none !important;
+  }
+  .kompas-mobile-sidebar-notif {
+    display: flex !important;
+  }
+}
+
+

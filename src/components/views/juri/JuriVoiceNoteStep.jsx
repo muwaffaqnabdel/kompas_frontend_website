@@ -1011,6 +1011,23 @@ export default function JuriVoiceNoteStep({
             width: 100%;
           }
         }
+        @media (max-height: 500px) and (orientation: landscape) {
+          .juri-voice-header {
+            padding: 0.45rem max(0.9rem, env(safe-area-inset-right)) 0.45rem max(0.9rem, env(safe-area-inset-left));
+          }
+          .juri-voice-body {
+            padding: 0.65rem max(0.9rem, env(safe-area-inset-right)) 0.65rem max(0.9rem, env(safe-area-inset-left));
+          }
+          .juri-voice-footer {
+            padding: 0.45rem max(0.9rem, env(safe-area-inset-right)) calc(0.45rem + env(safe-area-inset-bottom, 0px)) max(0.9rem, env(safe-area-inset-left));
+          }
+          .juri-voice-primary-btn,
+          .juri-voice-secondary-btn {
+            min-height: 40px;
+            padding: 0.45rem 1.1rem;
+            font-size: 0.82rem;
+          }
+        }
       `}</style>
     </div>
   );

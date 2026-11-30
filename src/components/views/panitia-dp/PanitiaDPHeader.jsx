@@ -61,6 +61,7 @@ export default function PanitiaDPHeader({
 
   return (
     <div
+      className="kompas-mobile-pad"
       style={{
         backgroundColor: 'var(--pub-surface)',
         borderRadius: 'var(--pub-radius-card)',

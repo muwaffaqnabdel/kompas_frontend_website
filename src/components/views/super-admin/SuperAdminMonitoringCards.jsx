@@ -367,7 +367,7 @@ export default function SuperAdminMonitoringCards({ events = [], onOpenControlMo
                   </div>
 
                   {/* Info Lokasi & Tanggal */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className="kompas-form-2col" style={{ gap: '0.75rem' }}>
                     <div>
                       <div style={{ fontSize: '0.6875rem', color: 'var(--pub-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
                         Lokasi Lomba
@@ -620,7 +620,7 @@ export default function SuperAdminMonitoringCards({ events = [], onOpenControlMo
                       <div style={{ fontSize: '0.725rem', fontWeight: 700, color: 'var(--pub-muted)', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
                         Alur Pos Decision Point (DP)
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                      <div className="kompas-form-2col" style={{ gap: '0.45rem' }}>
                         {dps.slice(0, 4).map((dp, i) => (
                           <div
                             key={i}

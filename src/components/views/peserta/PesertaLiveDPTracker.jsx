@@ -186,6 +186,7 @@ export default function PesertaLiveDPTracker({
         <div style={{ position: 'relative', padding: '0.45rem 0 0.25rem 0', marginBottom: '1.1rem' }}>
           {/* Garis Dasar */}
           <div
+            className="kompas-dp-track-line"
             style={{
               position: 'absolute',
               top: '21px',
@@ -199,6 +200,7 @@ export default function PesertaLiveDPTracker({
           />
           {/* Garis Progres Aktif (#C94B3C) */}
           <div
+            className="kompas-dp-track-line"
             style={{
               position: 'absolute',
               top: '21px',
@@ -213,10 +215,8 @@ export default function PesertaLiveDPTracker({
           />
 
           <div
+            className="kompas-grid-4-dp"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: '0.35rem',
               position: 'relative',
               zIndex: 2,
             }}

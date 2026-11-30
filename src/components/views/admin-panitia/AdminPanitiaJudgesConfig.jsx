@@ -16,11 +16,11 @@ import {
   Info,
 } from 'lucide-react';
 import {
-  STORAGE_KEY_CRITERIA,
   CATEGORY_OPTIONS,
   normalizeCategory,
   getCategoryBadgeStyle,
 } from './AdminPanitiaCriteriaConfig';
+import { TableSkeleton } from '../../common/Skeleton';
 
 const JUDGE_CATEGORY_CHOICES = [
   { id: 'PBB', label: 'PBB Murni', desc: 'Gerakan dasar & berjalan' },
@@ -100,33 +100,17 @@ export const DEFAULT_JUDGES = [
   },
 ];
 
-export function getStoredJudges(eventId = 'evt-lkbb-2026') {
-  if (typeof window === 'undefined') return DEFAULT_JUDGES;
-  try {
-    const eventSaved = localStorage.getItem(`${STORAGE_KEY_JUDGES}_${eventId}`);
-    if (eventSaved) return JSON.parse(eventSaved);
-    const saved = localStorage.getItem(STORAGE_KEY_JUDGES);
-    return saved ? JSON.parse(saved) : DEFAULT_JUDGES;
-  } catch {
-    return DEFAULT_JUDGES;
-  }
+export function getStoredJudges() {
+  return [];
 }
 
 export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, currentEvent }) {
-  const eventId = currentEvent?.id || currentEvent?.slug || 'evt-lkbb-2026';
+  const eventId = currentEvent?.id || currentEvent?.slug || '';
 
-  // 1. Judges List State
-  const [judges, setJudges] = useState(() => getStoredJudges(eventId));
-
-  // 2. Criteria list state (to see what criteria each judge grades)
-  const [criteria, setCriteria] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_CRITERIA);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // 1. Judges & Criteria State (100% dari Database, tanpa flash dummy/localStorage)
+  const [judges, setJudges] = useState([]);
+  const [criteria, setCriteria] = useState([]);
+  const [loadingJudges, setLoadingJudges] = useState(true);
 
   // 3. Form Add/Edit Judge State
   const [editingId, setEditingId] = useState(null);
@@ -143,69 +127,61 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
   // 4. Feedback Alert State
   const [feedback, setFeedback] = useState(null);
 
-  // Ambil daftar dewan juri & kriteria event dari backend saat halaman dimuat
+  // Ambil daftar dewan juri & kriteria event langsung dari backend DB
   useEffect(() => {
-    const fetchJudgesData = async () => {
+    if (!eventId) {
+      setLoadingJudges(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingJudges(true);
+    setJudges([]);
+    setCriteria([]);
+
+    const fetchAll = async () => {
       try {
-        const res = await fetch(`/api/panitia/judges?eventId=${eventId}`, { credentials: 'include' });
-        const data = await res.json();
-        if (data.success && Array.isArray(data.judges) && data.judges.length > 0) {
-          const normalizedJudges = data.judges.map((j) => {
+        const [resJudges, resCrit] = await Promise.all([
+          fetch(`/api/panitia/judges?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+          fetch(`/api/panitia/criteria?eventId=${encodeURIComponent(eventId)}`, { credentials: 'include' }),
+        ]);
+        const dataJudges = await resJudges.json();
+        const dataCrit = await resCrit.json();
+
+        if (!cancelled && resJudges.ok && dataJudges.success && Array.isArray(dataJudges.judges)) {
+          const normalizedJudges = dataJudges.judges.map((j) => {
             const specs = getJudgeSpecialties(j);
             return { ...j, specialties: specs, category: specs.join(' & ') };
           });
           setJudges(normalizedJudges);
-          localStorage.setItem(`${STORAGE_KEY_JUDGES}_${eventId}`, JSON.stringify(normalizedJudges));
-          localStorage.setItem(STORAGE_KEY_JUDGES, JSON.stringify(normalizedJudges));
+        }
+
+        if (!cancelled && resCrit.ok && dataCrit.success && Array.isArray(dataCrit.criteria)) {
+          setCriteria(dataCrit.criteria);
         }
       } catch (err) {
-        console.warn('Backend judges API offline, menggunakan penyimpanan lokal:', err);
+        console.warn('Gagal memuat data dewan juri/kriteria dari database:', err);
+      } finally {
+        if (!cancelled) setLoadingJudges(false);
       }
     };
 
-    const fetchCriteriaData = async () => {
-      try {
-        const res = await fetch(`/api/panitia/criteria?eventId=${eventId}`, { credentials: 'include' });
-        const data = await res.json();
-        if (data.success && Array.isArray(data.criteria) && data.criteria.length > 0) {
-          setCriteria(data.criteria);
-          localStorage.setItem(`${STORAGE_KEY_CRITERIA}_${eventId}`, JSON.stringify(data.criteria));
-          localStorage.setItem(STORAGE_KEY_CRITERIA, JSON.stringify(data.criteria));
-        }
-      } catch (err) {
-        console.warn('Backend criteria API offline, menggunakan penyimpanan lokal:', err);
-      }
+    fetchAll();
+    return () => {
+      cancelled = true;
     };
-
-    fetchJudgesData();
-    fetchCriteriaData();
   }, [eventId]);
 
   useEffect(() => {
     const handleCriteriaUpdated = (e) => {
       if (Array.isArray(e.detail)) setCriteria(e.detail);
     };
-    try {
-      const saved =
-        localStorage.getItem(`${STORAGE_KEY_CRITERIA}_${eventId}`) ||
-        localStorage.getItem(STORAGE_KEY_CRITERIA);
-      if (saved) setCriteria(JSON.parse(saved));
-    } catch {
-      // ignore
-    }
     window.addEventListener('kompas_criteria_updated', handleCriteriaUpdated);
     return () => window.removeEventListener('kompas_criteria_updated', handleCriteriaUpdated);
   }, [eventId]);
 
   const saveJudgesToStorage = (updated) => {
     setJudges(updated);
-    try {
-      localStorage.setItem(`${STORAGE_KEY_JUDGES}_${eventId}`, JSON.stringify(updated));
-      localStorage.setItem(STORAGE_KEY_JUDGES, JSON.stringify(updated));
-      window.dispatchEvent(new CustomEvent('kompas_judges_updated', { detail: updated }));
-    } catch (err) {
-      console.error('Failed saving judges', err);
-    }
+    window.dispatchEvent(new CustomEvent('kompas_judges_updated', { detail: updated }));
   };
 
   const handleSubmit = async (e) => {
@@ -428,6 +404,10 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
   const pbbCount = judges.filter((j) => getJudgeSpecialties(j).includes('PBB')).length;
   const variasiCount = judges.filter((j) => getJudgeSpecialties(j).includes('VARIASI & FORMASI')).length;
 
+  if (loadingJudges && judges.length === 0) {
+    return <TableSkeleton rows={4} columns={4} />;
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: 'var(--font-sans)' }}>
       {/* 1. Header Banner */}
@@ -530,14 +510,7 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
       )}
 
       {/* Main Grid: Form Add/Edit (Left) vs Judges Cards (Right) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(320px, 1fr) minmax(0, 1.6fr)',
-          gap: '1.5rem',
-          alignItems: 'start',
-        }}
-      >
+      <div className="kompas-split-2col-left-narrow">
         {/* A. Form Tambah / Edit Juri */}
         <div
           style={{
@@ -582,7 +555,7 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--slate-text)', marginBottom: '0.45rem' }}>
                 Kategori Penilaian yang Ditugaskan <span style={{ color: 'var(--crimson)' }}>*</span>
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              <div className="kompas-form-2col" style={{ gap: '0.5rem' }}>
                 {JUDGE_CATEGORY_CHOICES.map((choice) => {
                   const isChecked = (formData.specialties || []).includes(choice.id);
                   const badgeStyle = getCategoryBadgeStyle(choice.id);

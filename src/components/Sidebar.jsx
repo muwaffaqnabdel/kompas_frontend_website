@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard,
@@ -14,10 +15,27 @@ import {
   CheckCircle,
   LogOut,
   Video,
+  Bell,
 } from 'lucide-react';
 
-export default function Sidebar({ currentRole, activeTab, onSelectTab }) {
+export default function Sidebar({
+  currentRole,
+  activeTab,
+  onSelectTab,
+  unreadNotifCount = 0,
+  onOpenNotificationsPanel,
+}) {
   const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate('/login', { replace: true });
+      window.location.replace('/login');
+    }
+  };
 
   // Menu item berdasarkan Role per PRD UI/UX
   const getNavItems = () => {
@@ -67,8 +85,8 @@ export default function Sidebar({ currentRole, activeTab, onSelectTab }) {
 
   return (
     <aside
+      className="kompas-sidebar-aside"
       style={{
-        width: '245px',
         backgroundColor: 'var(--pub-navy)',
         color: '#F8FAFC',
         display: 'flex',
@@ -84,22 +102,84 @@ export default function Sidebar({ currentRole, activeTab, onSelectTab }) {
     >
       {/* Top and Nav Items Section (Scrollable if navigation gets long) */}
       <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1, overflowY: 'auto', paddingRight: '0.2rem' }}>
-        {/* Role Badge */}
-        <div style={{ padding: '0 0.25rem 0.85rem 0.25rem', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '0.85rem' }}>
-          <div style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--pub-sand)' }}>
-            Peran Aktif
+        {/* Role Badge + Lonceng Notifikasi (khusus Peserta di samping kanan tulisan PESERTA) */}
+        <div
+          style={{
+            padding: '0 0.25rem 0.85rem 0.25rem',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            marginBottom: '0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--pub-sand)' }}>
+              Peran Aktif
+            </div>
+            <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-heading)' }}>
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: currentRole === 'SUPER_ADMIN' ? 'var(--pub-coral)' : 'var(--pub-teal)',
+                  flexShrink: 0,
+                }}
+              />
+              <span>{currentRole.replace('_', ' ')}</span>
+            </div>
           </div>
-          <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-heading)' }}>
-            <span
+
+          {currentRole === 'PESERTA' && onOpenNotificationsPanel && (
+            <button
+              type="button"
+              onClick={onOpenNotificationsPanel}
+              aria-label="Buka Notifikasi Peserta"
+              title="Notifikasi Peserta"
+              className="kompas-mobile-sidebar-notif"
               style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: currentRole === 'SUPER_ADMIN' ? 'var(--pub-coral)' : 'var(--pub-teal)',
+                position: 'relative',
+                width: '36px',
+                height: '36px',
+                borderRadius: '9px',
+                border: unreadNotifCount > 0 ? '1px solid rgba(201, 75, 60, 0.45)' : '1px solid rgba(255, 255, 255, 0.16)',
+                backgroundColor: unreadNotifCount > 0 ? 'rgba(201, 75, 60, 0.18)' : 'rgba(255, 255, 255, 0.08)',
+                color: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
               }}
-            />
-            {currentRole.replace('_', ' ')}
-          </div>
+            >
+              <Bell size={17} />
+              {unreadNotifCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-5px',
+                    right: '-5px',
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 4px',
+                    borderRadius: '999px',
+                    backgroundColor: '#DC2626',
+                    color: '#FFFFFF',
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '2px solid var(--pub-navy)',
+                    lineHeight: 1,
+                  }}
+                >
+                  {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Navigation Links */}
@@ -151,7 +231,8 @@ export default function Sidebar({ currentRole, activeTab, onSelectTab }) {
       >
         {/* Tombol Logout Pinned di Bawah Kiri (No Scroll Needed!) */}
         <button
-          onClick={logout}
+          type="button"
+          onClick={handleLogout}
           style={{
             display: 'flex',
             alignItems: 'center',

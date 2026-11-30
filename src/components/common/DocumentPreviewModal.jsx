@@ -73,13 +73,14 @@ export default function DocumentPreviewModal({ doc, onClose }) {
       }}
     >
       <div
+        className="kompas-modal-box"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
           maxWidth: '980px',
-          height: 'min(90vh, 860px)',
+          height: 'min(92dvh, 860px)',
           backgroundColor: '#FFFFFF',
-          borderRadius: '16px',
+          borderRadius: '14px',
           border: '1px solid #E2E8F0',
           boxShadow: '0 28px 70px rgba(15, 23, 42, 0.4)',
           display: 'flex',
@@ -90,18 +91,18 @@ export default function DocumentPreviewModal({ doc, onClose }) {
         {/* Header Bar */}
         <div
           style={{
-            padding: '0.85rem 1.2rem',
+            padding: '0.7rem 0.95rem',
             borderBottom: '1px solid #E2E8F0',
             backgroundColor: '#F8FAFC',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: '0.65rem',
+            gap: '0.55rem',
             flexShrink: 0,
           }}
         >
-          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
             <div
               style={{
                 fontSize: '0.92rem',

@@ -161,23 +161,6 @@ export default function PesertaEventCatalog({
             Cari dan daftar lomba langsung dari portal peserta. Pas foto & data pasukan otomatis diambil dari Profil Kontingen Anda.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={onGoToProfile}
-          style={{
-            padding: '0.6rem 1rem',
-            borderRadius: '10px',
-            border: '1px solid var(--pub-line)',
-            backgroundColor: 'var(--pub-canvas)',
-            color: 'var(--pub-ink)',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          Profil Kontingen ({profileMembersCount} Anggota)
-        </button>
       </div>
 
       {/* Tips Banner jika Bank Anggota Profil masih kosong */}

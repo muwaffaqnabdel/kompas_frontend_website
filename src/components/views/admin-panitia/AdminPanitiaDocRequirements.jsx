@@ -858,7 +858,7 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
               </div>
 
               {/* Field 4 & 5: Format & Batas Ukuran */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+              <div className="kompas-form-2col" style={{ gap: '0.85rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                     Format Diizinkan

@@ -175,13 +175,8 @@ export default function AdminPanitiaView({ activeTab = 'dashboard', onSelectTab 
       {notification && (
         <div
           role="status"
+          className="kompas-toast-float"
           style={{
-            position: 'fixed',
-            top: '24px',
-            right: '28px',
-            zIndex: 99999,
-            minWidth: '320px',
-            maxWidth: '420px',
             backgroundColor: 'var(--pub-surface)',
             borderRadius: '14px',
             border: '1px solid var(--pub-teal)',

@@ -84,8 +84,6 @@ const OPERATORS_MAP = {
   },
 };
 
-const getFlowStorageKey = (eventId) => `kompas_dp_flow_state_${eventId || 'default'}`;
-
 function formatWibTime(dateVal = new Date()) {
   try {
     return (
@@ -140,20 +138,12 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
   const [participants, setParticipants] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
 
-  // Synchronized Flow State across Pos 1 -> 2 -> 3 -> 4 & Juri
-  const [flowState, setFlowState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(getFlowStorageKey(selectedEventId));
-      return saved ? JSON.parse(saved) : getInitialFlowState();
-    } catch {
-      return getInitialFlowState();
-    }
-  });
+  // Synchronized Flow State across Pos 1 -> 2 -> 3 -> 4 & Juri (100% dari Database, tanpa cache localStorage)
+  const [flowState, setFlowState] = useState(() => getInitialFlowState());
 
   const saveFlowState = (newState) => {
     setFlowState(newState);
     try {
-      localStorage.setItem(getFlowStorageKey(selectedEventId), JSON.stringify(newState));
       window.dispatchEvent(
         new CustomEvent('kompas_dp_flow_updated', { detail: { eventId: selectedEventId, data: newState } })
       );
@@ -164,7 +154,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
       });
       setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
     } catch (e) {
-      console.warn('Failed to save flow state:', e);
+      console.warn('Failed broadcasting flow state:', e);
     }
   };
 
@@ -190,21 +180,33 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     }
   };
 
-  // Muat daftar seluruh event nyata dari DB untuk dropdown Panitia DP
+  // Muat daftar event dari DB sesuai cakupan RBAC (Super Admin: semua; Panitia DP/Admin: hanya event penugasannya)
   useEffect(() => {
     let cancelled = false;
+    const isSuperAdminUser = user?.globalRole === 'SUPER_ADMIN';
+    const assignedEventIds = new Set(
+      (user?.assignedEvents || [])
+        .filter((ae) => ae.role === 'PANITIA_DP' || ae.role === 'ADMIN_PANITIA')
+        .map((ae) => ae.eventId)
+    );
+
     const loadEvents = async () => {
       try {
         const res = await fetch('/api/events', { credentials: 'include' });
         const data = await res.json();
         if (!cancelled && res.ok && data.success && Array.isArray(data.events)) {
-          setAvailableEvents(data.events);
+          const scopedEvents =
+            isSuperAdminUser || assignedEventIds.size === 0
+              ? data.events
+              : data.events.filter((ev) => assignedEventIds.has(ev.id));
+
+          setAvailableEvents(scopedEvents);
           setSelectedEventId((prev) => {
-            if (prev && data.events.some((ev) => ev.id === prev)) return prev;
-            if (userAssignedEvent?.eventId && data.events.some((ev) => ev.id === userAssignedEvent.eventId)) {
+            if (prev && scopedEvents.some((ev) => ev.id === prev)) return prev;
+            if (userAssignedEvent?.eventId && scopedEvents.some((ev) => ev.id === userAssignedEvent.eventId)) {
               return userAssignedEvent.eventId;
             }
-            return data.events[0]?.id || prev;
+            return scopedEvents[0]?.id || prev;
           });
         }
       } catch (err) {
@@ -215,7 +217,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     return () => {
       cancelled = true;
     };
-  }, [userAssignedEvent?.eventId]);
+  }, [user?.globalRole, user?.assignedEvents, userAssignedEvent?.eventId]);
 
   useEffect(() => {
     fetchTransitionLogs(selectedEventId, { silent: activeTab !== 'logs' });
@@ -269,34 +271,20 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     }
   };
 
-  // Muat state flow saat event berubah & dengarkan event storage / BroadcastChannel antar-tab
+  // Reset state lokal saat event berubah & dengarkan BroadcastChannel antar-tab (data resmi selalu ditarik dari DB)
   useEffect(() => {
-    const loadState = () => {
-      try {
-        const saved = localStorage.getItem(getFlowStorageKey(selectedEventId));
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setFlowState(parsed);
-          checkAutoUnblock(parsed);
-        } else {
-          setFlowState(getInitialFlowState());
-        }
-      } catch (e) {
-        setFlowState(getInitialFlowState());
-      }
-      setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
-    };
-
-    loadState();
+    setFlowState(getInitialFlowState());
 
     const handleFlowUpdate = (e) => {
-      if (!e.detail || e.detail.eventId === selectedEventId) {
-        loadState();
+      if (e.detail?.eventId === selectedEventId && e.detail?.data) {
+        setFlowState(e.detail.data);
+        checkAutoUnblock(e.detail.data);
+        setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
       }
     };
 
     const handleChannelMsg = (msg) => {
-      if (msg.data?.type === 'FLOW_UPDATED' && msg.data?.eventId === selectedEventId) {
+      if (msg.data?.type === 'FLOW_UPDATED' && msg.data?.eventId === selectedEventId && msg.data?.data) {
         setFlowState(msg.data.data);
         checkAutoUnblock(msg.data.data);
         setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
@@ -304,12 +292,10 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     };
 
     window.addEventListener('kompas_dp_flow_updated', handleFlowUpdate);
-    window.addEventListener('storage', loadState);
     flowBroadcastChannel?.addEventListener('message', handleChannelMsg);
 
     return () => {
       window.removeEventListener('kompas_dp_flow_updated', handleFlowUpdate);
-      window.removeEventListener('storage', loadState);
       flowBroadcastChannel?.removeEventListener('message', handleChannelMsg);
     };
   }, [selectedEventId, posIndex]);
@@ -355,20 +341,9 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
             completedTeamIds: completedIds,
             isJuriScoringOpen: Boolean(data.flowState.isJuriScoringOpen),
           };
-          try {
-            localStorage.setItem(getFlowStorageKey(selectedEventId), JSON.stringify(merged));
-          } catch {}
           checkAutoUnblock(merged);
           return merged;
         });
-        setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
-      } else {
-        const saved = localStorage.getItem(getFlowStorageKey(selectedEventId));
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setFlowState(parsed);
-          checkAutoUnblock(parsed);
-        }
         setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' WIB');
       }
     } catch (e) {
@@ -652,6 +627,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         await fetch('/api/dp/move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             eventId: selectedEventId,
             participantId: currentActiveTeam.id,
@@ -694,6 +670,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         await fetch('/api/dp/move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             eventId: selectedEventId,
             participantId: currentActiveTeam.id,
@@ -741,6 +718,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         await fetch('/api/dp/move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             eventId: selectedEventId,
             participantId: currentActiveTeam.id,
@@ -780,6 +758,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         await fetch('/api/dp/move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             eventId: selectedEventId,
             participantId: currentActiveTeam.id,

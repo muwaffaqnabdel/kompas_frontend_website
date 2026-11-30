@@ -1010,6 +1010,16 @@ export default function JuriStepScoring({
           color: #FFFFFF;
           box-shadow: 0 4px 14px rgba(13, 148, 136, 0.32);
         }
+        @media (min-width: 641px) and (max-width: 900px) {
+          .juri-fullscreen-score-grid {
+            grid-template-columns: repeat(5, 1fr) !important;
+            gap: 0.7rem;
+          }
+          .juri-score-tile {
+            min-height: 70px;
+            font-size: 1.5rem;
+          }
+        }
         @media (max-width: 640px) {
           .juri-android-header {
             padding: 0.65rem 0.85rem;
@@ -1028,8 +1038,8 @@ export default function JuriStepScoring({
             gap: 0.65rem;
           }
           .juri-score-tile {
-            min-height: 66px;
-            font-size: 1.45rem;
+            min-height: 62px;
+            font-size: 1.4rem;
             border-radius: 12px;
           }
           .juri-android-footer {
@@ -1037,14 +1047,47 @@ export default function JuriStepScoring({
           }
           .juri-nav-btn {
             flex: 1;
-            min-height: 52px;
-            padding: 0.75rem 0.9rem;
+            min-height: 50px;
+            padding: 0.7rem 0.9rem;
             font-size: 0.88rem;
           }
         }
         @media (max-width: 380px) {
           .juri-fullscreen-score-grid {
             grid-template-columns: repeat(3, 1fr) !important;
+          }
+        }
+        /* HP Landscape: compact header/voice/footer so tiles remain big & zero clipping */
+        @media (max-height: 500px) and (orientation: landscape) {
+          .juri-android-header {
+            padding: 0.4rem max(0.85rem, env(safe-area-inset-right)) 0.4rem max(0.85rem, env(safe-area-inset-left));
+          }
+          .juri-android-voice-wrap {
+            padding: 0.35rem max(0.85rem, env(safe-area-inset-right)) 0 max(0.85rem, env(safe-area-inset-left));
+          }
+          .juri-android-voice-bar {
+            padding: 0.32rem 0.7rem;
+          }
+          .juri-android-stage {
+            padding: 0.45rem max(0.9rem, env(safe-area-inset-right)) 0.45rem max(0.9rem, env(safe-area-inset-left));
+            align-items: flex-start;
+          }
+          .juri-fullscreen-score-grid {
+            grid-template-columns: repeat(6, 1fr) !important;
+            gap: 0.45rem;
+          }
+          .juri-score-tile {
+            min-height: 46px;
+            font-size: 1.18rem;
+            border-radius: 10px;
+          }
+          .juri-android-footer {
+            padding: 0.45rem max(0.85rem, env(safe-area-inset-right)) calc(0.45rem + env(safe-area-inset-bottom, 0px)) max(0.85rem, env(safe-area-inset-left));
+          }
+          .juri-nav-btn {
+            min-height: 42px;
+            padding: 0.45rem 1.1rem;
+            font-size: 0.84rem;
           }
         }
       `}</style>

@@ -201,7 +201,7 @@ export default function EventDetailPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(285px, 1fr))',
               gap: '2.5rem',
               alignItems: 'center',
             }}

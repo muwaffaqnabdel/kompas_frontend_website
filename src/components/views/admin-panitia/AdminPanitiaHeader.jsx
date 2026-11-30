@@ -53,7 +53,7 @@ export default function AdminPanitiaHeader({
       }}
     >
       {/* Kiri: Identitas Event & Event Selector */}
-      <div style={{ flex: 1, minWidth: '320px' }}>
+      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
           <span
             style={{

@@ -262,13 +262,8 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
         <div
           role="status"
           aria-live="polite"
+          className="kompas-toast-float"
           style={{
-            position: 'fixed',
-            top: '24px',
-            right: '28px',
-            zIndex: 99999,
-            minWidth: '340px',
-            maxWidth: '440px',
             backgroundColor: 'var(--pub-surface)',
             borderRadius: '16px',
             border: notification.category === 'KONTROL_STATUS' ? '1px solid var(--pub-teal)' : '1px solid var(--pub-line)',

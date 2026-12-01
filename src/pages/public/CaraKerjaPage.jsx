@@ -1,856 +1,1202 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Clock,
-  Calendar,
-  ShieldCheck,
-  CheckCircle2,
-  Lock,
-  Camera,
-  Activity,
-  Trophy,
-  Sparkles,
-  Layers,
-  ChevronDown,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
-// DATA MASTER 3 FASE & 11 LANGKAH (KONTEN TETAP & SESUAI ALUR OPERASIONAL)
+// 15 TITIK FORMASI PASKIBRA (3 SHAF x 5 BANJAR)
+// Koordinat tersebar sesuai denah SS #1 -> menyatu menjadi grid 3x5 sesuai SS #2
+// Index 2 = baris depan paling tengah (Row 0, Col 2) -> titik fokus utama!
 // ---------------------------------------------------------------------------
-const PHASES = [
+const FORMATION_DOTS = [
+  // Row 0 (Shaf Depan — 5 titik)
+  { id: 0, sx: -1.48, sy: -1.12, gx: -2, gy: -1, driftPhase: 0.4 },
+  { id: 1, sx: -0.62, sy: -1.06, gx: -1, gy: -1, driftPhase: 1.7 },
+  { id: 2, sx: -0.06, sy: -1.10, gx: 0, gy: -1, driftPhase: 2.9, isFocal: true }, // Titik tengah paling depan
+  { id: 3, sx: 0.72, sy: -1.08, gx: 1, gy: -1, driftPhase: 4.1 },
+  { id: 4, sx: 2.04, sy: -1.06, gx: 2, gy: -1, driftPhase: 5.3 },
+
+  // Row 1 (Shaf Tengah — 5 titik)
+  { id: 5, sx: -2.22, sy: 0.02, gx: -2, gy: 0, driftPhase: 1.1 },
+  { id: 6, sx: -0.06, sy: 0.04, gx: -1, gy: 0, driftPhase: 2.4 },
+  { id: 7, sx: 0.46, sy: -0.01, gx: 0, gy: 0, driftPhase: 3.6 },
+  { id: 8, sx: 1.52, sy: 0.05, gx: 1, gy: 0, driftPhase: 4.8 },
+  { id: 9, sx: 2.04, sy: 0.01, gx: 2, gy: 0, driftPhase: 0.9 },
+
+  // Row 2 (Shaf Belakang — 5 titik)
+  { id: 10, sx: -1.70, sy: 1.12, gx: -2, gy: 1, driftPhase: 2.1 },
+  { id: 11, sx: -1.16, sy: 1.10, gx: -1, gy: 1, driftPhase: 3.3 },
+  { id: 12, sx: -0.34, sy: 1.15, gx: 0, gy: 1, driftPhase: 4.5 },
+  { id: 13, sx: 0.46, sy: 1.09, gx: 1, gy: 1, driftPhase: 5.7 },
+  { id: 14, sx: 1.24, sy: 1.13, gx: 2, gy: 1, driftPhase: 1.5 },
+];
+
+// ---------------------------------------------------------------------------
+// 5 TAHAP CARA KERJA KOMPAS (MUNCUL BERURUTAN DARI TITIK TENGAH DEPAN)
+// ---------------------------------------------------------------------------
+const WORKFLOW_STEPS = [
   {
-    id: 'phase-1',
-    number: '01',
-    label: 'FASE 1: PRA-EVENT',
-    period: 'H-60 sampai H-1 Pelaksanaan',
-    title: 'Persiapan, Pendaftaran & Penguncian Aturan',
-    badge: 'KONFIGURASI LOMBA',
-    color: 'var(--pub-navy)', // Dark Navy
-    colorHex: '#172A46',
-    bgLight: 'rgba(23, 42, 70, 0.05)',
-    borderAccent: 'rgba(23, 42, 70, 0.18)',
-    icon: Calendar,
-    steps: [
-      {
-        num: 1,
-        title: 'Pembuatan Event & Kuota Pangkalan',
-        desc: 'Penyelenggara menentukan kategori (SMP/SMA), biaya, persyaratan dokumen, dan batasan kuota kontingen peserta.',
-        icon: Layers,
-      },
-      {
-        num: 2,
-        title: 'Pendaftaran Mandiri & Unggah Berkas',
-        desc: 'Sekolah mengunggah susunan 16 pasukan, surat tugas kepala sekolah, surat keterangan sehat, dan bukti administrasi.',
-        icon: ShieldCheck,
-      },
-      {
-        num: 3,
-        title: 'Verifikasi Berkas & Technical Meeting (TM)',
-        desc: 'Admin Panitia memverifikasi keabsahan dokumen dan mengundi nomor urut tampil secara transparan.',
-        icon: CheckCircle2,
-      },
-      {
-        num: 4,
-        title: 'Penguncian Kriteria Nilai & Flow DP',
-        desc: 'Sebelum hari H dimulai, konfigurasi rubrik nilai dan flow 4 pos DP wajib dikunci (Locked) agar tidak bisa diubah sepihak.',
-        icon: Lock,
-      },
-    ],
+    stepNum: '1/5',
+    phase: 'PRA-EVENT · REGISTRASI',
+    title: 'Menyiapkan event dan pendaftaran kontingen dalam satu pintu.',
+    desc: 'Penyelenggara menetapkan kategori, kuota, dan dokumen Juknis resmi. Sekolah melengkapi Profil Kontingen sekali saja lalu mendaftar dan mengunggah berkas digital tanpa berpindah-pindah grup.',
   },
   {
-    id: 'phase-2',
-    number: '02',
-    label: 'FASE 2: HARI H PELAKSANAAN',
-    period: 'Hari H (06:00 – Selesai)',
-    title: 'Eksekusi Lapangan dengan Atomic Lock & Penjurian Digital',
-    badge: 'OPERASIONAL HARI H',
-    color: 'var(--pub-coral)', // Coral / Red
-    colorHex: '#C94B3C',
-    bgLight: 'rgba(201, 75, 60, 0.05)',
-    borderAccent: 'rgba(201, 75, 60, 0.22)',
-    icon: Clock,
-    steps: [
-      {
-        num: 1,
-        title: 'Pos DP 1: Pengecekan Dokumen & ID Card',
-        desc: 'Tim hadir di ruang transit awal. Petugas memeriksa identitas fisik pasukan sebelum tim diarahkan ke pos berikutnya.',
-        icon: ShieldCheck,
-      },
-      {
-        num: 2,
-        title: 'Pos DP 2: Photoshoot Tim Resmi',
-        desc: 'Tim menjalani sesi foto resmi kontingen. Sistem memastikan pos hanya di tahap 1 tim agar sesi foto tidak terburu-buru.',
-        icon: Camera,
-      },
-      {
-        num: 3,
-        title: 'Pos DP 3: Persiapan & Pemanasan Akhir',
-        desc: 'Area konsentrasi dan pemanasan fisik sebelum memasuki lapangan utama perlombaan.',
-        icon: Activity,
-      },
-      {
-        num: 4,
-        title: 'Pos DP 4: Panggung Penampilan & Penjurian',
-        desc: 'Tim tampil di lapangan. Dewan Juri menginput nilai gerakan dan mendiktekan evaluasi suara yang diolah oleh AI.',
-        icon: Sparkles,
-      },
-    ],
+    stepNum: '2/5',
+    phase: 'PERSIAPAN · TECHNICAL MEETING',
+    title: 'Verifikasi berkas transparan dan penguncian aturan sebelum Hari H.',
+    desc: 'Admin Panitia memeriksa kelengkapan setiap pasukan secara terstruktur, menetapkan nomor urut tampil saat Technical Meeting, lalu mengunci kriteria penilaian serta alur pos agar adil bagi semua tim.',
   },
   {
-    id: 'phase-3',
-    number: '03',
-    label: 'FASE 3: PASCA-EVENT',
-    period: 'Setelah Seluruh Tim Tampil',
-    title: 'Rekapitulasi Otomatis & Transparansi Hasil',
-    badge: 'PENGUMUMAN JUARA',
-    color: 'var(--pub-teal)', // Teal
-    colorHex: '#1F8A78',
-    bgLight: 'rgba(31, 138, 120, 0.05)',
-    borderAccent: 'rgba(31, 138, 120, 0.22)',
-    icon: Trophy,
-    steps: [
-      {
-        num: 1,
-        title: 'Kalkulasi Otomatis Tanpa Hitung Manual',
-        desc: 'Sistem langsung menggabungkan nilai seluruh juri, menghitung penalti waktu, dan menyusun peringkat secara objektif.',
-        icon: Activity,
-      },
-      {
-        num: 2,
-        title: 'Penerbitan Lembar Evaluasi & Feedback AI',
-        desc: 'Setiap kontingen dapat langsung mengunduh lembar catatan evaluasi juri untuk bahan evaluasi pembinaan di sekolah.',
-        icon: Sparkles,
-      },
-      {
-        num: 3,
-        title: 'Pengumuman Juara Terbuka & E-Sertifikat',
-        desc: 'Hasil resmi dipublikasikan di web publik, dan piagam digital dapat langsung diunduh oleh peserta.',
-        icon: Trophy,
-      },
-    ],
+    stepNum: '3/5',
+    phase: 'HARI H · ALUR LAPANGAN',
+    title: 'Sirkulasi pasukan tertib melewati 4 Pos Persiapan tanpa bentrok.',
+    desc: 'Setiap pasukan bergerak teratur dari pemeriksaan dokumen, sesi foto resmi, area pemanasan, hingga arena tampil. Satu tim per pos memastikan lapangan tenang dan jadwal berjalan tepat waktu.',
+  },
+  {
+    stepNum: '4/5',
+    phase: 'PENJURIAN · DIGITAL & AI',
+    title: 'Dewan Juri fokus menilai lewat layar sentuh dan evaluasi suara AI.',
+    desc: 'Nilai tiap aba-aba dimasukkan langsung melalui tablet atau smartphone di tepi lapangan, sementara catatan suara juri otomatis dirapikan AI menjadi evaluasi tertulis yang jelas dan edukatif.',
+  },
+  {
+    stepNum: '5/5',
+    phase: 'PASCA-EVENT · PUBLIKASI',
+    title: 'Rekapitulasi otomatis dan publikasi klasemen resmi tanpa salah hitung.',
+    desc: 'Seluruh skor juri dan penalti terhitung otomatis oleh sistem. Panitia memublikasikan klasemen akhir secara terbuka dan setiap kontingen langsung menerima lembar evaluasi untuk pembinaan.',
   },
 ];
 
+const NAV_CHAPTERS = [
+  { label: 'Pembuka', targetP: 0.2 },
+  { label: 'Latar', targetP: 1.45 },
+  { label: 'Terpisah', targetP: 2.5 },
+  { label: 'Kesatuan', targetP: 3.72 },
+  { label: '1/5', targetP: 4.72 },
+  { label: '2/5', targetP: 5.55 },
+  { label: '3/5', targetP: 6.55 },
+  { label: '4/5', targetP: 7.55 },
+  { label: '5/5', targetP: 8.6 },
+];
+
+const TOTAL_BEATS = 9;
+
+// Math helpers
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeInOutCubic = (t) => {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
+
+// Envelope opacity helper (fade in -> hold -> fade out)
+function beatOpacity(p, fadeInStart, fadeInEnd, fadeOutStart, fadeOutEnd) {
+  if (p < fadeInStart || p > fadeOutEnd) return 0;
+  if (p < fadeInEnd) return easeOutCubic((p - fadeInStart) / (fadeInEnd - fadeInStart));
+  if (p > fadeOutStart) return 1 - easeOutCubic((p - fadeOutStart) / (fadeOutEnd - fadeOutStart));
+  return 1;
+}
+
 export default function CaraKerjaPage() {
-  const [activePhase, setActivePhase] = useState('phase-1');
-  const phaseRefs = useRef({});
+  const trackRef = useRef(null);
+  const [smoothP, setSmoothP] = useState(0);
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
 
-  // ---------------------------------------------------------------------------
-  // INTERSECTION OBSERVER / SCROLL SPY UNTUK PHASE NAVIGATION
-  // ---------------------------------------------------------------------------
+  const targetPRef = useRef(0);
+  const currentPRef = useRef(0);
+
+  // Pantau ukuran layar agar jarak 15 titik selalu proporsional (HP/Tablet/Desktop)
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollPos = window.scrollY + 220; // Offset penyesuaian header sticky
-      for (const ph of PHASES) {
-        const el = phaseRefs.current[ph.id];
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPos >= top && scrollPos < top + height) {
-            setActivePhase(ph.id);
-            break;
-          }
-        }
-      }
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // ---------------------------------------------------------------------------
-  // SMOOTH SCROLL KE FASE TERPILIH
-  // ---------------------------------------------------------------------------
-  const handleScrollToPhase = (phaseId) => {
-    setActivePhase(phaseId);
-    const targetEl = phaseRefs.current[phaseId];
-    if (targetEl) {
-      // Offset 140px untuk navbar global (76px) + sticky stepper (~64px)
-      const yOffset = -140;
-      const y = targetEl.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: 'smooth' });
-    }
-  };
+  // Scroll-driven damped RAF loop (silky inertia seperti Savor / Apple)
+  useEffect(() => {
+    let rafId = null;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const computeTargetP = () => {
+      const track = trackRef.current;
+      if (!track) return 0;
+      const rect = track.getBoundingClientRect();
+      const navHeight = 76;
+      const stageHeight = Math.max(320, window.innerHeight - navHeight);
+      const scrollable = Math.max(1, track.offsetHeight - stageHeight);
+      const scrolled = Math.max(0, navHeight - rect.top);
+      return clamp01(scrolled / scrollable) * TOTAL_BEATS;
+    };
+
+    const onScroll = () => {
+      targetPRef.current = computeTargetP();
+    };
+
+    targetPRef.current = computeTargetP();
+    currentPRef.current = targetPRef.current;
+    setSmoothP(targetPRef.current);
+
+    const tick = () => {
+      const target = targetPRef.current;
+      const curr = currentPRef.current;
+      const diff = target - curr;
+
+      if (reducedMotion || Math.abs(diff) < 0.0008) {
+        if (curr !== target) {
+          currentPRef.current = target;
+          setSmoothP(target);
+        }
+      } else {
+        const next = curr + diff * 0.14;
+        currentPRef.current = next;
+        setSmoothP(next);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Klik chapter di sisi kanan/bawah untuk loncat halus ke tahap tertentu
+  const jumpToBeat = useCallback((targetBeat) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const navHeight = 76;
+    const stageHeight = Math.max(320, window.innerHeight - navHeight);
+    const scrollable = Math.max(1, track.offsetHeight - stageHeight);
+    const trackTop = track.getBoundingClientRect().top + window.scrollY;
+    const destY = trackTop - navHeight + (targetBeat / TOTAL_BEATS) * scrollable;
+    window.scrollTo({ top: Math.max(0, destY), behavior: 'smooth' });
+  }, []);
+
+  const p = smoothP;
+
+  // Responsive formation spacing (menyesuaikan HP Portrait, HP Landscape, Tablet, Desktop)
+  const isCompactPhone = viewport.w < 540;
+  const isShortLandscape = viewport.h < 520;
+  const colGap = isCompactPhone
+    ? Math.max(46, Math.min(64, (viewport.w - 72) / 4.8))
+    : Math.max(66, Math.min(104, viewport.w * 0.082));
+  const rowGap = isShortLandscape
+    ? Math.max(36, viewport.h * 0.12)
+    : isCompactPhone
+      ? Math.max(46, Math.min(60, viewport.h * 0.08))
+      : Math.max(54, Math.min(78, viewport.h * 0.095));
+
+  // Posisi vertikal titik fokus paling depan saat menjadi anchor di atas bracket ( ... )
+  const stageH = Math.max(360, viewport.h - 76);
+  const focalAnchorY = isShortLandscape
+    ? -Math.min(130, stageH * 0.34)
+    : -Math.min(205, stageH * 0.31);
+
+  // -------------------------------------------------------------------------
+  // KOREOGRAFI TIAP BEAT (0 -> 9)
+  // -------------------------------------------------------------------------
+  // Beat 0: Chapter Title ("I — Cara Kerja")
+  const introOpacity = beatOpacity(p, -0.5, 0.0, 0.62, 0.96);
+  const introY = p > 0.62 ? -easeOutCubic((p - 0.62) / 0.36) * 34 : 0;
+
+  // Beat 1: Vertical hairline + Opening poetic statement
+  const introLineGrow = easeOutCubic(clamp01((p - 0.85) / 0.35));
+  const introLineRetract = easeOutCubic(clamp01((p - 1.78) / 0.25));
+  const introLineScaleY = Math.max(0, introLineGrow * (1 - introLineRetract));
+  const statementOpacity = beatOpacity(p, 1.02, 1.32, 1.74, 2.02);
+  const statementY =
+    p < 1.32
+      ? (1 - easeOutCubic((p - 1.02) / 0.3)) * 22
+      : p > 1.74
+        ? -easeOutCubic((p - 1.74) / 0.28) * 18
+        : 0;
+
+  // Beat 2 & 3: 15 Paskibra Formation Dots
+  const dotsEnterT = clamp01((p - 1.98) / 0.38);
+  const scatterCaptionOpacity = beatOpacity(p, 2.04, 2.34, 2.84, 3.10);
+  const convergeT = easeInOutCubic(clamp01((p - 2.98) / 0.58));
+  const uniteCaptionOpacity = beatOpacity(p, 3.14, 3.44, 3.92, 4.16);
+  const gridLinesOpacity =
+    easeOutCubic(clamp01((convergeT - 0.68) / 0.32)) *
+    (1 - easeOutCubic(clamp01((p - 3.96) / 0.22)));
+
+  // Beat 4+: Focus on Front-Center Dot (index 2) -> vertical stem -> curved arcs -> 5 steps
+  const focusT = easeInOutCubic(clamp01((p - 4.02) / 0.42));
+  const nonFocalFade = 1 - easeOutCubic(clamp01((p - 3.98) / 0.28));
+  const focalStemT = easeOutCubic(clamp01((p - 4.26) / 0.28));
+  const bracketOpenT = easeOutCubic(clamp01((p - 4.38) / 0.34));
+
+  // Hitung langkah aktif Cara Kerja (0..4 untuk p = 4.0..9.0)
+  const activeNavIdx = Math.min(
+    NAV_CHAPTERS.length - 1,
+    Math.max(0, Math.floor(p + 0.08))
+  );
+
+  // Soft ambient parallax shift untuk latar fluid navy
+  const bgShiftY = -p * 12;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: 'var(--pub-canvas)' }}>
-      {/* ===================================================================== */}
-      {/* CSS KHUSUS HALAMAN CARA KERJA: TIMELINE, STEPPER & RESPONSIVE RULES */}
-      {/* ===================================================================== */}
-      <style>{`
-        /* Stepper Nav Container */
-        .ck-stepper-wrapper {
-          position: sticky;
-          top: 76px;
-          z-index: 40;
-          background-color: rgba(247, 245, 240, 0.95);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          border-bottom: 1px solid var(--pub-line);
-          transition: all 0.2s ease;
-        }
-
-        .ck-stepper-list {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 0.75rem;
-          padding: 0.75rem 0;
-          list-style: none;
-          margin: 0;
-        }
-
-        @media (max-width: 820px) {
-          .ck-stepper-list {
-            overflow-x: auto;
-            white-space: nowrap;
-            justify-content: flex-start;
-            padding: 0.65rem 0.25rem 0.75rem;
-            scrollbar-width: none;
-            -webkit-overflow-scrolling: touch;
-          }
-          .ck-stepper-list::-webkit-scrollbar {
-            display: none;
-          }
-        }
-
-        .ck-stepper-item {
-          flex: 1;
-          display: flex;
-          align-items: center;
-          gap: 0.65rem;
-          padding: 0.65rem 1rem;
-          border-radius: 12px;
-          background-color: transparent;
-          border: 1px solid transparent;
-          cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-          text-align: left;
-        }
-
-        @media (max-width: 820px) {
-          .ck-stepper-item {
-            flex: 0 0 auto;
-            min-width: 220px;
-          }
-        }
-
-        .ck-stepper-item:hover {
-          background-color: rgba(255, 255, 255, 0.7);
-        }
-
-        /* Responsive 2-Kolom Container Fase */
-        .ck-phase-container {
-          background-color: var(--pub-surface);
-          border-radius: var(--pub-radius-card);
-          border: 1px solid var(--pub-line);
-          box-shadow: var(--pub-shadow-card);
-          padding: 2.5rem;
-          position: relative;
-        }
-
-        @media (max-width: 640px) {
-          .ck-phase-container {
-            padding: 1.5rem 1.25rem;
-            border-radius: 16px;
-          }
-        }
-
-        .ck-phase-layout {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 2.25rem;
-        }
-
-        @media (min-width: 960px) {
-          .ck-phase-layout {
-            grid-template-columns: 320px 1fr;
-            gap: 3.5rem;
-          }
-        }
-
-        /* Sticky Left Column di Desktop */
-        .ck-phase-sidebar {
-          display: flex;
-          flex-direction: column;
-        }
-
-        @media (min-width: 960px) {
-          .ck-phase-sidebar {
-            position: sticky;
-            top: 175px;
-            align-self: start;
-          }
-        }
-
-        /* Timeline Items & Cards */
-        .ck-timeline-wrapper {
-          position: relative;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .ck-timeline-line {
-          position: absolute;
-          left: 21px;
-          top: 24px;
-          bottom: 24px;
-          width: 2px;
-          background-color: var(--pub-line);
-          z-index: 1;
-        }
-
-        @media (max-width: 640px) {
-          .ck-timeline-line {
-            left: 17px;
-          }
-        }
-
-        .ck-timeline-step {
-          position: relative;
-          z-index: 2;
-          display: flex;
-          align-items: flex-start;
-          gap: 1.25rem;
-          margin-bottom: 1.75rem;
-        }
-
-        .ck-timeline-step:last-child {
-          margin-bottom: 0;
-        }
-
-        @media (max-width: 640px) {
-          .ck-timeline-step {
-            gap: 0.85rem;
-          }
-        }
-
-        .ck-step-badge {
-          width: 44px;
-          height: 44px;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-family: var(--font-mono);
-          font-weight: 800;
-          font-size: 0.95rem;
-          flex-shrink: 0;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-          transition: transform 0.2s ease;
-        }
-
-        @media (max-width: 640px) {
-          .ck-step-badge {
-            width: 36px;
-            height: 36px;
-            font-size: 0.85rem;
-          }
-        }
-
-        .ck-step-card {
-          flex: 1;
-          background-color: var(--pub-canvas);
-          border: 1px solid var(--pub-line);
-          border-radius: 14px;
-          padding: 1.35rem 1.5rem;
-          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-
-        @media (hover: hover) and (pointer: fine) {
-          .ck-step-card:hover {
-            transform: translateX(4px);
-            box-shadow: 0 6px 18px -2px rgba(23, 32, 51, 0.07);
-            border-color: #D3CBC0;
-          }
-        }
-
-        @media (max-width: 640px) {
-          .ck-step-card {
-            padding: 1.15rem 1.15rem;
-            border-radius: 12px;
-          }
-        }
-
-        /* Accessibility: Prefers Reduced Motion */
-        @media (prefers-reduced-motion: reduce) {
-          * {
-            animation-duration: 0.001ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.001ms !important;
-            scroll-behavior: auto !important;
-          }
-        }
-      `}</style>
-
-      {/* ===================================================================== */}
-      {/* SECTION 1 — HERO                                                      */}
-      {/* ===================================================================== */}
-      <section
-        style={{
-          padding: '4rem 0 3rem',
-          backgroundColor: '#FFFFFF',
-          borderBottom: '1px solid var(--pub-line)',
-        }}
-      >
-        <div className="pub-container" style={{ maxWidth: '840px', textAlign: 'center' }}>
-          {/* Label Hero */}
-          <div
-            className="pub-mono"
-            style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              color: 'var(--pub-coral)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              marginBottom: '0.75rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              backgroundColor: 'rgba(201, 75, 60, 0.08)',
-              padding: '0.3rem 0.85rem',
-              borderRadius: '9999px',
-            }}
-          >
-            <Sparkles size={13} />
-            <span>PANDUAN OPERASIONAL END-TO-END</span>
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#0C1728' }}>
+      {/* ================================================================= */}
+      {/* 1. CINEMATIC SCROLLYTELLING TRACK (9 BEATS)                       */}
+      {/* ================================================================= */}
+      <section ref={trackRef} className="ck-story-track" aria-label="Alur Interaktif Cara Kerja KOMPAS">
+        <div className="ck-story-stage">
+          {/* Atmospheric Fluid Deep Navy Background (selaras video & Navy KOMPAS) */}
+          <div className="ck-bg-atmosphere" aria-hidden="true">
+            <div
+              className="ck-bg-silk ck-bg-silk-1"
+              style={{ transform: `translate3d(0, ${bgShiftY}px, 0) scale(${1 + p * 0.015})` }}
+            />
+            <div
+              className="ck-bg-silk ck-bg-silk-2"
+              style={{ transform: `translate3d(0, ${-bgShiftY * 0.7}px, 0)` }}
+            />
+            <div className="ck-bg-vignette" />
           </div>
 
-          {/* Headline Hero */}
-          <h1
-            className="pub-heading"
-            style={{
-              fontSize: 'clamp(2.15rem, 4.5vw, 3.25rem)',
-              color: 'var(--pub-ink)',
-              lineHeight: 1.15,
-              marginBottom: '1.15rem',
-              letterSpacing: '-0.03em',
-            }}
-          >
-            Bagaimana KOMPAS Bekerja
-          </h1>
+          {/* --------------------------------------------------------------- */}
+          {/* BEAT 0: CHAPTER TITLE ("I — Cara Kerja")                        */}
+          {/* --------------------------------------------------------------- */}
+          {introOpacity > 0.005 && (
+            <div
+              className="ck-layer ck-center-col"
+              style={{
+                opacity: introOpacity,
+                transform: `translate3d(0, ${introY}px, 0)`,
+                pointerEvents: introOpacity > 0.5 ? 'auto' : 'none',
+              }}
+            >
+              <div className="ck-chapter-lockup">
+                <div className="ck-chapter-side-label">
+                  <span>ALUR</span>
+                  <span>RESMI</span>
+                  <span>KOMPETISI</span>
+                  <span>KOMPAS</span>
+                </div>
+                <div className="ck-chapter-roman">I</div>
+              </div>
 
-          {/* Deskripsi Hero */}
-          <p
-            style={{
-              fontSize: 'clamp(1rem, 1.8vw, 1.125rem)',
-              color: 'var(--pub-ink-soft)',
-              lineHeight: 1.65,
-              maxWidth: '680px',
-              margin: '0 auto',
-            }}
-          >
-            Satu alur terstruktur yang memandu peserta, panitia, dan dewan juri dari awal persiapan hingga pengumuman pemenang di atas podium.
-          </p>
+              <h1 className="ck-chapter-title">Cara Kerja</h1>
 
-          {/* Ringkasan Tahapan */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '1.25rem',
-              marginTop: '1.75rem',
-              fontSize: '0.8125rem',
-              color: 'var(--pub-muted)',
-              fontFamily: 'var(--font-mono)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--pub-navy)' }} />
-              Fase 1: Pra-Event
-            </span>
-            <span style={{ color: 'var(--pub-line)' }}>•</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--pub-coral)' }} />
-              Fase 2: Hari H
-            </span>
-            <span style={{ color: 'var(--pub-line)' }}>•</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--pub-teal)' }} />
-              Fase 3: Pasca-Event
-            </span>
-          </div>
-        </div>
-      </section>
+              <div
+                className="ck-scroll-cue"
+                style={{ opacity: clamp01(1 - p / 0.45) }}
+              >
+                <span className="ck-scroll-cue-text">Gulir perlahan ke bawah</span>
+                <span className="ck-scroll-cue-line" />
+              </div>
+            </div>
+          )}
 
-      {/* ===================================================================== */}
-      {/* SECTION 2 — PHASE NAVIGATION (HORIZONTAL STEPPER SEGMENTED)          */}
-      {/* ===================================================================== */}
-      <nav className="ck-stepper-wrapper" aria-label="Navigasi Fase Operasional">
-        <div className="pub-container" style={{ maxWidth: '1040px' }}>
-          <div className="ck-stepper-list" role="tablist">
-            {PHASES.map((ph) => {
-              const isActive = activePhase === ph.id;
+          {/* --------------------------------------------------------------- */}
+          {/* BEAT 1: TOP HAIRLINE + EDITORIAL STATEMENT                      */}
+          {/* --------------------------------------------------------------- */}
+          {introLineScaleY > 0.005 && (
+            <div
+              className="ck-top-hairline"
+              style={{
+                transform: `translateX(-50%) scaleY(${introLineScaleY})`,
+              }}
+              aria-hidden="true"
+            />
+          )}
 
-              return (
-                <button
-                  key={ph.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => handleScrollToPhase(ph.id)}
-                  className="ck-stepper-item"
+          {statementOpacity > 0.005 && (
+            <div
+              className="ck-layer ck-center-col"
+              style={{
+                opacity: statementOpacity,
+                transform: `translate3d(0, ${statementY}px, 0)`,
+                padding: '0 1.5rem',
+              }}
+            >
+              <p className="ck-editorial-statement">
+                Setiap kompetisi Paskibra berawal dari banyak proses yang selama ini berjalan terpisah—pendaftaran, verifikasi berkas, antrean lapangan, hingga rekap penilaian juri.
+              </p>
+            </div>
+          )}
+
+          {/* --------------------------------------------------------------- */}
+          {/* BEAT 2, 3, 4+: 15 TITIK FORMASI PASKIBRA + TITIK FOKUS DEPAN    */}
+          {/* --------------------------------------------------------------- */}
+          {p >= 1.95 && (
+            <div className="ck-layer ck-dots-stage" aria-hidden="true">
+              {/* Caption Beat 2: "Fitur yang berdiri sendiri-sendiri" */}
+              {scatterCaptionOpacity > 0.005 && (
+                <div
+                  className="ck-formation-caption"
                   style={{
-                    backgroundColor: isActive ? '#FFFFFF' : 'transparent',
-                    borderColor: isActive ? ph.borderAccent : 'transparent',
-                    boxShadow: isActive ? '0 4px 14px rgba(0, 0, 0, 0.05)' : 'none',
+                    opacity: scatterCaptionOpacity,
+                    transform: `translate3d(-50%, ${(1 - scatterCaptionOpacity) * 10}px, 0)`,
                   }}
                 >
-                  {/* Badge Nomor Stepper */}
-                  <div
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.8rem',
-                      fontWeight: 800,
-                      backgroundColor: isActive ? ph.color : 'rgba(23, 32, 51, 0.06)',
-                      color: isActive ? '#FFFFFF' : 'var(--pub-muted)',
-                      flexShrink: 0,
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    {ph.number}
-                  </div>
+                  <span className="ck-caption-eyebrow">SEBELUM KOMPAS</span>
+                  <h2 className="ck-caption-heading">Fitur yang berdiri sendiri-sendiri</h2>
+                </div>
+              )}
 
-                  {/* Informasi Stepper */}
-                  <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-heading)',
-                        fontSize: '0.875rem',
-                        fontWeight: isActive ? 800 : 600,
-                        color: isActive ? ph.color : 'var(--pub-ink-soft)',
-                        whiteSpace: 'nowrap',
-                        transition: 'color 0.2s ease',
-                      }}
-                    >
-                      {ph.label.replace(/^FASE \d+:\s*/, '')}
-                    </div>
-                    <span
-                      style={{
-                        fontSize: '0.725rem',
-                        color: 'var(--pub-muted)',
-                        fontFamily: 'var(--font-mono)',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {ph.period}
-                    </span>
-                  </div>
+              {/* Caption Beat 3: "Digabungkan menjadi satu kesatuan" */}
+              {uniteCaptionOpacity > 0.005 && (
+                <div
+                  className="ck-formation-caption"
+                  style={{
+                    opacity: uniteCaptionOpacity,
+                    transform: `translate3d(-50%, ${(1 - uniteCaptionOpacity) * 10}px, 0)`,
+                  }}
+                >
+                  <span className="ck-caption-eyebrow ck-caption-eyebrow-coral">DALAM SATU FORMASI</span>
+                  <h2 className="ck-caption-heading">Digabungkan menjadi satu kesatuan</h2>
+                </div>
+              )}
+
+              {/* Garis panduan halus 3 Shaf x 5 Banjar saat formasi menyatu */}
+              {gridLinesOpacity > 0.01 && (
+                <div
+                  className="ck-formation-guides"
+                  style={{
+                    width: `${colGap * 4}px`,
+                    height: `${rowGap * 2}px`,
+                    opacity: gridLinesOpacity,
+                  }}
+                >
+                  {/* 3 garis shaf horizontal */}
+                  <span className="ck-guide-h" style={{ top: '0%' }} />
+                  <span className="ck-guide-h" style={{ top: '50%' }} />
+                  <span className="ck-guide-h" style={{ top: '100%' }} />
+                  {/* 5 garis banjar vertikal */}
+                  <span className="ck-guide-v" style={{ left: '0%' }} />
+                  <span className="ck-guide-v" style={{ left: '25%' }} />
+                  <span className="ck-guide-v" style={{ left: '50%' }} />
+                  <span className="ck-guide-v" style={{ left: '75%' }} />
+                  <span className="ck-guide-v" style={{ left: '100%' }} />
+                </div>
+              )}
+
+              {/* 15 Titik Pasukan Paskibra */}
+              {FORMATION_DOTS.map((dot, idx) => {
+                // Staggered smooth entrance untuk 15 titik di Beat 2
+                const dotAppear = easeOutCubic(clamp01((dotsEnterT * 1.45) - idx * 0.028));
+
+                // Interpolasi posisi: Scattered (SS #1) -> Aligned 3x5 Grid (SS #2)
+                const baseX = lerp(dot.sx, dot.gx, convergeT) * colGap;
+                const baseY = lerp(dot.sy, dot.gy, convergeT) * rowGap + (isShortLandscape ? 18 : 26);
+
+                // Jika ini titik tengah paling depan (index 2), meluncur ke anchor atas saat Beat 4+
+                const finalX = dot.isFocal ? lerp(baseX, 0, focusT) : baseX;
+                const finalY = dot.isFocal
+                  ? lerp(baseY, focalAnchorY, focusT)
+                  : baseY + (1 - nonFocalFade) * 18;
+
+                const dotOpacity = dot.isFocal
+                  ? dotAppear
+                  : dotAppear * nonFocalFade;
+
+                if (dotOpacity <= 0.005) return null;
+
+                const isFocalActive = dot.isFocal && focusT > 0.15;
+                const scale = dot.isFocal
+                  ? lerp(1, 1.32, focusT)
+                  : lerp(0.82, 1, dotAppear) * lerp(0.6, 1, nonFocalFade);
+
+                return (
+                  <span
+                    key={dot.id}
+                    className={`ck-formation-dot${isFocalActive ? ' is-focal' : ''}`}
+                    style={{
+                      opacity: dotOpacity,
+                      transform: `translate3d(${finalX}px, ${finalY}px, 0) translate(-50%, -50%) scale(${scale})`,
+                    }}
+                  />
+                );
+              })}
+
+              {/* Label halus tepat di bawah titik fokus saat baru diangkat (transisi Beat 4) */}
+              {focusT > 0.25 && bracketOpenT < 0.85 && (
+                <div
+                  className="ck-focal-micro-label"
+                  style={{
+                    transform: `translate3d(-50%, ${focalAnchorY + 18}px, 0)`,
+                    opacity: clamp01((focusT - 0.25) / 0.35) * (1 - clamp01((bracketOpenT - 0.25) / 0.6)),
+                  }}
+                >
+                  TITIK KENDALI KOMPAS
+                </div>
+              )}
+
+              {/* Garis vertikal turun dari 1 titik tengah paling depan menuju panel proses */}
+              {focalStemT > 0.005 && (
+                <div
+                  className="ck-focal-stem"
+                  style={{
+                    top: `calc(50% + ${focalAnchorY + 12}px)`,
+                    height: `${isShortLandscape ? 38 : 66}px`,
+                    transform: `translateX(-50%) scaleY(${focalStemT})`,
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+          {/* --------------------------------------------------------------- */}
+          {/* BEAT 4–8: CURVED BRACKET FRAME ( ... ) + 5 LANGKAH CARA KERJA   */}
+          {/* --------------------------------------------------------------- */}
+          {bracketOpenT > 0.005 && (
+            <div
+              className="ck-layer ck-process-stage"
+              style={{
+                opacity: bracketOpenT,
+                paddingTop: `${isShortLandscape ? 78 : 112}px`,
+              }}
+            >
+              <div className="ck-bracket-shell">
+                {/* Kurva Kiri & Kanan elegan persis video (00:16–00:18) */}
+                <svg
+                  className="ck-bracket-arc ck-bracket-arc-left"
+                  viewBox="0 0 64 280"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(${(1 - bracketOpenT) * 28}px)`,
+                    opacity: bracketOpenT * 0.65,
+                  }}
+                >
+                  <path
+                    d="M 56 8 C 12 68, 12 212, 56 272"
+                    stroke="rgba(237, 231, 220, 0.55)"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                <svg
+                  className="ck-bracket-arc ck-bracket-arc-right"
+                  viewBox="0 0 64 280"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(${-(1 - bracketOpenT) * 28}px)`,
+                    opacity: bracketOpenT * 0.65,
+                  }}
+                >
+                  <path
+                    d="M 8 8 C 52 68, 52 212, 8 272"
+                    stroke="rgba(237, 231, 220, 0.55)"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                {/* Konten 5 Langkah Cara Kerja (Cross-fade + Masked Glide) */}
+                <div className="ck-step-stack">
+                  {WORKFLOW_STEPS.map((step, sIdx) => {
+                    const beatStart = 4 + sIdx;
+                    const isFirst = sIdx === 0;
+                    const isLast = sIdx === WORKFLOW_STEPS.length - 1;
+
+                    const fadeInStart = isFirst ? 4.44 : beatStart - 0.12;
+                    const fadeInEnd = isFirst ? 4.72 : beatStart + 0.22;
+                    const fadeOutStart = isLast ? 9.5 : beatStart + 0.78;
+                    const fadeOutEnd = isLast ? 9.8 : beatStart + 1.05;
+
+                    const opacity = beatOpacity(p, fadeInStart, fadeInEnd, fadeOutStart, fadeOutEnd);
+                    if (opacity <= 0.005) return null;
+
+                    const enterY = p < fadeInEnd ? (1 - easeOutCubic((p - fadeInStart) / (fadeInEnd - fadeInStart))) * 22 : 0;
+                    const exitY = !isLast && p > fadeOutStart ? -easeOutCubic((p - fadeOutStart) / (fadeOutEnd - fadeOutStart)) * 20 : 0;
+
+                    return (
+                      <div
+                        key={step.stepNum}
+                        className="ck-step-card"
+                        style={{
+                          opacity,
+                          transform: `translate3d(0, ${enterY + exitY}px, 0)`,
+                          pointerEvents: opacity > 0.6 ? 'auto' : 'none',
+                        }}
+                      >
+                        <div className="ck-step-pill">{step.stepNum}</div>
+                        <div className="ck-step-phase">{step.phase}</div>
+                        <h2 className="ck-step-title">{step.title}</h2>
+                        <p className="ck-step-desc">{step.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* --------------------------------------------------------------- */}
+          {/* DISCREET PROGRESS NAVIGATOR (KLIK/TAP LONCAT KE TAHAP MANA SAJA) */}
+          {/* --------------------------------------------------------------- */}
+          <nav className="ck-progress-rail" aria-label="Navigasi tahapan cerita">
+            {NAV_CHAPTERS.map((ch, idx) => {
+              const isCurrent = activeNavIdx === idx;
+              return (
+                <button
+                  key={ch.label}
+                  type="button"
+                  onClick={() => jumpToBeat(ch.targetP)}
+                  className={`ck-rail-btn${isCurrent ? ' is-current' : ''}`}
+                  title={ch.label}
+                  aria-label={`Lompat ke ${ch.label}`}
+                >
+                  <span className="ck-rail-label">{ch.label}</span>
+                  <span className="ck-rail-dot" />
                 </button>
               );
             })}
+          </nav>
+
+          {/* Compact Mobile Progress Bar di bagian bawah layar */}
+          <div className="ck-mobile-progress" aria-hidden="true">
+            <div className="ck-mobile-progress-track">
+              <div
+                className="ck-mobile-progress-fill"
+                style={{ width: `${clamp01(p / TOTAL_BEATS) * 100}%` }}
+              />
+            </div>
+            <span className="ck-mobile-progress-text">
+              {NAV_CHAPTERS[activeNavIdx]?.label}
+            </span>
           </div>
         </div>
-      </nav>
+      </section>
 
-      {/* ===================================================================== */}
-      {/* SECTION 3 — OPERATIONAL TIMELINE (MAIN REDESIGN)                     */}
-      {/* ===================================================================== */}
-      <section style={{ padding: '3.5rem 0 5rem' }}>
-        <div className="pub-container" style={{ maxWidth: '1040px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3.5rem' }}>
-            {PHASES.map((ph, pIdx) => (
-              <div key={ph.id}>
-                {/* Container Fase dengan 2 Kolom (Desktop) / 1 Kolom (Mobile) */}
-                <div
-                  ref={(el) => (phaseRefs.current[ph.id] = el)}
-                  id={ph.id}
-                  className="ck-phase-container"
-                  style={{
-                    borderLeft: `5px solid ${ph.color}`,
-                  }}
-                >
-                  <div className="ck-phase-layout">
-                    {/* --------------------------------------------------------- */}
-                    {/* KOLOM KIRI (DESKTOP): IDENTITAS FASE (STICKY ON DESKTOP) */}
-                    {/* --------------------------------------------------------- */}
-                    <div className="ck-phase-sidebar">
-                      {/* Watermark Nomor Fase */}
-                      <div
-                        className="pub-mono"
-                        style={{
-                          fontSize: '3.5rem',
-                          fontWeight: 900,
-                          color: ph.color,
-                          opacity: 0.15,
-                          lineHeight: 1,
-                          marginBottom: '0.35rem',
-                          letterSpacing: '-0.04em',
-                        }}
-                      >
-                        {ph.number}
-                      </div>
-
-                      {/* Label Fase */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-                        <span
-                          className="pub-mono"
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 800,
-                            color: ph.color,
-                            backgroundColor: ph.bgLight,
-                            padding: '0.25rem 0.65rem',
-                            borderRadius: '6px',
-                            border: `1px solid ${ph.borderAccent}`,
-                            letterSpacing: '0.04em',
-                          }}
-                        >
-                          {ph.label}
-                        </span>
-                      </div>
-
-                      {/* Periode Pelaksanaan */}
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          fontSize: '0.8rem',
-                          color: 'var(--pub-muted)',
-                          fontFamily: 'var(--font-mono)',
-                          marginBottom: '1rem',
-                        }}
-                      >
-                        <Clock size={14} color={ph.color} />
-                        <span>{ph.period}</span>
-                      </div>
-
-                      {/* Judul Utama Fase */}
-                      <h2
-                        className="pub-heading"
-                        style={{
-                          fontSize: '1.45rem',
-                          color: 'var(--pub-ink)',
-                          lineHeight: 1.3,
-                          marginBottom: '1.25rem',
-                          fontWeight: 800,
-                        }}
-                      >
-                        {ph.title}
-                      </h2>
-
-                      {/* Meta Ringkasan Langkah */}
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          color: 'var(--pub-ink-soft)',
-                          backgroundColor: 'var(--pub-canvas)',
-                          padding: '0.45rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--pub-line)',
-                          width: 'fit-content',
-                        }}
-                      >
-                        <CheckCircle2 size={14} color={ph.color} />
-                        <span>{ph.steps.length} Langkah Berurutan</span>
-                      </div>
-                    </div>
-
-                    {/* --------------------------------------------------------- */}
-                    {/* KOLOM KANAN: TIMELINE VERTIKAL DENGAN GARIS PENGHUBUNG   */}
-                    {/* --------------------------------------------------------- */}
-                    <div className="ck-timeline-wrapper">
-                      {/* Garis Penghubung Vertikal */}
-                      <div
-                        className="ck-timeline-line"
-                        style={{
-                          background: `linear-gradient(to bottom, ${ph.color} 0%, var(--pub-line) 15%, var(--pub-line) 85%, ${ph.color} 100%)`,
-                        }}
-                      />
-
-                      {/* Daftar Langkah Berurutan */}
-                      {ph.steps.map((st) => (
-                        <div key={st.num} className="ck-timeline-step">
-                          {/* Lingkaran / Node Nomor Langkah */}
-                          <div
-                            className="ck-step-badge"
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              color: ph.color,
-                              border: `2px solid ${ph.color}`,
-                            }}
-                          >
-                            {st.num}
-                          </div>
-
-                          {/* Kartu Langkah */}
-                          <div className="ck-step-card">
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                marginBottom: '0.4rem',
-                                gap: '0.5rem',
-                              }}
-                            >
-                              <span
-                                className="pub-mono"
-                                style={{
-                                  fontSize: '0.725rem',
-                                  fontWeight: 800,
-                                  color: ph.color,
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.04em',
-                                }}
-                              >
-                                Langkah {st.num}
-                              </span>
-                            </div>
-
-                            {/* Judul Langkah */}
-                            <h3
-                              style={{
-                                fontFamily: 'var(--font-heading)',
-                                fontSize: '1.05rem',
-                                fontWeight: 800,
-                                color: 'var(--pub-ink)',
-                                marginBottom: '0.45rem',
-                                lineHeight: 1.35,
-                              }}
-                            >
-                              {st.title}
-                            </h3>
-
-                            {/* Deskripsi Langkah */}
-                            <p
-                              style={{
-                                fontSize: '0.875rem',
-                                color: 'var(--pub-ink-soft)',
-                                lineHeight: 1.65,
-                                margin: 0,
-                              }}
-                            >
-                              {st.desc}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Indikator Alur Antar-Fase (Kecuali setelah fase terakhir) */}
-                {pIdx < PHASES.length - 1 && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '1.5rem 0',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.45rem',
-                        fontSize: '0.75rem',
-                        fontFamily: 'var(--font-mono)',
-                        color: 'var(--pub-muted)',
-                        backgroundColor: '#FFFFFF',
-                        padding: '0.35rem 0.85rem',
-                        borderRadius: '9999px',
-                        border: '1px solid var(--pub-line)',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-                      }}
-                    >
-                      <ChevronDown size={14} color="var(--pub-coral)" />
-                      <span>Alur Berlanjut ke Fase {pIdx + 2}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* ===================================================================== */}
-          {/* SECTION 4 — CTA PENUTUP                                               */}
-          {/* ===================================================================== */}
+      {/* ================================================================= */}
+      {/* 2. CLOSING CTA SECTION (TRANSISI HALUS KE TEMA WARM KOMPAS)       */}
+      {/* ================================================================= */}
+      <section style={{ padding: '5rem 0', backgroundColor: 'var(--pub-canvas)', borderTop: '1px solid var(--pub-line)' }}>
+        <div className="pub-container">
           <div
             style={{
-              marginTop: '4.5rem',
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--pub-radius-card)',
-              padding: 'clamp(2rem, 4vw, 3rem)',
-              border: '1px solid var(--pub-line)',
-              boxShadow: 'var(--pub-shadow-card)',
-              textAlign: 'center',
+              backgroundColor: 'var(--pub-navy)',
+              borderRadius: '24px',
+              padding: 'clamp(2.25rem, 4.5vw, 3.5rem) clamp(1.5rem, 4vw, 3.25rem)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '2rem',
+              boxShadow: '0 22px 48px -18px rgba(12, 23, 40, 0.35)',
             }}
           >
-            <div
-              className="pub-mono"
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                color: 'var(--pub-coral)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                marginBottom: '0.65rem',
-              }}
-            >
-              MULAI SEKARANG
+            <div style={{ maxWidth: '560px' }}>
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.73rem',
+                  fontWeight: 600,
+                  color: '#F3A69B',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  marginBottom: '0.65rem',
+                }}
+              >
+                SIAP DIJALANKAN
+              </div>
+              <h2
+                className="pub-heading"
+                style={{
+                  fontSize: 'clamp(1.6rem, 3vw, 2.25rem)',
+                  fontWeight: 800,
+                  color: '#FFFFFF',
+                  lineHeight: 1.2,
+                  margin: '0 0 0.75rem 0',
+                  letterSpacing: '-0.025em',
+                }}
+              >
+                Bawa alur kompetisi yang tertib ke event Paskibra Anda.
+              </h2>
+              <p style={{ fontSize: '0.95rem', color: '#CBD5E1', lineHeight: 1.65, margin: 0 }}>
+                Lihat kompetisi yang sedang membuka pendaftaran atau hubungi tim KOMPAS untuk menyiapkan ruang kerja panitia Anda.
+              </p>
             </div>
 
-            <h2
-              className="pub-heading"
-              style={{
-                fontSize: 'clamp(1.5rem, 3vw, 2.15rem)',
-                color: 'var(--pub-ink)',
-                lineHeight: 1.25,
-                marginBottom: '0.75rem',
-              }}
-            >
-              Siap Menjalankan Kompetisi Paskibra Standar Nasional?
-            </h2>
-
-            <p
-              style={{
-                fontSize: '0.95rem',
-                color: 'var(--pub-ink-soft)',
-                maxWidth: '620px',
-                margin: '0 auto 2rem',
-                lineHeight: 1.6,
-              }}
-            >
-              Daftarkan kontingen sekolah Anda ke event yang sedang dibuka, atau konsultasikan penyelenggaraan kompetisi dengan sistem digital KOMPAS.
-            </p>
-
-            {/* Dua Tombol CTA Sesuai Ketentuan */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'center',
-                gap: '1rem',
-              }}
-            >
-              <Link to="/event" className="pub-btn-coral">
-                <span>Cari & Daftar Lomba</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center' }}>
+              <Link
+                to="/event"
+                className="pub-btn-coral"
+                style={{ padding: '0.82rem 1.55rem', fontSize: '0.9rem' }}
+              >
+                <span>Lihat Event Aktif</span>
                 <ArrowRight size={16} />
               </Link>
-              <Link to="/untuk-penyelenggara" className="pub-btn-outline">
-                <span>Konsultasi untuk Penyelenggara</span>
+              <Link
+                to="/untuk-penyelenggara"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.82rem 1.45rem',
+                  borderRadius: 'var(--pub-radius-pill)',
+                  border: '1px solid rgba(255, 255, 255, 0.24)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  color: '#FFFFFF',
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                }}
+              >
+                <span>Ajukan Event</span>
+                <ArrowRight size={15} />
               </Link>
             </div>
           </div>
         </div>
       </section>
+
+      <style>{`
+        .ck-story-track {
+          position: relative;
+          height: 920vh;
+          background-color: #0C1728;
+          color: #F8FAFC;
+        }
+
+        .ck-story-stage {
+          position: sticky;
+          top: 76px;
+          height: calc(100dvh - 76px);
+          width: 100%;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Atmospheric Deep Navy Silk Background */
+        .ck-bg-atmosphere {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          background: radial-gradient(ellipse at 50% 42%, #152741 0%, #0E1B2F 54%, #08111F 100%);
+        }
+
+        .ck-bg-silk {
+          position: absolute;
+          inset: -20%;
+          pointer-events: none;
+          will-change: transform;
+        }
+
+        .ck-bg-silk-1 {
+          background:
+            radial-gradient(55% 42% at 22% 32%, rgba(31, 138, 120, 0.12) 0%, transparent 70%),
+            radial-gradient(48% 44% at 78% 64%, rgba(56, 97, 152, 0.16) 0%, transparent 72%),
+            radial-gradient(36% 32% at 50% 24%, rgba(201, 75, 60, 0.07) 0%, transparent 70%);
+          filter: blur(28px);
+        }
+
+        .ck-bg-silk-2 {
+          background:
+            repeating-linear-gradient(
+              118deg,
+              rgba(255, 255, 255, 0.014) 0px,
+              rgba(255, 255, 255, 0.014) 2px,
+              transparent 2px,
+              transparent 68px
+            );
+          opacity: 0.7;
+        }
+
+        .ck-bg-vignette {
+          position: absolute;
+          inset: 0;
+          background: radial-gradient(circle at center, transparent 42%, rgba(6, 12, 22, 0.65) 100%);
+          pointer-events: none;
+        }
+
+        /* Shared Centered Layers */
+        .ck-layer {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+        }
+
+        .ck-center-col {
+          flex-direction: column;
+          text-align: center;
+        }
+
+        /* Beat 0: Chapter Lockup ("I" + "Cara Kerja") */
+        .ck-chapter-lockup {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.85rem;
+          margin-bottom: 0.35rem;
+        }
+
+        .ck-chapter-side-label {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0.18rem;
+          font-family: var(--font-mono);
+          font-size: 0.62rem;
+          letter-spacing: 0.16em;
+          color: rgba(237, 231, 220, 0.62);
+          line-height: 1.25;
+        }
+
+        .ck-chapter-roman {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(4.2rem, 9vw, 6.8rem);
+          font-weight: 400;
+          line-height: 0.85;
+          color: #F7F5F0;
+          letter-spacing: -0.02em;
+        }
+
+        .ck-chapter-title {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(3.3rem, 8.8vw, 6.4rem);
+          font-weight: 400;
+          line-height: 1;
+          letter-spacing: -0.02em;
+          color: #FFFFFF;
+          margin: 0;
+        }
+
+        .ck-scroll-cue {
+          position: absolute;
+          bottom: clamp(1.5rem, 4vh, 2.75rem);
+          left: 50%;
+          transform: translateX(-50%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.6rem;
+        }
+
+        .ck-scroll-cue-text {
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: rgba(237, 231, 220, 0.56);
+        }
+
+        .ck-scroll-cue-line {
+          width: 1px;
+          height: 28px;
+          background: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 100%);
+          animation: ckCuePulse 2s ease-in-out infinite;
+        }
+
+        @keyframes ckCuePulse {
+          0%, 100% { transform: scaleY(0.75); opacity: 0.45; }
+          50% { transform: scaleY(1); opacity: 0.95; }
+        }
+
+        /* Beat 1: Top Hairline + Statement */
+        .ck-top-hairline {
+          position: absolute;
+          top: 0;
+          left: 50%;
+          width: 1px;
+          height: clamp(95px, 28vh, 240px);
+          background: linear-gradient(180deg, rgba(237, 231, 220, 0.15) 0%, rgba(237, 231, 220, 0.72) 100%);
+          transform-origin: top center;
+          pointer-events: none;
+        }
+
+        .ck-editorial-statement {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(1.65rem, 3.5vw, 2.7rem);
+          font-weight: 400;
+          line-height: 1.32;
+          letter-spacing: -0.01em;
+          color: #F7F5F0;
+          max-width: 720px;
+          margin: 0;
+        }
+
+        /* Beat 2 & 3: 15 Formation Dots Stage */
+        .ck-dots-stage {
+          position: absolute;
+          inset: 0;
+        }
+
+        .ck-formation-caption {
+          position: absolute;
+          top: clamp(1.75rem, 11vh, 6.2rem);
+          left: 50%;
+          text-align: center;
+          width: min(92vw, 620px);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.45rem;
+        }
+
+        .ck-caption-eyebrow {
+          font-family: var(--font-mono);
+          font-size: 0.7rem;
+          font-weight: 500;
+          letter-spacing: 0.15em;
+          text-transform: uppercase;
+          color: rgba(237, 231, 220, 0.56);
+        }
+
+        .ck-caption-eyebrow-coral {
+          color: #F3A69B;
+        }
+
+        .ck-caption-heading {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+          font-weight: 400;
+          line-height: 1.15;
+          color: #FFFFFF;
+          margin: 0;
+        }
+
+        .ck-formation-guides {
+          position: absolute;
+          top: calc(50% + 26px);
+          left: 50%;
+          transform: translate(-50%, -50%);
+          pointer-events: none;
+        }
+
+        .ck-guide-h {
+          position: absolute;
+          left: 0;
+          right: 0;
+          height: 1px;
+          background: linear-gradient(90deg, transparent 0%, rgba(237, 231, 220, 0.14) 15%, rgba(237, 231, 220, 0.14) 85%, transparent 100%);
+        }
+
+        .ck-guide-v {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          width: 1px;
+          background: linear-gradient(180deg, transparent 0%, rgba(237, 231, 220, 0.14) 15%, rgba(237, 231, 220, 0.14) 85%, transparent 100%);
+        }
+
+        .ck-formation-dot {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background-color: #FFFFFF;
+          box-shadow: 0 0 12px rgba(255, 255, 255, 0.52);
+          will-change: transform, opacity;
+        }
+
+        .ck-formation-dot.is-focal {
+          background-color: #FFFFFF;
+          box-shadow: 0 0 18px rgba(255, 255, 255, 0.9), 0 0 36px rgba(201, 75, 60, 0.55);
+        }
+
+        .ck-focal-micro-label {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+          letter-spacing: 0.14em;
+          color: rgba(237, 231, 220, 0.72);
+          white-space: nowrap;
+        }
+
+        .ck-focal-stem {
+          position: absolute;
+          left: 50%;
+          width: 1px;
+          background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(237, 231, 220, 0.28) 100%);
+          transform-origin: top center;
+          will-change: transform;
+        }
+
+        /* Beat 4–8: Iconic Curved Bracket Shell ( ... ) */
+        .ck-process-stage {
+          padding-left: 1.25rem;
+          padding-right: 1.25rem;
+          box-sizing: border-box;
+        }
+
+        .ck-bracket-shell {
+          position: relative;
+          width: min(760px, 100%);
+          min-height: clamp(230px, 36vh, 300px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 1.75rem clamp(1.5rem, 6vw, 4.75rem);
+        }
+
+        .ck-bracket-arc {
+          position: absolute;
+          top: 50%;
+          height: 92%;
+          width: clamp(32px, 5vw, 58px);
+          margin-top: -135px;
+          height: 270px;
+          pointer-events: none;
+          will-change: transform, opacity;
+        }
+
+        .ck-bracket-arc-left {
+          left: 0;
+        }
+
+        .ck-bracket-arc-right {
+          right: 0;
+        }
+
+        .ck-step-stack {
+          position: relative;
+          width: 100%;
+          min-height: 210px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .ck-step-card {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          will-change: transform, opacity;
+        }
+
+        .ck-step-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.2rem 0.68rem;
+          border-radius: 999px;
+          border: 1px solid rgba(237, 231, 220, 0.35);
+          background-color: rgba(255, 255, 255, 0.04);
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          font-weight: 500;
+          color: #F7F5F0;
+          letter-spacing: 0.06em;
+          margin-bottom: 0.65rem;
+        }
+
+        .ck-step-phase {
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+          font-weight: 600;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #F3A69B;
+          margin-bottom: 0.85rem;
+        }
+
+        .ck-step-title {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(1.6rem, 3.3vw, 2.55rem);
+          font-weight: 400;
+          line-height: 1.18;
+          letter-spacing: -0.01em;
+          color: #FFFFFF;
+          margin: 0 0 1rem 0;
+          max-width: 560px;
+        }
+
+        .ck-step-desc {
+          font-family: var(--font-sans);
+          font-size: clamp(0.86rem, 1.35vw, 0.96rem);
+          line-height: 1.68;
+          color: rgba(226, 232, 240, 0.78);
+          margin: 0;
+          max-width: 520px;
+        }
+
+        /* Discreet Right Progress Rail (Desktop & Tablet Landscape) */
+        .ck-progress-rail {
+          position: absolute;
+          right: clamp(0.9rem, 2.2vw, 2rem);
+          top: 50%;
+          transform: translateY(-50%);
+          z-index: 20;
+          display: flex;
+          flex-direction: column;
+          gap: 0.48rem;
+          align-items: flex-end;
+        }
+
+        .ck-rail-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          background: none;
+          border: none;
+          cursor: pointer;
+          padding: 0.2rem 0.25rem;
+          color: rgba(237, 231, 220, 0.42);
+          transition: color 0.2s ease;
+        }
+
+        .ck-rail-btn:hover,
+        .ck-rail-btn.is-current {
+          color: #FFFFFF;
+        }
+
+        .ck-rail-label {
+          font-family: var(--font-mono);
+          font-size: 0.64rem;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          opacity: 0;
+          transform: translateX(4px);
+          transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .ck-rail-btn:hover .ck-rail-label,
+        .ck-rail-btn.is-current .ck-rail-label {
+          opacity: 1;
+          transform: translateX(0);
+        }
+
+        .ck-rail-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background-color: rgba(237, 231, 220, 0.28);
+          transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .ck-rail-btn.is-current .ck-rail-dot {
+          background-color: #C94B3C;
+          transform: scale(1.45);
+          box-shadow: 0 0 10px rgba(201, 75, 60, 0.75);
+        }
+
+        /* Mobile Bottom Progress Pill */
+        .ck-mobile-progress {
+          display: none;
+          position: absolute;
+          bottom: max(1rem, env(safe-area-inset-bottom));
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 20;
+          align-items: center;
+          gap: 0.65rem;
+          padding: 0.4rem 0.85rem;
+          border-radius: 999px;
+          background-color: rgba(15, 29, 51, 0.72);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          backdrop-filter: blur(10px);
+        }
+
+        .ck-mobile-progress-track {
+          width: 72px;
+          height: 3px;
+          border-radius: 999px;
+          background-color: rgba(255, 255, 255, 0.16);
+          overflow: hidden;
+        }
+
+        .ck-mobile-progress-fill {
+          height: 100%;
+          background-color: #C94B3C;
+          border-radius: 999px;
+        }
+
+        .ck-mobile-progress-text {
+          font-family: var(--font-mono);
+          font-size: 0.66rem;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: rgba(248, 250, 252, 0.82);
+          white-space: nowrap;
+        }
+
+        @media (max-width: 899px) {
+          .ck-progress-rail {
+            display: none;
+          }
+          .ck-mobile-progress {
+            display: inline-flex;
+          }
+          .ck-bracket-arc {
+            height: 210px;
+            margin-top: -105px;
+          }
+          .ck-bracket-shell {
+            padding: 1.25rem 2.25rem;
+          }
+        }
+
+        @media (max-width: 520px) {
+          .ck-story-track {
+            height: 820vh;
+          }
+          .ck-bracket-shell {
+            padding: 1rem 1.5rem;
+          }
+          .ck-bracket-arc {
+            width: 24px;
+            height: 185px;
+            margin-top: -92px;
+          }
+          .ck-step-stack {
+            min-height: 245px;
+          }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+          .ck-story-track {
+            height: 760vh;
+          }
+          .ck-formation-guides {
+            top: calc(50% + 18px);
+          }
+          .ck-formation-caption {
+            top: 0.9rem;
+          }
+          .ck-caption-heading {
+            font-size: 1.45rem;
+          }
+          .ck-bracket-arc {
+            height: 165px;
+            margin-top: -82px;
+          }
+          .ck-step-title {
+            font-size: 1.38rem;
+            margin-bottom: 0.5rem;
+          }
+          .ck-step-desc {
+            font-size: 0.8rem;
+            line-height: 1.5;
+          }
+          .ck-step-phase {
+            margin-bottom: 0.45rem;
+          }
+          .ck-step-pill {
+            margin-bottom: 0.35rem;
+          }
+        }
+      `}</style>
     </div>
   );
 }

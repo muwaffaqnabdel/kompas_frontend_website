@@ -181,6 +181,16 @@ export default function DashboardPage() {
     }
   }, [user?.id, currentRole]);
 
+  // Tutup drawer dengan tombol Escape
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   // Jangan render dashboard sebelum sesi selesai diverifikasi
   if (loading) {
     return (
@@ -327,23 +337,32 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* Mobile / Tablet Portrait Drawer Overlay */}
-        {mobileMenuOpen && (
-          <div className="dash-sidebar-mobile-overlay" onClick={() => setMobileMenuOpen(false)}>
-            <div style={{ height: '100%' }} onClick={(e) => e.stopPropagation()}>
-              <Sidebar
-                currentRole={currentRole}
-                activeTab={activeTab}
-                onSelectTab={handleSelectTab}
-                unreadNotifCount={unreadCount}
-                onOpenNotificationsPanel={() => {
-                  setMobileMenuOpen(false);
-                  setNotifPanelOpen(true);
-                }}
-              />
-            </div>
+        {/* Mobile / Tablet Portrait Drawer Overlay (iOS Control Center Frosted Glass Blur) */}
+        <div
+          className={`dash-sidebar-mobile-overlay${mobileMenuOpen ? ' is-open' : ''}`}
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden={!mobileMenuOpen}
+        >
+          <div
+            className="dash-sidebar-mobile-panel"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu Navigasi Dashboard"
+          >
+            <Sidebar
+              currentRole={currentRole}
+              activeTab={activeTab}
+              onSelectTab={handleSelectTab}
+              unreadNotifCount={unreadCount}
+              onOpenNotificationsPanel={() => {
+                setMobileMenuOpen(false);
+                setNotifPanelOpen(true);
+              }}
+              onCloseMobileDrawer={() => setMobileMenuOpen(false)}
+            />
           </div>
-        )}
+        </div>
 
         <main className="dash-main-content">
           <div style={{ maxWidth: '1440px', margin: '0 auto' }}>{renderActiveView()}</div>
@@ -523,10 +542,60 @@ export default function DashboardPage() {
         .dash-sidebar-mobile-overlay {
           position: fixed;
           inset: 0;
-          top: 60px;
-          background-color: rgba(15, 23, 42, 0.55);
-          z-index: 90;
+          z-index: 120;
           display: flex;
+          align-items: stretch;
+          padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+          background-color: rgba(15, 23, 42, 0);
+          backdrop-filter: blur(0px) saturate(100%);
+          -webkit-backdrop-filter: blur(0px) saturate(100%);
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none;
+          transition:
+            opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+            background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+            backdrop-filter 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+            -webkit-backdrop-filter 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+            visibility 0.44s ease;
+        }
+        .dash-sidebar-mobile-overlay.is-open {
+          background-color: rgba(15, 23, 42, 0.3);
+          backdrop-filter: blur(20px) saturate(165%);
+          -webkit-backdrop-filter: blur(20px) saturate(165%);
+          opacity: 1;
+          visibility: visible;
+          pointer-events: auto;
+        }
+        .dash-sidebar-mobile-panel {
+          height: 100%;
+          max-width: calc(100vw - 28px);
+          border-radius: 22px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          box-shadow: 0 26px 64px -12px rgba(15, 23, 42, 0.5), 0 0 0 1px rgba(15, 23, 42, 0.18);
+          transform: translateX(-22px) scale(0.95);
+          opacity: 0;
+          transform-origin: left center;
+          transition:
+            transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .dash-sidebar-mobile-overlay.is-open .dash-sidebar-mobile-panel {
+          transform: translateX(0) scale(1);
+          opacity: 1;
+        }
+        .dash-sidebar-mobile-panel .kompas-sidebar-aside {
+          width: min(268px, calc(100vw - 28px)) !important;
+          background-color: rgba(23, 42, 70, 0.9) !important;
+          backdrop-filter: blur(24px) saturate(170%);
+          -webkit-backdrop-filter: blur(24px) saturate(170%);
+          border-right: none !important;
+        }
+        @media (min-width: 1024px) and (min-height: 501px) {
+          .dash-sidebar-mobile-overlay {
+            display: none !important;
+          }
         }
         .dash-main-content {
           flex: 1;
@@ -571,7 +640,7 @@ export default function DashboardPage() {
             display: none;
           }
           .dash-sidebar-mobile-overlay {
-            top: 48px;
+            padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
           }
           .dash-main-content {
             padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));

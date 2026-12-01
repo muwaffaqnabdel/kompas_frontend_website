@@ -120,6 +120,90 @@ function FormationBackgroundParallax({ scrollY, isMobile, prefersReducedMotion }
   );
 }
 
+// ---------------------------------------------------------------------------
+// ANIMATED COUNT-UP NUMBER (TABULAR, SMOOTH EASE-OUT, NO FLICKER ON REVALIDATE)
+// ---------------------------------------------------------------------------
+const HOME_STATS_CACHE_KEY = 'kompas_home_stats_v1';
+
+function readCachedHomeStats() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(HOME_STATS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.totalTeams === 'number' &&
+      typeof parsed.activeEventsCount === 'number'
+    ) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function saveCachedHomeStats(totalTeams, activeEventsCount) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      HOME_STATS_CACHE_KEY,
+      JSON.stringify({ totalTeams, activeEventsCount, updatedAt: Date.now() })
+    );
+  } catch {}
+}
+
+function AnimatedStatNumber({ target = 0, suffix = '', active = false, reducedMotion = false, duration = 1100 }) {
+  const [displayValue, setDisplayValue] = useState(0);
+  const currentValRef = useRef(0);
+
+  useEffect(() => {
+    const endVal = Math.max(0, Number(target) || 0);
+    if (!active) return;
+
+    const startVal = currentValRef.current;
+    if (reducedMotion || endVal === startVal) {
+      currentValRef.current = endVal;
+      setDisplayValue(endVal);
+      return;
+    }
+
+    let rafId = null;
+    const startTime = performance.now();
+    const delta = endVal - startVal;
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      // Cubic ease-out for crisp deceleration like Voiceflow stats
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextVal = Math.round(startVal + eased * delta);
+      currentValRef.current = nextVal;
+      setDisplayValue(nextVal);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        currentValRef.current = endVal;
+        setDisplayValue(endVal);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [target, active, reducedMotion, duration]);
+
+  return (
+    <span className="tabular-nums">
+      {displayValue.toLocaleString('id-ID')}
+      {suffix && (
+        <span style={{ color: 'var(--pub-coral)', marginLeft: '0.02em' }}>
+          {suffix}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function HomePage() {
   const [activeRole, setActiveRole] = useState('penyelenggara');
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
@@ -135,28 +219,126 @@ export default function HomePage() {
   const [heroTilt, setHeroTilt] = useState({ x: 0, y: 0, active: false });
   const heroCardRef = useRef(null);
 
+  // Stats Count-Up Trigger State + Instant SWR Cache
+  const statsSectionRef = useRef(null);
+  const [statsInView, setStatsInView] = useState(false);
+  const [liveStats, setLiveStats] = useState(() => readCachedHomeStats());
+
   // Live DB Events State
   const [dbEvents, setDbEvents] = useState([]);
   const [eventsLoaded, setEventsLoaded] = useState(false);
 
   useEffect(() => {
+    const node = statsSectionRef.current;
+    if (!node) return;
+
+    const checkVisible = () => {
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.95 && rect.bottom > 0) {
+        setStatsInView(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkVisible() || typeof IntersectionObserver === 'undefined') {
+      setStatsInView(true);
+      return;
+    }
+
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setStatsInView(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.05 }
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    const loadPublicEvents = async () => {
+    let retryTimer = null;
+
+    // 1. Fast-path count query khusus Stats Bar (10x lebih cepat dari full events join)
+    const loadFastStats = async () => {
       try {
-        const res = await fetch('/api/events');
+        const res = await fetch('/api/events?stats=1', { cache: 'no-store' });
+        const data = await res.json();
+        if (
+          active &&
+          res.ok &&
+          data.success &&
+          data.stats &&
+          typeof data.stats.totalTeams === 'number' &&
+          typeof data.stats.activeEventsCount === 'number'
+        ) {
+          setLiveStats(data.stats);
+          saveCachedHomeStats(data.stats.totalTeams, data.stats.activeEventsCount);
+        }
+      } catch {
+        // Fallback otomatis akan diisi dari loadPublicEvents di bawah
+      }
+    };
+
+    // 2. Full public events list (untuk section Event Aktif & sinkronisasi akhir)
+    const loadPublicEvents = async (attempt = 0) => {
+      try {
+        const res = await fetch('/api/events', { cache: 'no-store' });
         const data = await res.json();
         if (active && res.ok && data.success && Array.isArray(data.events)) {
           setDbEvents(data.events);
+          setEventsLoaded(true);
+          const totalTeams = data.events.reduce(
+            (sum, ev) =>
+              sum +
+              Number(
+                ev.totalParticipantsCount ??
+                  ev._count?.participants ??
+                  (Array.isArray(ev.participants) ? ev.participants.length : 0) ??
+                  0
+              ),
+            0
+          );
+          const activeEventsCount = data.events.filter((ev) => ev.status !== 'ARCHIVED').length;
+          setLiveStats({ totalTeams, activeEventsCount });
+          saveCachedHomeStats(totalTeams, activeEventsCount);
+          return;
         }
+        throw new Error(data?.message || `HTTP ${res.status}`);
       } catch (err) {
-        console.warn('[HomePage] Failed fetching /api/events:', err);
-      } finally {
-        if (active) setEventsLoaded(true);
+        console.warn(`[HomePage] Failed fetching /api/events (attempt ${attempt + 1}):`, err);
+        if (active && attempt < 3) {
+          retryTimer = window.setTimeout(() => {
+            loadPublicEvents(attempt + 1);
+          }, (attempt + 1) * 1500);
+        } else if (active) {
+          setEventsLoaded(true);
+        }
       }
     };
-    loadPublicEvents();
+
+    loadFastStats();
+    loadPublicEvents(0);
+
+    const handleFocusRetry = () => {
+      setDbEvents((curr) => {
+        if (curr.length === 0) {
+          loadFastStats();
+          loadPublicEvents(0);
+        }
+        return curr;
+      });
+    };
+    window.addEventListener('focus', handleFocusRetry);
+
     return () => {
       active = false;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      window.removeEventListener('focus', handleFocusRetry);
     };
   }, []);
 
@@ -311,33 +493,47 @@ export default function HomePage() {
   }, [dbEvents]);
 
   const platformStats = useMemo(() => {
-    const totalTeams = dbEvents.reduce(
-      (sum, ev) => sum + (ev.totalParticipantsCount ?? ev._count?.participants ?? 0),
+    const fallbackTotalTeams = dbEvents.reduce(
+      (sum, ev) =>
+        sum +
+        Number(
+          ev.totalParticipantsCount ??
+            ev._count?.participants ??
+            (Array.isArray(ev.participants) ? ev.participants.length : 0) ??
+            0
+        ),
       0
     );
-    const activeEventsCount = dbEvents.filter((ev) => ev.status !== 'ARCHIVED').length;
-    const uniqueLocations = new Set(
-      dbEvents.map((ev) => (ev.location || '').trim()).filter(Boolean)
-    ).size;
+    const fallbackActiveEvents = dbEvents.filter((ev) => ev.status !== 'ARCHIVED').length;
+
+    const totalTeams = liveStats ? liveStats.totalTeams : fallbackTotalTeams;
+    const activeEventsCount = liveStats ? liveStats.activeEventsCount : fallbackActiveEvents;
+    const statsReady = Boolean(liveStats) || eventsLoaded;
 
     return [
       {
-        stat: eventsLoaded ? `${totalTeams} tim terdaftar` : 'Pendaftaran terpusat',
-        note: uniqueLocations > 0 ? `tersebar di ${uniqueLocations} lokasi lomba` : 'tercatat langsung di sistem KOMPAS',
-        dotColor: 'var(--pub-coral)',
+        target: statsReady ? totalTeams : 0,
+        suffix: '',
+        label: 'Tim terdaftar',
+        ready: statsReady,
+        duration: 950,
       },
       {
-        stat: eventsLoaded ? `${activeEventsCount} event aktif` : 'Katalog lomba resmi',
-        note: 'sedang berjalan & terbuka di platform',
-        dotColor: 'var(--pub-teal)',
+        target: statsReady ? activeEventsCount : 0,
+        suffix: '',
+        label: 'Event aktif',
+        ready: statsReady,
+        duration: 1050,
       },
       {
-        stat: 'Penjurian digital AI',
-        note: 'rekap otomatis & catatan evaluasi suara',
-        dotColor: 'var(--pub-amber)',
+        target: 100,
+        suffix: '%',
+        label: 'Penjurian & rekap digital',
+        ready: statsReady,
+        duration: 1200,
       },
     ];
-  }, [dbEvents, eventsLoaded]);
+  }, [dbEvents, eventsLoaded, liveStats]);
 
   // Role showcase data
   const roleShowcase = {
@@ -700,6 +896,76 @@ export default function HomePage() {
           .pub-process-card {
             padding: 1.35rem 1.35rem;
             border-radius: 16px;
+          }
+        }
+
+        /* Monumental 3-Column Count-Up Stats Bar */
+        .pub-stats-section {
+          padding: 3.15rem 0;
+        }
+
+        .pub-stats-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          align-items: center;
+        }
+
+        .pub-stat-item {
+          text-align: center;
+          padding: 0.5rem 1.5rem;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 0.55rem;
+        }
+
+        .pub-stat-item + .pub-stat-item {
+          border-left: 1px solid var(--pub-line);
+        }
+
+        .pub-stat-value {
+          font-family: var(--font-heading);
+          font-size: clamp(2.45rem, 4.8vw, 3.85rem);
+          font-weight: 800;
+          line-height: 1;
+          letter-spacing: -0.045em;
+          color: var(--pub-ink);
+        }
+
+        .pub-stat-label {
+          font-family: var(--font-sans);
+          font-size: 0.9rem;
+          font-weight: 500;
+          color: var(--pub-muted);
+          letter-spacing: -0.005em;
+        }
+
+        @media (max-width: 639px) {
+          .pub-stats-section {
+            padding: 2.15rem 0;
+          }
+          .pub-stat-item {
+            padding: 0.4rem 0.6rem;
+          }
+          .pub-stat-value {
+            font-size: clamp(2rem, 8vw, 2.55rem);
+          }
+          .pub-stat-label {
+            font-size: 0.78rem;
+          }
+        }
+
+        @media (max-width: 479px) {
+          .pub-stats-grid {
+            grid-template-columns: 1fr;
+          }
+          .pub-stat-item {
+            padding: 1.1rem 0.5rem;
+          }
+          .pub-stat-item + .pub-stat-item {
+            border-left: none;
+            border-top: 1px solid var(--pub-line);
           }
         }
 
@@ -1109,42 +1375,36 @@ export default function HomePage() {
       </section>
 
       {/* ============================================================ */}
-      {/* 2. STATS / TRUST BAR (3 Columns Clean Beige Strip)           */}
+      {/* 2. STATS / TRUST BAR (Monumental 3-Column Count-Up Stats)    */}
       {/* ============================================================ */}
-      <section style={{ backgroundColor: 'var(--pub-surface)', borderTop: '1px solid var(--pub-line)', borderBottom: '1px solid var(--pub-line)', padding: '2rem 0', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '1.5rem',
-              alignItems: 'center',
-            }}
-          >
+      <section
+        ref={statsSectionRef}
+        className="pub-stats-section"
+        style={{
+          backgroundColor: 'var(--pub-surface)',
+          borderTop: '1px solid var(--pub-line)',
+          borderBottom: '1px solid var(--pub-line)',
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
+        <div className="pub-container" style={{ maxWidth: '960px' }}>
+          <div className="pub-stats-grid">
             {platformStats.map((item, idx) => (
               <div
                 key={idx}
-                className={`pub-reveal-on-scroll pub-stagger-${idx + 1}`}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                className={`pub-stat-item pub-reveal-on-scroll pub-stagger-${idx + 1}`}
               >
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: item.dotColor,
-                    flexShrink: 0,
-                    boxShadow: `0 0 8px ${item.dotColor}`,
-                  }}
-                />
-                <div>
-                  <div style={{ fontFamily: 'var(--font-heading)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
-                    {item.stat}
-                  </div>
-                  <div style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)' }}>
-                    {item.note}
-                  </div>
+                <div className="pub-stat-value">
+                  <AnimatedStatNumber
+                    target={item.target}
+                    suffix={item.suffix}
+                    active={statsInView && item.ready}
+                    reducedMotion={prefersReducedMotion}
+                    duration={item.duration}
+                  />
                 </div>
+                <div className="pub-stat-label">{item.label}</div>
               </div>
             ))}
           </div>

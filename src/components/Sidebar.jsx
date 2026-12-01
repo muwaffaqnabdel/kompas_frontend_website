@@ -16,6 +16,7 @@ import {
   LogOut,
   Video,
   Bell,
+  X,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -24,6 +25,7 @@ export default function Sidebar({
   onSelectTab,
   unreadNotifCount = 0,
   onOpenNotificationsPanel,
+  onCloseMobileDrawer,
 }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -132,54 +134,80 @@ export default function Sidebar({
             </div>
           </div>
 
-          {currentRole === 'PESERTA' && onOpenNotificationsPanel && (
-            <button
-              type="button"
-              onClick={onOpenNotificationsPanel}
-              aria-label="Buka Notifikasi Peserta"
-              title="Notifikasi Peserta"
-              className="kompas-mobile-sidebar-notif"
-              style={{
-                position: 'relative',
-                width: '36px',
-                height: '36px',
-                borderRadius: '9px',
-                border: unreadNotifCount > 0 ? '1px solid rgba(201, 75, 60, 0.45)' : '1px solid rgba(255, 255, 255, 0.16)',
-                backgroundColor: unreadNotifCount > 0 ? 'rgba(201, 75, 60, 0.18)' : 'rgba(255, 255, 255, 0.08)',
-                color: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              <Bell size={17} />
-              {unreadNotifCount > 0 && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: '-5px',
-                    right: '-5px',
-                    minWidth: '18px',
-                    height: '18px',
-                    padding: '0 4px',
-                    borderRadius: '999px',
-                    backgroundColor: '#DC2626',
-                    color: '#FFFFFF',
-                    fontSize: '0.68rem',
-                    fontWeight: 800,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: '2px solid var(--pub-navy)',
-                    lineHeight: 1,
-                  }}
-                >
-                  {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
-                </span>
-              )}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+            {currentRole === 'PESERTA' && onOpenNotificationsPanel && (
+              <button
+                type="button"
+                onClick={onOpenNotificationsPanel}
+                aria-label="Buka Notifikasi Peserta"
+                title="Notifikasi Peserta"
+                className="kompas-mobile-sidebar-notif"
+                style={{
+                  position: 'relative',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  border: unreadNotifCount > 0 ? '1px solid rgba(201, 75, 60, 0.45)' : '1px solid rgba(255, 255, 255, 0.16)',
+                  backgroundColor: unreadNotifCount > 0 ? 'rgba(201, 75, 60, 0.18)' : 'rgba(255, 255, 255, 0.08)',
+                  color: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Bell size={17} />
+                {unreadNotifCount > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-5px',
+                      right: '-5px',
+                      minWidth: '18px',
+                      height: '18px',
+                      padding: '0 4px',
+                      borderRadius: '999px',
+                      backgroundColor: '#DC2626',
+                      color: '#FFFFFF',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '2px solid var(--pub-navy)',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {onCloseMobileDrawer && (
+              <button
+                type="button"
+                onClick={onCloseMobileDrawer}
+                aria-label="Tutup menu"
+                title="Tutup menu"
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  color: '#CBD5E1',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Navigation Links */}

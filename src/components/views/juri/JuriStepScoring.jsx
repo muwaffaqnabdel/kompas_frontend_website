@@ -9,6 +9,7 @@ import {
   Play,
   Square,
 } from 'lucide-react';
+import { saveScoreDraft, getScoreDraft } from '../../../utils/juriOfflineStore';
 
 function pickSupportedAudioMimeType() {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
@@ -22,6 +23,7 @@ function pickSupportedAudioMimeType() {
 }
 
 export default function JuriStepScoring({
+  eventId,
   team,
   judge,
   abaAbaList = [],
@@ -31,10 +33,29 @@ export default function JuriStepScoring({
   onSubmitScores,
   onCancel,
 }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [scores, setScores] = useState(initialScores);
+  const resolvedEventId = eventId || team?.eventId || '';
+  const initialDraft =
+    Object.keys(initialScores || {}).length === 0 && resolvedEventId && team?.id
+      ? getScoreDraft(resolvedEventId, team.id)
+      : null;
+
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const idx = initialDraft?.currentIndex ?? 0;
+    return abaAbaList.length > 0 ? Math.min(Math.max(0, idx), abaAbaList.length - 1) : 0;
+  });
+  const [scores, setScores] = useState(() =>
+    initialDraft?.scores && Object.keys(initialDraft.scores).length > 0
+      ? initialDraft.scores
+      : initialScores
+  );
   const [missingItemsModal, setMissingItemsModal] = useState(null);
   const [confirmSubmitModal, setConfirmSubmitModal] = useState(false);
+
+  // Auto-save draft ke localStorage perangkat setiap kali Juri menekan skor atau berpindah aba-aba
+  useEffect(() => {
+    if (!resolvedEventId || !team?.id) return;
+    saveScoreDraft(resolvedEventId, team.id, scores, currentIndex);
+  }, [resolvedEventId, team?.id, scores, currentIndex]);
 
   // State Rekaman Suara Evaluasi (STANDBY + Pause/Resume + Timestamp Marker per Aba-Aba)
   const [recStatus, setRecStatus] = useState('STANDBY'); // 'STANDBY' | 'RECORDING' | 'PAUSED' | 'STOPPED'
@@ -337,6 +358,9 @@ export default function JuriStepScoring({
             <strong style={{ color: filledCount === abaAbaList.length ? '#059669' : '#B45309' }}>
               Terisi {filledCount}/{abaAbaList.length}
             </strong>
+            {filledCount > 0 && (
+              <span style={{ color: '#0F766E', fontWeight: 700 }}> · Tersimpan lokal</span>
+            )}
           </div>
         </div>
 

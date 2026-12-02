@@ -181,9 +181,9 @@ export default function EventDetailPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
+    <div className="evt-detail-page" style={{ display: 'flex', flexDirection: 'column' }}>
       {/* Breadcrumb & Navigation */}
-      <section style={{ backgroundColor: 'var(--pub-canvas)', padding: '1.25rem 0', borderBottom: '1px solid var(--pub-line)' }}>
+      <section className="evt-detail-enter evt-detail-delay-1" style={{ backgroundColor: 'var(--pub-canvas)', padding: '1.25rem 0', borderBottom: '1px solid var(--pub-line)' }}>
         <div className="pub-container">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--pub-muted)', flexWrap: 'wrap' }}>
             <Link to="/" style={{ color: 'var(--pub-muted)', textDecoration: 'none' }}>Beranda</Link>
@@ -196,7 +196,7 @@ export default function EventDetailPage() {
       </section>
 
       {/* Event Hero Header */}
-      <section style={{ padding: '3.5rem 0', backgroundColor: 'var(--pub-surface)', borderBottom: '1px solid var(--pub-line)' }}>
+      <section className="evt-detail-enter evt-detail-delay-2" style={{ padding: '3.5rem 0', backgroundColor: 'var(--pub-surface)', borderBottom: '1px solid var(--pub-line)' }}>
         <div className="pub-container">
           <div
             style={{
@@ -397,7 +397,7 @@ export default function EventDetailPage() {
       </section>
 
       {/* Tabs Navigation */}
-      <section id="detail-tabs-section" style={{ backgroundColor: 'var(--pub-canvas)', padding: '4rem 0 6rem' }}>
+      <section id="detail-tabs-section" className="evt-detail-enter evt-detail-delay-3" style={{ backgroundColor: 'var(--pub-canvas)', padding: '4rem 0 6rem' }}>
         <div className="pub-container" style={{ maxWidth: '960px' }}>
           <div
             style={{
@@ -914,6 +914,32 @@ export default function EventDetailPage() {
         fileName={previewDoc?.fileName || ''}
         title={previewDoc?.title || ''}
       />
+
+      <style>{`
+        .evt-detail-enter {
+          animation: evtDetailGlide 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .evt-detail-delay-1 { animation-delay: 0ms; }
+        .evt-detail-delay-2 { animation-delay: 65ms; }
+        .evt-detail-delay-3 { animation-delay: 135ms; }
+
+        @keyframes evtDetailGlide {
+          0% {
+            opacity: 0;
+            transform: translateY(14px);
+          }
+          100% {
+            opacity: 1;
+            transform: none;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .evt-detail-enter {
+            animation: none !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

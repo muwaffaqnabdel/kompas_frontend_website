@@ -9,6 +9,11 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import {
+  savePendingVoiceAudio,
+  removePendingVoiceAudio,
+  isLikelyNetworkError,
+} from '../../../utils/juriOfflineStore';
 
 function pickSupportedAudioMimeType() {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
@@ -29,6 +34,7 @@ export default function JuriVoiceNoteStep({
   abaAbaList = [],
   scoresLocked = true,
   recordedAudio = null,
+  onPendingAudioQueued,
   onBackToScoring,
   onFinishFeedback,
 }) {
@@ -137,6 +143,8 @@ export default function JuriVoiceNoteStep({
       setRawTranscript(data.rawTranscript || '');
       setAiDraft(data.refinedText || data.rawTranscript || '');
       setUsedMarkers(Boolean(data.usedMarkers));
+      await removePendingVoiceAudio(eventId || team?.eventId || '', team?.id || '');
+      onPendingAudioQueued?.();
       if (data.autoSent || data.status === 'SENT') {
         setIsAutoSent(true);
       }
@@ -150,6 +158,26 @@ export default function JuriVoiceNoteStep({
       }
     } catch (err) {
       console.error('Error processing voice feedback:', err);
+      if (isLikelyNetworkError(err)) {
+        const saved = await savePendingVoiceAudio({
+          eventId: eventId || team?.eventId || '',
+          participantId: team?.id || '',
+          teamName: team?.teamName || '',
+          schoolName: team?.school || '',
+          judgeCategory: judge?.category || '',
+          blob,
+          mimeType,
+          markers,
+          abaAbaNames: abaAbaList.map((item) => item?.title || item?.name || '').filter(Boolean),
+        });
+        if (saved) {
+          onPendingAudioQueued?.();
+          setAiWarning(
+            'Sinyal terputus — rekaman suara tersimpan aman di perangkat (Antrean Offline) dan akan otomatis diproses AI begitu koneksi kembali. Anda dapat langsung kembali ke daftar pasukan.'
+          );
+          return;
+        }
+      }
       setAiError(
         'Terjadi kendala koneksi saat memproses suara ke server AI. Silakan coba proses ulang atau ketik catatan secara manual.'
       );

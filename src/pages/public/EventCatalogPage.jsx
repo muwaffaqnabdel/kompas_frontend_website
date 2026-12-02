@@ -41,33 +41,54 @@ function formatEventDate(dateVal) {
   }
 }
 
+const EVENTS_LIST_CACHE_KEY = 'kompas_public_events_list_v1';
+
+function readCachedEventsList() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(EVENTS_LIST_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function EventCatalogPage() {
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState(() => readCachedEventsList() || []);
+  const [loading, setLoading] = useState(() => !readCachedEventsList());
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
 
-  const fetchEvents = async () => {
-    setLoading(true);
+  const fetchEvents = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/events');
+      const res = await fetch('/api/events', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || 'Gagal memuat daftar event dari server.');
       }
-      setEvents(Array.isArray(data.events) ? data.events : []);
+      const nextList = Array.isArray(data.events) ? data.events : [];
+      setEvents(nextList);
+      try {
+        window.sessionStorage.setItem(EVENTS_LIST_CACHE_KEY, JSON.stringify(nextList));
+      } catch {}
     } catch (err) {
-      setError(err.message || 'Gagal terhubung ke server.');
+      if (events.length === 0) {
+        setError(err.message || 'Gagal terhubung ke server.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchEvents();
-    const handleUpdate = () => fetchEvents();
+    const hasCached = Boolean(readCachedEventsList());
+    fetchEvents({ silent: hasCached });
+    const handleUpdate = () => fetchEvents({ silent: true });
     window.addEventListener('kompas_event_updated', handleUpdate);
     return () => window.removeEventListener('kompas_event_updated', handleUpdate);
   }, []);
@@ -266,7 +287,9 @@ export default function EventCatalogPage() {
                   <Link
                     key={evt.id}
                     to={`/event/${evt.slug || evt.id}`}
+                    className="evt-catalog-card-link"
                     style={{
+                      '--card-delay': `${Math.min(index, 6) * 55}ms`,
                       textDecoration: 'none',
                       color: 'inherit',
                       display: 'block',
@@ -529,6 +552,44 @@ export default function EventCatalogPage() {
           )}
         </div>
       </section>
+
+      <style>{`
+        .evt-catalog-card-link {
+          animation: evtCatalogCardRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--card-delay, 0ms) both;
+          transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .evt-catalog-card-link:active {
+          transform: scale(0.982);
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          .evt-catalog-card-link:hover {
+            transform: translateY(-4px);
+          }
+          .evt-catalog-card-link:active {
+            transform: translateY(-1px) scale(0.985);
+          }
+        }
+
+        @keyframes evtCatalogCardRise {
+          0% {
+            opacity: 0;
+            transform: translateY(16px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: none;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .evt-catalog-card-link {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

@@ -1,32 +1,52 @@
 import React, { useState } from 'react';
 import {
-  Shield,
   CheckCircle2,
   Send,
-  Sparkles,
-  Users,
-  Award,
-  Layers,
-  ArrowRight,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 
+const INITIAL_FORM = {
+  name: '',
+  email: '',
+  phone: '',
+  organization: '',
+  targetDate: '',
+  estimatedTeams: '32',
+  message: '',
+};
+
 export default function UntukPenyelenggaraPage() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    organization: '',
-    eventName: '',
-    estimatedTeams: '32',
-    targetDate: '',
-    message: '',
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [submittedRecord, setSubmittedRecord] = useState(null);
 
-  const [submitted, setSubmitted] = useState(false);
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal mengirim permintaan konsultasi.');
+      }
+      setSubmittedRecord(data.inquiry || {
+        referenceCode: 'INQ-TERCATAT',
+        phone: formData.phone,
+        organization: formData.organization,
+      });
+      setFormData(INITIAL_FORM);
+    } catch (err) {
+      setErrorMsg(err.message || 'Terjadi gangguan jaringan. Silakan coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -132,7 +152,7 @@ export default function UntukPenyelenggaraPage() {
                   border: '1px solid var(--pub-line)',
                 }}
               >
-                {submitted ? (
+                {submittedRecord ? (
                   <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
                     <div
                       style={{
@@ -149,18 +169,37 @@ export default function UntukPenyelenggaraPage() {
                     >
                       <CheckCircle2 size={32} />
                     </div>
+                    <div
+                      style={{
+                        display: 'inline-block',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-teal)',
+                        backgroundColor: 'var(--pub-teal-light)',
+                        padding: '0.28rem 0.7rem',
+                        borderRadius: '999px',
+                        marginBottom: '0.75rem',
+                      }}
+                    >
+                      KODE TIKET: {submittedRecord.referenceCode}
+                    </div>
                     <h3 className="pub-heading" style={{ fontSize: '1.5rem', color: 'var(--pub-ink)', marginBottom: '0.5rem' }}>
-                      Permintaan Konsultasi Diterima!
+                      Permintaan Konsultasi Tercatat!
                     </h3>
                     <p style={{ fontSize: '0.9375rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-                      Terima kasih atas kepercayaan Anda. Tim operasional KOMPAS akan segera menghubungi nomor WhatsApp <strong>{formData.phone}</strong> untuk pembahasan konfigurasi event dan demonstrasi teknis.
+                      Terima kasih atas kepercayaan <strong>{submittedRecord.organization || 'instansi Anda'}</strong>. Permintaan Anda sudah tersimpan di sistem KOMPAS dan tim operasional kami akan segera menghubungi WhatsApp <strong>{submittedRecord.phone}</strong>.
                     </p>
                     <button
-                      onClick={() => setSubmitted(false)}
+                      type="button"
+                      onClick={() => {
+                        setSubmittedRecord(null);
+                        setErrorMsg('');
+                      }}
                       className="pub-btn-outline"
                       style={{ fontSize: '0.875rem' }}
                     >
-                      Kirim Pertanyaan Lain
+                      Kirim Permintaan Lain
                     </button>
                   </div>
                 ) : (
@@ -183,6 +222,27 @@ export default function UntukPenyelenggaraPage() {
                       </h3>
                     </div>
 
+                    {errorMsg && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.55rem',
+                          padding: '0.75rem 0.95rem',
+                          borderRadius: '10px',
+                          backgroundColor: '#FEF2F2',
+                          border: '1px solid #FECACA',
+                          color: '#B91C1C',
+                          fontSize: '0.83rem',
+                          fontWeight: 600,
+                          marginBottom: '1rem',
+                        }}
+                      >
+                        <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
@@ -199,7 +259,7 @@ export default function UntukPenyelenggaraPage() {
                         />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                      <div className="kompas-form-2col" style={{ gap: '0.75rem' }}>
                         <div>
                           <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                             Email Resmi *
@@ -245,7 +305,7 @@ export default function UntukPenyelenggaraPage() {
                         />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                      <div className="kompas-form-2col" style={{ gap: '0.75rem' }}>
                         <div>
                           <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                             Target Tanggal Lomba
@@ -290,9 +350,23 @@ export default function UntukPenyelenggaraPage() {
                         />
                       </div>
 
-                      <button type="submit" className="pub-btn-coral" style={{ width: '100%', marginTop: '0.5rem' }}>
-                        <span>Kirim Permintaan Konsultasi</span>
-                        <Send size={15} />
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="pub-btn-coral"
+                        style={{ width: '100%', marginTop: '0.5rem', opacity: submitting ? 0.75 : 1 }}
+                      >
+                        {submitting ? (
+                          <>
+                            <Loader2 size={15} className="spin" />
+                            <span>Mengirim Permintaan...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Kirim Permintaan Konsultasi</span>
+                            <Send size={15} />
+                          </>
+                        )}
                       </button>
                     </div>
                   </form>

@@ -22,11 +22,24 @@ import {
   Calendar,
   Radio,
   X,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import JuriStepScoring from './juri/JuriStepScoring';
 import JuriVoiceNoteStep from './juri/JuriVoiceNoteStep';
 import { SessionCardSkeleton, TableRowsSkeleton } from '../common/Skeleton';
+import {
+  clearScoreDraft,
+  getDraftParticipantIds,
+  getOfflineScoreQueue,
+  enqueueOfflineScore,
+  removeOfflineScore,
+  savePendingVoiceAudio,
+  getPendingVoiceAudios,
+  removePendingVoiceAudio,
+  isLikelyNetworkError,
+} from '../../utils/juriOfflineStore';
 
 // 10 Aba-Aba Baku Standar LKBB Paskibra dengan opsi nilai 8-22 (sesuai gambar user)
 export const DEFAULT_ABA_ABA_LIST = [
@@ -429,6 +442,14 @@ export default function JuriView() {
   const [isSubmittingScores, setIsSubmittingScores] = useState(false);
   const [scoreSubmitError, setScoreSubmitError] = useState('');
 
+  // Status Offline-Resilient Queue & Auto-Sync (Khusus ketahanan sinyal di GOR / Lapangan)
+  const [offlineQueue, setOfflineQueue] = useState([]);
+  const [pendingVoiceCount, setPendingVoiceCount] = useState(0);
+  const [isSyncingOffline, setIsSyncingOffline] = useState(false);
+  const [isDeviceOffline, setIsDeviceOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
   // Toast pemberitahuan ringkas
   const [toastMessage, setToastMessage] = useState('');
 
@@ -438,6 +459,150 @@ export default function JuriView() {
       setToastMessage('');
     }, 4500);
   };
+
+  const refreshOfflineState = async (eventIdOverride = null) => {
+    const evId = eventIdOverride || activeJuriEvent?.id || null;
+    if (!evId) {
+      setOfflineQueue([]);
+      setPendingVoiceCount(0);
+      return { scoreItems: [], audioItems: [] };
+    }
+    const scoreItems = getOfflineScoreQueue(evId);
+    const audioItems = await getPendingVoiceAudios(evId);
+    setOfflineQueue(scoreItems);
+    setPendingVoiceCount(audioItems.length);
+    return { scoreItems, audioItems };
+  };
+
+  const syncOfflinePendingItems = async ({ silent = false } = {}) => {
+    const evId = activeJuriEvent?.id;
+    if (!evId || isSyncingOffline) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!silent) showToast('⚠️ Perangkat masih offline. Sinkronisasi akan berjalan otomatis saat sinyal kembali.');
+      return;
+    }
+
+    const scoreItems = getOfflineScoreQueue(evId);
+    const audioItems = await getPendingVoiceAudios(evId);
+    if (scoreItems.length === 0 && audioItems.length === 0) return;
+
+    setIsSyncingOffline(true);
+    let syncedScores = 0;
+    let syncedAudios = 0;
+
+    try {
+      for (const item of scoreItems) {
+        try {
+          const res = await fetch('/api/scores/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              eventId: item.eventId,
+              participantId: item.participantId,
+              scores: item.scores,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if ((res.ok && data.success) || res.status === 409) {
+            removeOfflineScore(item.eventId, item.participantId);
+            syncedScores += 1;
+          }
+        } catch (err) {
+          if (isLikelyNetworkError(err)) break;
+        }
+      }
+
+      for (const rec of audioItems) {
+        try {
+          const fd = new FormData();
+          const mime = rec.mimeType || 'audio/webm';
+          const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : 'webm';
+          fd.append('file', rec.blob, `juri-voice.${ext}`);
+          fd.append('eventId', rec.eventId);
+          fd.append('participantId', rec.participantId);
+          fd.append('teamName', rec.teamName || '');
+          fd.append('schoolName', rec.schoolName || '');
+          fd.append('judgeCategory', rec.judgeCategory || '');
+          fd.append('autoSend', 'true');
+          if (Array.isArray(rec.markers) && rec.markers.length > 0) {
+            fd.append('abaAbaMarkers', JSON.stringify(rec.markers));
+          }
+          if (Array.isArray(rec.abaAbaNames) && rec.abaAbaNames.length > 0) {
+            fd.append('abaAbaNames', JSON.stringify(rec.abaAbaNames));
+          }
+          const res = await fetch('/api/ai/voice-feedback', {
+            method: 'POST',
+            credentials: 'include',
+            body: fd,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success) {
+            await removePendingVoiceAudio(rec.eventId, rec.participantId);
+            syncedAudios += 1;
+          }
+        } catch (err) {
+          if (isLikelyNetworkError(err)) break;
+        }
+      }
+
+      await refreshOfflineState(evId);
+
+      if (syncedScores > 0 || syncedAudios > 0) {
+        fetchJuriParticipants(evId, { silent: true });
+        const parts = [];
+        if (syncedScores > 0) parts.push(`${syncedScores} nilai`);
+        if (syncedAudios > 0) parts.push(`${syncedAudios} evaluasi suara`);
+        showToast(`✓ Sinkronisasi otomatis berhasil: ${parts.join(' & ')} resmi masuk ke database!`);
+      } else if (!silent) {
+        showToast('⏳ Belum ada data yang berhasil tersinkron. Pastikan sinyal stabil lalu coba lagi.');
+      }
+    } finally {
+      setIsSyncingOffline(false);
+    }
+  };
+
+  // Pantau status koneksi & otomatis sinkronkan antrean offline begitu sinyal pulih
+  useEffect(() => {
+    const onOffline = () => setIsDeviceOffline(true);
+    const onOnline = () => {
+      setIsDeviceOffline(false);
+      if (sessionState === 'AUTHENTICATED' && activeJuriEvent?.id) {
+        syncOfflinePendingItems({ silent: false });
+      }
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [sessionState, activeJuriEvent?.id, isSyncingOffline]);
+
+  // Muat & sinkronkan sisa antrean offline saat event Juri terbuka dalam kondisi online
+  useEffect(() => {
+    if (sessionState !== 'AUTHENTICATED' || !activeJuriEvent?.id) return;
+    refreshOfflineState(activeJuriEvent.id).then(({ scoreItems, audioItems }) => {
+      if ((scoreItems.length > 0 || audioItems.length > 0) && navigator.onLine !== false) {
+        syncOfflinePendingItems({ silent: false });
+      }
+    });
+  }, [sessionState, activeJuriEvent?.id]);
+
+  // Peringatan beforeunload jika masih ada nilai/suara yang menunggu sinkronisasi offline
+  useEffect(() => {
+    if (offlineQueue.length === 0 && pendingVoiceCount === 0) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = 'Masih ada nilai offline yang belum tersinkron ke server. Tunggu sinyal kembali sebelum menutup aplikasi.';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [offlineQueue.length, pendingVoiceCount]);
+
+  const offlineQueueByTeamId = new Map(offlineQueue.map((q) => [q.participantId, q]));
+  const localDraftTeamIds = getDraftParticipantIds(activeJuriEvent?.id);
 
   // Filter peserta berdasarkan Kategori / Jenjang yang dipilih di Dropdown
   const filteredParticipants =
@@ -450,8 +615,22 @@ export default function JuriView() {
 
   // 1. KLIK TOMBOL "MULAI PENILAIAN" (HANYA BISA DIKLIK JIKA DI POS 04 DAN DIBUKA OLEH DP 4 DI SERVER)
   const handleStartScoring = (team) => {
-    if (team.isScored) {
-      setViewingTeam(team);
+    const queuedItem = offlineQueueByTeamId.get(team.id);
+    if (team.isScored || queuedItem) {
+      setViewingTeam(
+        queuedItem && !team.isScored
+          ? {
+              ...team,
+              isScored: true,
+              isPendingOfflineSync: true,
+              totalScore: queuedItem.totalScore,
+              scoreData: {
+                scores: queuedItem.scores,
+                scoredAt: 'Antrean Offline (Menunggu Sinyal)',
+              },
+            }
+          : team
+      );
       return;
     }
     if (team.currentPos !== 'POS 04') {
@@ -478,9 +657,78 @@ export default function JuriView() {
     setViewStep('SCORING');
   };
 
-  // 2. SUBMIT & KUNCI NILAI KE DATABASE (POST /api/scores/submit) -> MASUK KE STEP VOICE FEEDBACK
+  // 2. SUBMIT & KUNCI NILAI KE DATABASE (POST /api/scores/submit) + FALLBACK ANTREAN OFFLINE
   const handleAbaAbaScoresSubmitted = async (scoresObj, audioPayload = null) => {
     if (!selectedTeam || !activeJuriEvent?.id) return;
+
+    const totalCalculated = Object.values(scoresObj).reduce((sum, v) => sum + (Number(v) || 0), 0);
+
+    const saveToOfflineQueue = async () => {
+      enqueueOfflineScore({
+        eventId: activeJuriEvent.id,
+        participantId: selectedTeam.id,
+        school: selectedTeam.school,
+        teamName: selectedTeam.teamName,
+        scores: scoresObj,
+        totalScore: totalCalculated,
+      });
+      clearScoreDraft(activeJuriEvent.id, selectedTeam.id);
+
+      let audioSavedLocally = false;
+      if (audioPayload?.blob && audioPayload.blob.size > 0) {
+        audioSavedLocally = await savePendingVoiceAudio({
+          eventId: activeJuriEvent.id,
+          participantId: selectedTeam.id,
+          teamName: selectedTeam.teamName || '',
+          schoolName: selectedTeam.school || '',
+          judgeCategory: activeJudge?.category || '',
+          blob: audioPayload.blob,
+          mimeType: audioPayload.mimeType || 'audio/webm',
+          markers: audioPayload.markers || [],
+          abaAbaNames: juriCriteria.map((c) => c?.title || c?.name || '').filter(Boolean),
+        });
+      }
+
+      await refreshOfflineState(activeJuriEvent.id);
+
+      setCurrentScores(scoresObj);
+      setParticipants((prev) =>
+        prev.map((p) =>
+          p.id === selectedTeam.id
+            ? {
+                ...p,
+                isScored: true,
+                isPendingOfflineSync: true,
+                totalScore: totalCalculated,
+                scoreData: {
+                  scores: scoresObj,
+                  feedback: p.scoreData?.feedback || '',
+                  audioStorageUrl: p.scoreData?.audioStorageUrl || null,
+                  scoredAt: 'Tersimpan Offline',
+                },
+              }
+            : p
+        )
+      );
+
+      showToast(
+        audioSavedLocally
+          ? `✓ Sinyal putus — nilai & rekaman suara ${selectedTeam.school} tersimpan aman di perangkat, akan otomatis dikirim saat online!`
+          : `✓ Sinyal putus — nilai ${selectedTeam.school} tersimpan aman di perangkat & akan otomatis terkirim saat online!`
+      );
+      setViewStep('LIST');
+    };
+
+    // Jika perangkat jelas sedang offline, langsung simpan ke antrean lokal tanpa menunggu timeout
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsSubmittingScores(true);
+      try {
+        await saveToOfflineQueue();
+      } finally {
+        setIsSubmittingScores(false);
+      }
+      return;
+    }
 
     setIsSubmittingScores(true);
     setScoreSubmitError('');
@@ -503,7 +751,8 @@ export default function JuriView() {
         return;
       }
 
-      const totalCalculated = Object.values(scoresObj).reduce((sum, v) => sum + (Number(v) || 0), 0);
+      clearScoreDraft(activeJuriEvent.id, selectedTeam.id);
+      removeOfflineScore(activeJuriEvent.id, selectedTeam.id);
 
       setCurrentScores(scoresObj);
       setCapturedAudio(audioPayload);
@@ -513,6 +762,7 @@ export default function JuriView() {
             ? {
                 ...p,
                 isScored: true,
+                isPendingOfflineSync: false,
                 totalScore: data.submission?.judgeTotal ?? totalCalculated,
                 scoreData: {
                   scores: scoresObj,
@@ -532,7 +782,11 @@ export default function JuriView() {
       fetchJuriParticipants(activeJuriEvent.id, { silent: true });
     } catch (err) {
       console.error('Failed submitting juri scores:', err);
-      setScoreSubmitError('Gagal terhubung ke server saat menyimpan nilai. Coba lagi.');
+      if (isLikelyNetworkError(err)) {
+        await saveToOfflineQueue();
+      } else {
+        setScoreSubmitError('Gagal terhubung ke server saat menyimpan nilai. Coba lagi.');
+      }
     } finally {
       setIsSubmittingScores(false);
     }
@@ -770,6 +1024,7 @@ export default function JuriView() {
   if (viewStep === 'SCORING' && selectedTeam) {
     return (
       <JuriStepScoring
+        eventId={activeJuriEvent?.id}
         team={selectedTeam}
         judge={activeJudge}
         abaAbaList={juriCriteria}
@@ -798,6 +1053,7 @@ export default function JuriView() {
         abaAbaList={juriCriteria}
         scoresLocked={true}
         recordedAudio={capturedAudio}
+        onPendingAudioQueued={() => refreshOfflineState(activeJuriEvent?.id)}
         onBackToScoring={() => setViewStep('LIST')}
         onFinishFeedback={handleVoiceFeedbackFinished}
       />
@@ -967,6 +1223,61 @@ export default function JuriView() {
         </div>
       </div>
 
+      {/* BANNER ANTREAN OFFLINE & AUTO-SYNC KHUSUS JURI */}
+      {(offlineQueue.length > 0 || pendingVoiceCount > 0 || isDeviceOffline) && (
+        <div
+          style={{
+            backgroundColor: isDeviceOffline ? '#FEF2F2' : '#FFFBEB',
+            border: `1px solid ${isDeviceOffline ? '#FECACA' : '#FDE68A'}`,
+            borderRadius: '14px',
+            padding: '0.95rem 1.2rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.85rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0, flex: 1 }}>
+            <WifiOff
+              size={19}
+              color={isDeviceOffline ? '#DC2626' : '#D97706'}
+              style={{ flexShrink: 0 }}
+            />
+            <div style={{ fontSize: '0.84rem', color: isDeviceOffline ? '#991B1B' : '#92400E', lineHeight: 1.45 }}>
+              <strong>
+                {isDeviceOffline
+                  ? 'Mode Offline Aktif — Penilaian tetap berjalan aman di perangkat.'
+                  : `Ada ${offlineQueue.length + pendingVoiceCount} data offline menunggu sinkronisasi ke server.`}
+              </strong>
+              <div style={{ fontSize: '0.78rem', marginTop: '0.15rem', opacity: 0.92 }}>
+                {offlineQueue.length > 0 || pendingVoiceCount > 0
+                  ? `${offlineQueue.length} nilai & ${pendingVoiceCount} rekaman suara tersimpan lokal. Jangan tutup aplikasi hingga tersinkron ke server.`
+                  : 'Semua pilihan skor otomatis disimpan di perangkat & akan masuk antrean saat Anda menekan Simpan.'}
+              </div>
+            </div>
+          </div>
+
+          {(offlineQueue.length > 0 || pendingVoiceCount > 0) && (
+            <button
+              type="button"
+              onClick={() => syncOfflinePendingItems({ silent: false })}
+              disabled={isSyncingOffline || isDeviceOffline}
+              className="pub-btn-coral"
+              style={{
+                fontSize: '0.78rem',
+                padding: '0.5rem 0.95rem',
+                opacity: isSyncingOffline || isDeviceOffline ? 0.65 : 1,
+                flexShrink: 0,
+              }}
+            >
+              <RefreshCw size={14} className={isSyncingOffline ? 'spin' : ''} />
+              <span>{isSyncingOffline ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 2. CARD UTAMA: FILTER JENJANG & DAFTAR PESERTA */}
       <div
         style={{
@@ -1133,9 +1444,13 @@ export default function JuriView() {
                 </tr>
               ) : (
                 filteredParticipants.map((p) => {
+                const queuedOffline = offlineQueueByTeamId.get(p.id);
+                const hasLocalDraft = localDraftTeamIds.has(p.id) && !p.isScored && !queuedOffline;
                 const isAtPos4 = p.currentPos === 'POS 04';
                 const isTeamOpen = Boolean(p.isScoringOpen || (isAtPos4 && isDp4ScoringOpen));
-                const isFinished = p.isScored;
+                const isPendingSync = Boolean(queuedOffline && !p.isScored) || Boolean(p.isPendingOfflineSync);
+                const isFinished = p.isScored || Boolean(queuedOffline);
+                const displayTotalScore = p.isScored ? p.totalScore : queuedOffline?.totalScore ?? p.totalScore;
 
                 return (
                   <tr
@@ -1212,30 +1527,53 @@ export default function JuriView() {
                     <td style={{ padding: '1rem' }}>
                       {isFinished ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                          <span
-                            style={{
-                              backgroundColor: '#ECFDF5',
-                              color: '#047857',
-                              padding: '0.3rem 0.65rem',
-                              borderRadius: '9999px',
-                              fontSize: '0.75rem',
-                              fontWeight: 800,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              border: '1px solid #A7F3D0',
-                              width: 'fit-content',
-                            }}
-                          >
-                            <CheckCircle size={13} />
-                            <span>Selesai Dinilai ✓</span>
-                          </span>
+                          {isPendingSync ? (
+                            <span
+                              style={{
+                                backgroundColor: '#FFFBEB',
+                                color: '#B45309',
+                                padding: '0.3rem 0.65rem',
+                                borderRadius: '9999px',
+                                fontSize: '0.74rem',
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                border: '1px solid #FDE68A',
+                                width: 'fit-content',
+                              }}
+                            >
+                              <WifiOff size={12} />
+                              <span>Tersimpan Offline · Menunggu Sinyal</span>
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                backgroundColor: '#ECFDF5',
+                                color: '#047857',
+                                padding: '0.3rem 0.65rem',
+                                borderRadius: '9999px',
+                                fontSize: '0.75rem',
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                border: '1px solid #A7F3D0',
+                                width: 'fit-content',
+                              }}
+                            >
+                              <CheckCircle size={13} />
+                              <span>Selesai Dinilai ✓</span>
+                            </span>
+                          )}
                           <span style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', fontWeight: 600 }}>
-                            Skor: <strong style={{ color: 'var(--pub-teal)' }}>{p.totalScore} Pts</strong> ({p.scoreData?.scoredAt || ''})
+                            Skor: <strong style={{ color: isPendingSync ? '#B45309' : 'var(--pub-teal)' }}>{displayTotalScore} Pts</strong>{' '}
+                            {isPendingSync ? '(Antrean Offline)' : p.scoreData?.scoredAt ? `(${p.scoreData.scoredAt})` : ''}
                           </span>
                         </div>
                       ) : isAtPos4 ? (
                         isTeamOpen ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                           <span
                             style={{
                               backgroundColor: '#FEF2F2',
@@ -1249,6 +1587,7 @@ export default function JuriView() {
                               alignItems: 'center',
                               gap: '0.4rem',
                               boxShadow: '0 2px 6px rgba(220, 38, 38, 0.15)',
+                              width: 'fit-content',
                             }}
                           >
                             <span
@@ -1260,8 +1599,14 @@ export default function JuriView() {
                                 animation: 'pulse 1s infinite',
                               }}
                             />
-                            <span>MULAI PENILAIAN</span>
+                            <span>{hasLocalDraft ? 'LANJUTKAN DRAFT' : 'MULAI PENILAIAN'}</span>
                           </span>
+                          {hasLocalDraft && (
+                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0F766E' }}>
+                              ● Draft skor tersimpan di perangkat
+                            </span>
+                          )}
+                          </div>
                         ) : (
                           <span
                             style={{

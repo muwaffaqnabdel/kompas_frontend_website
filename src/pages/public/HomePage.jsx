@@ -11,8 +11,11 @@ import {
   Calendar,
   MapPin,
   Trophy,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import { getStoredBanner } from '../../data/publicEvents';
+import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
 // FORMATION BACKGROUND PARALLAX (PASKIBRA MARCHING FORMATION DOTS & LINES)
@@ -205,8 +208,9 @@ function AnimatedStatNumber({ target = 0, suffix = '', active = false, reducedMo
 }
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [activeRole, setActiveRole] = useState('penyelenggara');
-  const [openFaqIndex, setOpenFaqIndex] = useState(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState(0);
 
   // Parallax & Device Responsive State
   const [scrollY, setScrollY] = useState(0);
@@ -1979,11 +1983,11 @@ export default function HomePage() {
                 </div>
 
                 <Link
-                  to="/dashboard"
+                  to={user ? '/dashboard' : '/login'}
                   className="pub-btn-coral pub-btn-interactive"
                   style={{ fontSize: '0.875rem', padding: '0.65rem 1.4rem' }}
                 >
-                  <span>Coba Workspace Role Ini di Dashboard</span>
+                  <span>{user ? 'Buka Dashboard Workspace' : 'Masuk untuk Mengakses Dashboard'}</span>
                   <ArrowRight size={15} className="pub-arrow-icon" />
                 </Link>
               </div>
@@ -2322,106 +2326,259 @@ export default function HomePage() {
           </section>
 
           {/* ============================================================ */}
-          {/* 9. FAQ SECTION ("Hal yang mungkin ingin Anda tahu")          */}
+          {/* 9. FAQ SECTION (Architectural Dashed Grid — Legend Style)    */}
           {/* ============================================================ */}
-          <section style={{ padding: '5rem 0 6.5rem', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+          <section style={{ padding: '4.5rem 0 6rem', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
             <div className="pub-container">
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                  gap: '3.5rem',
-                  alignItems: 'start',
-                }}
-              >
-                {/* Left Headline */}
-                <div className="pub-reveal-on-scroll">
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: 'var(--pub-coral)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.1em',
-                      marginBottom: '0.75rem',
-                    }}
-                  >
-                    PERTANYAAN UMUM
+              <div className="pub-hfaq-frame pub-reveal-on-scroll">
+                {/* Top decorative architectural cap row */}
+                <div className="pub-hfaq-cap-row" aria-hidden="true">
+                  <div className="pub-hfaq-cap-left" />
+                  <div className="pub-hfaq-cap-right">
+                    <span className="pub-hfaq-cap-mid" />
                   </div>
-                  <h2
-                    className="pub-heading"
-                    style={{
-                      fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                      lineHeight: 1.2,
-                      color: 'var(--pub-ink)',
-                      marginBottom: '1.25rem',
-                    }}
-                  >
-                    Hal yang mungkin<br />
-                    ingin Anda tahu.
-                  </h2>
-                  <Link
-                    to="/faq"
-                    className="pub-btn-interactive"
-                    style={{
-                      fontSize: '0.875rem',
-                      fontWeight: 600,
-                      color: 'var(--pub-coral)',
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                    }}
-                  >
-                    <span>Punya pertanyaan lain? Hubungi tim kami</span>
-                    <ArrowRight size={14} className="pub-arrow-icon" />
-                  </Link>
                 </div>
 
-                {/* Right Accordion List */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  {faqs.map((faq, idx) => {
-                    const isOpen = openFaqIndex === idx;
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                        className={`pub-process-card pub-touch-tap pub-reveal-on-scroll pub-stagger-${idx + 1}`}
-                        style={{
-                          padding: '1.25rem 1.5rem',
-                          backgroundColor: 'var(--pub-surface)',
-                          borderRadius: '14px',
-                          border: '1px solid var(--pub-line)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--pub-ink)', margin: 0, paddingRight: '1rem' }}>
-                            {faq.q}
-                          </h4>
-                          <ChevronDown
-                            size={18}
-                            color="var(--pub-coral)"
-                            style={{
-                              transform: isOpen ? 'rotate(180deg)' : 'none',
-                              transition: 'transform 0.2s ease',
-                              flexShrink: 0,
-                            }}
-                          />
-                        </div>
+                {/* Main 2-Column Split */}
+                <div className="pub-hfaq-grid">
+                  {/* Left Headline */}
+                  <div className="pub-hfaq-left">
+                    <div
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-coral)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.12em',
+                        marginBottom: '0.85rem',
+                      }}
+                    >
+                      FAQ
+                    </div>
+                    <h2
+                      className="pub-heading"
+                      style={{
+                        fontSize: 'clamp(1.95rem, 3.6vw, 2.7rem)',
+                        lineHeight: 1.1,
+                        letterSpacing: '-0.03em',
+                        color: 'var(--pub-ink)',
+                        margin: '0 0 1.25rem 0',
+                      }}
+                    >
+                      Hal yang mungkin<br />
+                      ingin Anda tahu.
+                    </h2>
+                    <Link
+                      to="/faq"
+                      className="pub-btn-interactive"
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-coral)',
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                      }}
+                    >
+                      <span>Lihat seluruh pertanyaan di halaman FAQ</span>
+                      <ArrowRight size={14} className="pub-arrow-icon" />
+                    </Link>
+                  </div>
 
-                        {isOpen && (
-                          <p style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, margin: 0 }}>
-                            {faq.a}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {/* Right Dashed Q1..Qn Accordion Rows */}
+                  <div className="pub-hfaq-right">
+                    {faqs.map((faq, idx) => {
+                      const isOpen = openFaqIndex === idx;
+                      return (
+                        <div
+                          key={idx}
+                          className={`pub-hfaq-row${isOpen ? ' is-open' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className="pub-hfaq-trigger"
+                            onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                            aria-expanded={isOpen}
+                          >
+                            <span className="pub-hfaq-qnum">Q{idx + 1}</span>
+                            <span className="pub-hfaq-qtitle pub-heading">{faq.q}</span>
+                            <span className={`pub-hfaq-btn-box${isOpen ? ' is-open' : ''}`} aria-hidden="true">
+                              {isOpen ? <Minus size={14} strokeWidth={2.4} /> : <Plus size={14} strokeWidth={2.4} />}
+                            </span>
+                          </button>
+
+                          <div className="pub-hfaq-collapse">
+                            <div className="pub-hfaq-collapse-inner">
+                              <p className="pub-hfaq-answer">{faq.a}</p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Bottom decorative architectural cap row */}
+                <div className="pub-hfaq-cap-row pub-hfaq-cap-bottom" aria-hidden="true">
+                  <div className="pub-hfaq-cap-left" />
+                  <div className="pub-hfaq-cap-right">
+                    <span className="pub-hfaq-cap-mid" />
+                  </div>
                 </div>
               </div>
             </div>
+
+            <style>{`
+              .pub-hfaq-frame {
+                border-left: 1px dashed #D6CEC2;
+                border-right: 1px dashed #D6CEC2;
+              }
+              .pub-hfaq-cap-row {
+                display: grid;
+                grid-template-columns: minmax(250px, 0.42fr) minmax(0, 1fr);
+                height: 38px;
+                border-bottom: 1px dashed #D6CEC2;
+              }
+              .pub-hfaq-cap-bottom {
+                border-bottom: none;
+                border-top: 1px dashed #D6CEC2;
+              }
+              .pub-hfaq-cap-left {
+                border-right: 1px dashed #D6CEC2;
+              }
+              .pub-hfaq-cap-right {
+                position: relative;
+              }
+              .pub-hfaq-cap-mid {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: 50%;
+                border-left: 1px dashed #D6CEC2;
+              }
+              .pub-hfaq-grid {
+                display: grid;
+                grid-template-columns: minmax(250px, 0.42fr) minmax(0, 1fr);
+                align-items: stretch;
+              }
+              .pub-hfaq-left {
+                border-right: 1px dashed #D6CEC2;
+                padding: 2rem 2rem 2.25rem 1.75rem;
+              }
+              .pub-hfaq-right {
+                display: flex;
+                flex-direction: column;
+              }
+              .pub-hfaq-row {
+                border-bottom: 1px dashed #D6CEC2;
+                transition: background-color 0.24s ease;
+              }
+              .pub-hfaq-row:last-child {
+                border-bottom: none;
+              }
+              .pub-hfaq-row:hover {
+                background-color: rgba(255, 255, 255, 0.48);
+              }
+              .pub-hfaq-row.is-open {
+                background-color: rgba(255, 255, 255, 0.78);
+              }
+              .pub-hfaq-trigger {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 36px minmax(0, 1fr) 32px;
+                align-items: center;
+                gap: 1rem;
+                padding: 1.4rem 1.65rem;
+                background: none;
+                border: none;
+                cursor: pointer;
+                text-align: left;
+              }
+              .pub-hfaq-qnum {
+                font-family: var(--font-mono);
+                font-size: 0.74rem;
+                font-weight: 600;
+                color: var(--pub-muted);
+                transition: color 0.2s ease;
+              }
+              .pub-hfaq-row.is-open .pub-hfaq-qnum {
+                color: var(--pub-coral);
+              }
+              .pub-hfaq-qtitle {
+                font-size: 1rem;
+                font-weight: 600;
+                line-height: 1.45;
+                color: var(--pub-ink);
+                letter-spacing: -0.015em;
+              }
+              .pub-hfaq-btn-box {
+                width: 30px;
+                height: 30px;
+                border-radius: 7px;
+                border: 1px solid var(--pub-line);
+                background-color: var(--pub-surface);
+                color: var(--pub-ink);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+              }
+              .pub-hfaq-btn-box.is-open {
+                background-color: var(--pub-coral);
+                border-color: var(--pub-coral);
+                color: #FFFFFF;
+              }
+              .pub-hfaq-collapse {
+                display: grid;
+                grid-template-rows: 0fr;
+                opacity: 0;
+                transition: grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+              }
+              .pub-hfaq-row.is-open .pub-hfaq-collapse {
+                grid-template-rows: 1fr;
+                opacity: 1;
+              }
+              .pub-hfaq-collapse-inner {
+                overflow: hidden;
+                min-height: 0;
+              }
+              .pub-hfaq-answer {
+                margin: 0;
+                padding: 0 4.25rem 1.5rem calc(1.65rem + 36px + 1rem);
+                font-size: 0.9rem;
+                line-height: 1.7;
+                color: var(--pub-ink-soft);
+              }
+              @media (max-width: 860px) {
+                .pub-hfaq-cap-row { display: none; }
+                .pub-hfaq-frame {
+                  border-top: 1px dashed #D6CEC2;
+                  border-bottom: 1px dashed #D6CEC2;
+                }
+                .pub-hfaq-grid { grid-template-columns: 1fr; }
+                .pub-hfaq-left {
+                  border-right: none;
+                  border-bottom: 1px dashed #D6CEC2;
+                  padding: 1.5rem 1.15rem;
+                }
+                .pub-hfaq-trigger {
+                  grid-template-columns: 30px minmax(0, 1fr) 30px;
+                  gap: 0.75rem;
+                  padding: 1.15rem 1.1rem;
+                }
+                .pub-hfaq-qtitle { font-size: 0.94rem; }
+                .pub-hfaq-answer {
+                  padding: 0 1.15rem 1.25rem calc(1.1rem + 30px + 0.75rem);
+                  font-size: 0.87rem;
+                }
+              }
+              @media (max-width: 480px) {
+                .pub-hfaq-answer { padding: 0 1rem 1.2rem 1rem; }
+              }
+            `}</style>
           </section>
         </div>
         );

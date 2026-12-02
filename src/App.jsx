@@ -15,11 +15,13 @@ import LoginPage from './pages/public/LoginPage';
 
 // Competition Dashboard (Internal multi-role operations)
 import DashboardPage from './pages/dashboard/DashboardPage';
+import PwaPromptManager from './components/common/PwaPromptManager';
 
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <PwaPromptManager />
         <Routes>
           {/* Public Website Routes */}
           <Route path="/" element={<PublicLayout />}>

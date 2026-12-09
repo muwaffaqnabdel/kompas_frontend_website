@@ -22,6 +22,12 @@ import {
 } from 'lucide-react';
 import { getStoredPublicEvents, saveStoredPublicEvent, getStoredBanner, saveStoredBanner, DEFAULT_PUBLIC_EVENTS } from '../../../data/publicEvents';
 import DocumentPreviewModal from '../../common/DocumentPreviewModal';
+import {
+  parseQuotaNumber,
+  toDateInputValue,
+  formatDeadlineShort,
+  evaluateEventRegistration,
+} from '../../../utils/eventRegistration';
 
 const DEFAULT_BANNER_FALLBACK = 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1000&q=80';
 
@@ -66,15 +72,16 @@ export default function AdminPanitiaEventSettings({
   };
 
   // Local Form State
+  const initialQuotaNum = parseQuotaNumber(currentEvent.maxQuota ?? currentEvent.quota);
   const [formData, setFormData] = useState(() => ({
     title: currentEvent.name || currentEvent.title || '',
     category: currentEvent.category || 'SMA/SMK Sederajat',
     organizer: currentEvent.organizer || '',
     date: safeDateInputValue(currentEvent.eventDate, currentEvent.date || ''),
-    registrationDeadline: currentEvent.registrationDeadline || '',
+    registrationDeadline: toDateInputValue(currentEvent.registrationDeadline),
     location: currentEvent.location || '',
     address: currentEvent.address || '',
-    quota: currentEvent.quota || '32 Tim',
+    quota: initialQuotaNum !== null ? String(initialQuotaNum) : '',
     fee: currentEvent.fee || 'Rp 650.000 / Tim',
     status: currentEvent.status || 'REGISTRATION_OPEN',
     shortDesc: currentEvent.description || currentEvent.shortDesc || '',
@@ -103,16 +110,23 @@ export default function AdminPanitiaEventSettings({
   useEffect(() => {
     if (currentEvent) {
       const resolvedBanner = resolveBanner(currentEvent);
+      const syncedQuotaNum = parseQuotaNumber(currentEvent.maxQuota ?? currentEvent.quota);
+      const hasBackendQuota = currentEvent.maxQuota !== undefined;
+      const hasBackendDeadline = currentEvent.registrationDeadline !== undefined;
       setFormData((prev) => ({
         ...prev,
         title: currentEvent.name || currentEvent.title || prev.title,
         category: currentEvent.category || prev.category || 'SMA/SMK Sederajat',
         organizer: currentEvent.organizer || prev.organizer || '',
         date: safeDateInputValue(currentEvent.eventDate, currentEvent.date || prev.date),
-        registrationDeadline: currentEvent.registrationDeadline || prev.registrationDeadline || '',
+        registrationDeadline: hasBackendDeadline
+          ? toDateInputValue(currentEvent.registrationDeadline)
+          : prev.registrationDeadline || '',
         location: currentEvent.location || prev.location || '',
         address: currentEvent.address || prev.address || '',
-        quota: currentEvent.quota || prev.quota || '32 Tim',
+        quota: hasBackendQuota
+          ? (syncedQuotaNum !== null ? String(syncedQuotaNum) : '')
+          : (prev.quota || ''),
         fee: currentEvent.fee || prev.fee || 'Rp 650.000 / Tim',
         status: currentEvent.status || prev.status || 'REGISTRATION_OPEN',
         shortDesc: currentEvent.description || currentEvent.shortDesc || prev.shortDesc,
@@ -122,7 +136,16 @@ export default function AdminPanitiaEventSettings({
       setJuknisUrl(currentEvent.juknisUrl || '');
       setJuknisName(currentEvent.juknisName || '');
     }
-  }, [currentEvent?.id, currentEvent?.bannerUrl, currentEvent?.name, currentEvent?.juknisUrl, currentEvent?.juknisName, eventId]);
+  }, [
+    currentEvent?.id,
+    currentEvent?.bannerUrl,
+    currentEvent?.name,
+    currentEvent?.juknisUrl,
+    currentEvent?.juknisName,
+    currentEvent?.maxQuota,
+    currentEvent?.registrationDeadline,
+    eventId,
+  ]);
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({
@@ -429,29 +452,27 @@ export default function AdminPanitiaEventSettings({
       }
       saveStoredPublicEvent(currentEvent.slug || currentEvent.id, formData);
 
-      // 2. Simpan ke backend Supabase via API Panitia
+      // 2. Simpan ke backend Supabase via API Panitia (termasuk Kuota & Batas Akhir Pendaftaran)
+      const parsedQuota = parseQuotaNumber(formData.quota);
+      const payload = {
+        eventId: currentEvent.id,
+        name: formData.title,
+        description: formData.shortDesc,
+        location: formData.location,
+        eventDate: formData.date ? new Date(formData.date) : currentEvent.eventDate,
+        bannerUrl: formData.bannerUrl,
+        maxQuota: parsedQuota,
+        registrationDeadline: formData.registrationDeadline ? formData.registrationDeadline : null,
+      };
+
       if (onUpdateEvent) {
-        await onUpdateEvent({
-          eventId: currentEvent.id,
-          name: formData.title,
-          description: formData.shortDesc,
-          location: formData.location,
-          eventDate: formData.date ? new Date(formData.date) : currentEvent.eventDate,
-          bannerUrl: formData.bannerUrl,
-        });
+        await onUpdateEvent(payload);
       } else {
         await fetch('/api/panitia/event', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({
-            eventId: currentEvent.id,
-            name: formData.title,
-            description: formData.shortDesc,
-            location: formData.location,
-            eventDate: formData.date ? new Date(formData.date) : currentEvent.eventDate,
-            bannerUrl: formData.bannerUrl,
-          }),
+          body: JSON.stringify(payload),
         });
       }
 
@@ -469,15 +490,16 @@ export default function AdminPanitiaEventSettings({
     saveStoredBanner(currentEvent.id, DEFAULT_BANNER_FALLBACK);
     if (currentEvent.slug) saveStoredBanner(currentEvent.slug, DEFAULT_BANNER_FALLBACK);
     if (eventId) saveStoredBanner(eventId, DEFAULT_BANNER_FALLBACK);
+    const resetQuota = parseQuotaNumber(defaultEv.maxQuota ?? defaultEv.quota);
     setFormData({
       title: defaultEv.title || defaultEv.name || '',
       category: defaultEv.category || 'SMA/SMK Sederajat',
       organizer: defaultEv.organizer || '',
-      date: defaultEv.date || '',
-      registrationDeadline: defaultEv.registrationDeadline || '',
+      date: safeDateInputValue(defaultEv.date, ''),
+      registrationDeadline: toDateInputValue(defaultEv.registrationDeadline),
       location: defaultEv.location || '',
       address: defaultEv.address || '',
-      quota: defaultEv.quota || '32 Tim',
+      quota: resetQuota !== null ? String(resetQuota) : '',
       fee: defaultEv.fee || 'Rp 650.000 / Tim',
       status: defaultEv.status || 'REGISTRATION_OPEN',
       shortDesc: defaultEv.shortDesc || defaultEv.description || '',
@@ -934,10 +956,9 @@ export default function AdminPanitiaEventSettings({
                   Tanggal Pelaksanaan (Hari H):
                 </label>
                 <input
-                  type="text"
-                  value={formData.date}
+                  type="date"
+                  value={toDateInputValue(formData.date)}
                   onChange={(e) => handleInputChange('date', e.target.value)}
-                  placeholder="Contoh: 15 November 2026"
                   style={{
                     width: '100%',
                     padding: '0.6rem 0.85rem',
@@ -953,14 +974,32 @@ export default function AdminPanitiaEventSettings({
 
               {/* Batas Akhir Pendaftaran */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
-                  Batas Akhir Pendaftaran:
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
+                    Batas Akhir Pendaftaran:
+                  </label>
+                  {formData.registrationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange('registrationDeadline', '')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-coral)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Hapus Batas
+                    </button>
+                  )}
+                </div>
                 <input
-                  type="text"
-                  value={formData.registrationDeadline}
+                  type="date"
+                  value={toDateInputValue(formData.registrationDeadline)}
                   onChange={(e) => handleInputChange('registrationDeadline', e.target.value)}
-                  placeholder="Contoh: 01 November 2026"
                   style={{
                     width: '100%',
                     padding: '0.6rem 0.85rem',
@@ -972,6 +1011,9 @@ export default function AdminPanitiaEventSettings({
                     outline: 'none',
                   }}
                 />
+                <div style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', marginTop: '0.3rem', lineHeight: 1.4 }}>
+                  Terbuka s/d pukul 23:59 WIB pada tanggal ini, lalu pendaftaran tim baru otomatis ditutup.
+                </div>
               </div>
 
               {/* Lokasi / Venue */}
@@ -1000,13 +1042,15 @@ export default function AdminPanitiaEventSettings({
               {/* Kuota & Biaya */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
-                  Kuota Peserta:
+                  Kuota Maksimal Peserta (Tim):
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="0"
+                  max="500"
                   value={formData.quota}
-                  onChange={(e) => handleInputChange('quota', e.target.value)}
-                  placeholder="Contoh: 32 Tim"
+                  onChange={(e) => handleInputChange('quota', e.target.value.replace(/\D/g, ''))}
+                  placeholder="Contoh: 35 (kosong/0 = tanpa batas)"
                   style={{
                     width: '100%',
                     padding: '0.6rem 0.85rem',
@@ -1018,6 +1062,20 @@ export default function AdminPanitiaEventSettings({
                     outline: 'none',
                   }}
                 />
+                {(() => {
+                  const regEval = evaluateEventRegistration({
+                    ...currentEvent,
+                    maxQuota: parseQuotaNumber(formData.quota),
+                    registrationDeadline: formData.registrationDeadline || null,
+                  });
+                  return (
+                    <div style={{ fontSize: '0.72rem', marginTop: '0.3rem', lineHeight: 1.4, color: regEval.isRegistrationClosed ? '#B45309' : 'var(--pub-muted)', fontWeight: regEval.isRegistrationClosed ? 700 : 500 }}>
+                      {regEval.maxQuota !== null
+                        ? `Terdaftar saat ini: ${regEval.registeredCount} / ${regEval.maxQuota} Tim · ${regEval.isQuotaFull ? 'Kuota penuh (otomatis terkunci).' : `Sisa ${regEval.remainingSlots} slot.`}`
+                        : `Terdaftar saat ini: ${regEval.registeredCount} Tim (tanpa batas kuota).`}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>
@@ -1564,7 +1622,9 @@ export default function AdminPanitiaEventSettings({
                   color: 'var(--pub-muted)',
                 }}
               >
-                {formData.quota ? `Kuota: ${formData.quota}` : 'Lihat Detail & Juknis'}
+                {parseQuotaNumber(formData.quota)
+                  ? `Kuota: ${parseQuotaNumber(formData.quota)} Tim${formData.registrationDeadline ? ` · Tutup ${formatDeadlineShort(formData.registrationDeadline)}` : ''}`
+                  : 'Lihat Detail & Juknis'}
               </div>
 
               <div

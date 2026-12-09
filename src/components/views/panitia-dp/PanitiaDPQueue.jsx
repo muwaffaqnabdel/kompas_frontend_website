@@ -9,6 +9,8 @@ export default function PanitiaDPQueue({
   activeTeamId = null,
   calledTeamIds = [],
   transferredTeamIds = [],
+  dpStatusLoaded = false,
+  callingTeamId = null,
   onCallParticipant,
 }) {
   // ==============================================================
@@ -59,11 +61,20 @@ export default function PanitiaDPQueue({
         ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           {participantsList.map((team, idx) => {
-            const isTransferred = transferredTeamIds.includes(team.id);
-            const isActiveInPos1 = activeTeamId === team.id;
+            const isTransferred = transferredTeamIds.includes(team.id) || Boolean(team.hasPassedPos1);
+            const isActiveInPos1 = activeTeamId === team.id || (!isTransferred && team.activeDpOrder === 1);
             const isCalled = calledTeamIds.includes(team.id) || isActiveInPos1;
+            const isBeingCalledNow = callingTeamId === team.id;
             const membersQty = team.membersCount ?? (Array.isArray(team.members) ? team.members.length : 16);
             const isQualifiedStatus = ['VALIDATED', 'SCHEDULED', 'SCORED', 'FEEDBACK_GENERATED', 'FINALIZED'].includes(team.status);
+
+            const transferredLabel = team.isFinishedDp4
+              ? 'Selesai Tampil ✓'
+              : team.activeDpOrder === 4
+              ? 'Sedang di Pos 04 ✓'
+              : team.activeDpOrder === 3
+              ? 'Sedang di Pos 03 ✓'
+              : 'Lolos ke Pos 02 ✓';
 
             return (
               <div
@@ -145,7 +156,7 @@ export default function PanitiaDPQueue({
                       }}
                     >
                       <CheckCircle size={13} />
-                      <span>Lolos ke Pos 02 ✓</span>
+                      <span>{transferredLabel}</span>
                     </span>
                   ) : isActiveInPos1 ? (
                     <span
@@ -181,9 +192,24 @@ export default function PanitiaDPQueue({
                     >
                       Telah Dipanggil
                     </button>
+                  ) : !dpStatusLoaded ? (
+                    <span
+                      style={{
+                        padding: '0.35rem 0.75rem',
+                        borderRadius: '8px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: 'var(--pub-canvas)',
+                        color: 'var(--pub-muted)',
+                        border: '1px solid var(--pub-line)',
+                      }}
+                    >
+                      Memuat status...
+                    </span>
                   ) : (
                     <button
                       type="button"
+                      disabled={Boolean(callingTeamId)}
                       onClick={() => onCallParticipant && onCallParticipant(team)}
                       className="pub-btn-coral"
                       style={{
@@ -194,11 +220,12 @@ export default function PanitiaDPQueue({
                         alignItems: 'center',
                         gap: '0.35rem',
                         borderRadius: '8px',
-                        cursor: 'pointer',
+                        cursor: callingTeamId ? 'wait' : 'pointer',
+                        opacity: isBeingCalledNow ? 0.75 : 1,
                       }}
                     >
                       <Bell size={13} />
-                      <span>Panggil Masuk DP 1</span>
+                      <span>{isBeingCalledNow ? 'Memanggil...' : 'Panggil Masuk DP 1'}</span>
                     </button>
                   )}
                 </div>

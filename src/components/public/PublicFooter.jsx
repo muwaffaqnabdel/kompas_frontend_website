@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, X, ShieldCheck, FileText } from 'lucide-react';
-import kompasLogo from '../../assets/kompas-logo.png';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { X, ShieldCheck, FileText, Compass } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const LEGAL_DOCS = {
@@ -57,8 +56,25 @@ const LEGAL_DOCS = {
 
 export default function PublicFooter() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | null
   const dashboardTarget = user ? '/dashboard' : '/login';
+
+  const jumpToSection = (hashId) => {
+    if (location.pathname === '/') {
+      const target = document.getElementById(hashId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    navigate('/');
+    window.setTimeout(() => {
+      const target = document.getElementById(hashId);
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
+  };
 
   useEffect(() => {
     if (!legalModal) return;
@@ -81,203 +97,195 @@ export default function PublicFooter() {
     <>
       <footer
         style={{
-          backgroundColor: 'var(--pub-navy)',
-          color: '#F8FAFC',
-          paddingTop: '4.5rem',
-          paddingBottom: '3rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+          backgroundColor: '#131E2E',
+          color: '#D6D3D1',
+          paddingTop: '3.25rem',
+          paddingBottom: '2.5rem',
         }}
       >
         <div className="pub-container">
-          {/* Main Grid Columns */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '2.5rem',
-              paddingBottom: '3.5rem',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-            }}
-          >
-            {/* Brand Column */}
-            <div style={{ maxWidth: '320px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
-                <img
-                  src={kompasLogo}
-                  alt="KOMPAS"
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '8px',
-                    display: 'block',
-                    objectFit: 'cover',
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                  }}
-                />
+          {/* 4-Column Footer Grid (Matching New Editorial Design) */}
+          <div className="kmp-footer-grid">
+            {/* Column 1: Brand */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', color: '#FFFFFF' }}>
                 <span
                   style={{
-                    fontFamily: 'var(--font-heading)',
-                    fontSize: '1.35rem',
-                    fontWeight: 800,
-                    color: '#FFFFFF',
-                    letterSpacing: '-0.02em',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
                   }}
                 >
-                  KOMPAS<span style={{ color: 'var(--pub-coral)' }}>.</span>
+                  <Compass size={16} color="#FFFFFF" />
+                </span>
+                <span style={{ fontFamily: 'var(--font-heading)', fontSize: '0.92rem', fontWeight: 700, letterSpacing: '-0.01em' }}>
+                  KOMPAS
                 </span>
               </div>
-              <p style={{ fontSize: '0.875rem', color: '#94A3B8', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                Platform terintegrasi untuk membantu penyelenggara menjalankan kompetisi Paskibra dengan lebih rapi, transparan, dan terkendali—dari pendaftaran sampai hasil akhir.
+              <p style={{ marginTop: '0.85rem', fontSize: '0.76rem', lineHeight: 1.65, color: '#94A3B8', marginBottom: 0, maxWidth: '250px' }}>
+                Sistem penilaian dan penguncian workflow operasional lomba Paskibra berbasis PWA dengan dukungan AI-Assisted Feedback.
               </p>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#CBD5E1', backgroundColor: 'rgba(255, 255, 255, 0.08)', padding: '0.3rem 0.65rem', borderRadius: '4px' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981' }} />
-                <span>Sistem Operasional Aktif</span>
-              </div>
             </div>
 
-            {/* Platform Column */}
+            {/* Column 2: Navigasi */}
             <div>
-              <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1rem' }}>
-                Platform
-              </h4>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.875rem' }}>
+              <p className="kmp-footer-col-title">Navigasi</p>
+              <ul className="kmp-footer-list">
                 <li>
-                  <Link to="/platform" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Overview Fitur
+                  <button type="button" onClick={() => jumpToSection('kompetisi')} className="kmp-footer-btn-link">
+                    Daftar Kompetisi
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => jumpToSection('alur')} className="kmp-footer-btn-link">
+                    Alur Operasional
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => jumpToSection('peran')} className="kmp-footer-btn-link">
+                    Akses Peran
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => jumpToSection('faq')} className="kmp-footer-btn-link">
+                    FAQ
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Modul Sistem */}
+            <div>
+              <p className="kmp-footer-col-title">Modul Sistem</p>
+              <ul className="kmp-footer-list">
+                <li>
+                  <Link to="/cara-kerja" className="kmp-footer-link">
+                    Penguncian Pos DP 1&ndash;4
                   </Link>
                 </li>
                 <li>
-                  <Link to="/cara-kerja" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Alur Operasional 4 Pos DP
+                  <Link to="/platform" className="kmp-footer-link">
+                    E-Scoring Lapangan
                   </Link>
                 </li>
                 <li>
-                  <Link to="/platform" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Penjurian Digital & Evaluasi AI
+                  <Link to="/platform" className="kmp-footer-link">
+                    AI Voice Feedback
                   </Link>
                 </li>
                 <li>
-                  <Link to={dashboardTarget} style={{ color: '#F87171', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <span>{user ? 'Buka Dashboard Operasional' : 'Masuk Dashboard Operasional'}</span>
-                    <ArrowUpRight size={14} />
+                  <Link to="/event" className="kmp-footer-link">
+                    Rekap Real-Time
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Event & Peserta Column */}
+            {/* Column 4: Akses Cepat */}
             <div>
-              <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1rem' }}>
-                Event & Peserta
-              </h4>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.875rem' }}>
+              <p className="kmp-footer-col-title">Akses Cepat</p>
+              <ul className="kmp-footer-list">
                 <li>
-                  <Link to="/event" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Katalog Lomba Aktif
+                  <Link to={dashboardTarget} className="kmp-footer-link">
+                    {user ? 'Buka Portal' : 'Masuk Portal'}
                   </Link>
                 </li>
                 <li>
-                  <Link to="/event" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Jadwal & Juknis Resmi
+                  <Link to="/untuk-penyelenggara" className="kmp-footer-link">
+                    Ajukan Event Baru
                   </Link>
                 </li>
                 <li>
-                  <Link to="/faq" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Panduan Pendaftaran & Berkas
-                  </Link>
+                  <button type="button" onClick={() => setLegalModal('privacy')} className="kmp-footer-btn-link">
+                    Kebijakan Privasi
+                  </button>
                 </li>
                 <li>
-                  <Link to="/login" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Portal Kontingen Sekolah
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Penyelenggara & Kontak Column */}
-            <div>
-              <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.9375rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1rem' }}>
-                Untuk Penyelenggara
-              </h4>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.875rem' }}>
-                <li>
-                  <Link to="/untuk-penyelenggara" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Mulai Selenggarakan Lomba
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/untuk-penyelenggara" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Konsultasi Konfigurasi Event
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/faq" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    Pertanyaan Umum (FAQ)
-                  </Link>
-                </li>
-                <li>
-                  <a href="mailto:halo@kompas.id" style={{ color: '#94A3B8', textDecoration: 'none', transition: 'color 0.15s ease' }}>
-                    halo@kompas.id
-                  </a>
+                  <button type="button" onClick={() => setLegalModal('terms')} className="kmp-footer-btn-link">
+                    Syarat &amp; Ketentuan
+                  </button>
                 </li>
               </ul>
             </div>
           </div>
 
           {/* Bottom Bar */}
-          <div
-            style={{
-              paddingTop: '2rem',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              fontSize: '0.8125rem',
-              color: '#64748B',
-            }}
-          >
-            <div>
-              &copy; {new Date().getFullYear()} KOMPAS. Platform Manajemen Kompetisi Paskibra Indonesia.
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
-              <button
-                type="button"
-                onClick={() => setLegalModal('privacy')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  color: '#94A3B8',
-                  fontSize: 'inherit',
-                  fontFamily: 'inherit',
-                  cursor: 'pointer',
-                }}
-              >
-                Kebijakan Privasi
-              </button>
-              <button
-                type="button"
-                onClick={() => setLegalModal('terms')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  color: '#94A3B8',
-                  fontSize: 'inherit',
-                  fontFamily: 'inherit',
-                  cursor: 'pointer',
-                }}
-              >
-                Syarat & Ketentuan
-              </button>
-              <Link to={dashboardTarget} style={{ color: '#CBD5E1', textDecoration: 'none', fontWeight: 600 }}>
-                Akses Internal
-              </Link>
-            </div>
+          <div className="kmp-footer-bottom">
+            <p style={{ margin: 0 }}>
+              &copy; {new Date().getFullYear()} KOMPAS &mdash; Portal Operasional Kompetisi Paskibra.
+            </p>
+            <p style={{ margin: 0 }}>
+              Mitra riset: Paguyuban Pembaris Brebes
+            </p>
           </div>
         </div>
+
+        <style>{`
+          .kmp-footer-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 2rem;
+          }
+          .kmp-footer-col-title {
+            margin: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #FFFFFF;
+          }
+          .kmp-footer-list {
+            list-style: none;
+            padding: 0;
+            margin: 0.75rem 0 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+          }
+          .kmp-footer-link,
+          .kmp-footer-btn-link {
+            font-size: 0.78rem;
+            color: #94A3B8;
+            text-decoration: none;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: left;
+            transition: color 0.15s ease;
+          }
+          .kmp-footer-link:hover,
+          .kmp-footer-btn-link:hover {
+            color: #FFFFFF;
+          }
+          .kmp-footer-bottom {
+            margin-top: 2.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            font-size: 0.76rem;
+            color: #94A3B8;
+          }
+          @media (max-width: 900px) {
+            .kmp-footer-grid {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+          }
+          @media (max-width: 560px) {
+            .kmp-footer-grid {
+              grid-template-columns: 1fr;
+            }
+          }
+        `}</style>
       </footer>
 
       {/* Modal Kebijakan Privasi & Syarat Ketentuan */}

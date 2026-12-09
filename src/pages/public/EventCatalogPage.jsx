@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { getStoredBanner } from '../../data/publicEvents';
 import { CardGridSkeleton } from '../../components/common/Skeleton';
+import { evaluateEventRegistration } from '../../utils/eventRegistration';
 
 const STATUS_META = {
   REGISTRATION_OPEN: { label: 'PENDAFTARAN DIBUKA', group: 'OPEN', className: 'pub-badge-open' },
@@ -278,10 +279,20 @@ export default function EventCatalogPage() {
                 const fallbackGradient = BANNER_GRADIENTS[index % BANNER_GRADIENTS.length];
                 const organizerName = evt.organizer || evt.adminPanitia?.fullName || 'Panitia Pelaksana KOMPAS';
                 const totalTeams = evt.totalParticipantsCount ?? evt._count?.participants ?? 0;
+                const regState = evaluateEventRegistration(evt);
                 const categoryLabel =
                   Array.isArray(evt.categories) && evt.categories.length > 0
                     ? evt.categories.slice(0, 2).join(' · ')
                     : 'KOMPETISI PASKIBRA';
+                const displayBadgeLabel = regState.isQuotaFull
+                  ? 'KUOTA PENUH'
+                  : regState.isDeadlinePassed
+                    ? 'PENDAFTARAN DITUTUP'
+                    : statusInfo.label;
+                const displayBadgeClass =
+                  regState.isQuotaFull || regState.isDeadlinePassed
+                    ? 'pub-badge-closed'
+                    : statusInfo.className;
 
                 return (
                   <Link
@@ -325,8 +336,8 @@ export default function EventCatalogPage() {
                         >
                           EVENT BOARD / {boardNumber}
                         </span>
-                        <span className={statusInfo.className} style={{ fontSize: '0.675rem' }}>
-                          {statusInfo.label}
+                        <span className={displayBadgeClass} style={{ fontSize: '0.675rem' }}>
+                          {displayBadgeLabel}
                         </span>
                       </div>
 
@@ -490,10 +501,14 @@ export default function EventCatalogPage() {
                           style={{
                             fontSize: '0.85rem',
                             fontWeight: 500,
-                            color: 'var(--pub-muted)',
+                            color: regState.isQuotaFull ? 'var(--pub-coral)' : 'var(--pub-muted)',
                           }}
                         >
-                          {totalTeams > 0 ? `${totalTeams} tim terdaftar` : 'Lihat Detail & Persyaratan'}
+                          {regState.maxQuota !== null
+                            ? `${totalTeams} / ${regState.maxQuota} tim terdaftar`
+                            : totalTeams > 0
+                              ? `${totalTeams} tim terdaftar`
+                              : 'Lihat Detail & Persyaratan'}
                         </div>
 
                         <div

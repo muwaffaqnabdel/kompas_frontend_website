@@ -1,5 +1,6 @@
-import React from 'react';
-import { Bell, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Bell, Check, Clock } from 'lucide-react';
+import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../../utils/formatDuration';
 
 function formatTimeWib(val) {
   if (!val) return '';
@@ -26,6 +27,17 @@ export default function PesertaLiveDPTracker({
   onSimulatePopup,
   onSimulateTopPush,
 }) {
+  const performanceTimer = dpStatus?.performanceTimer || null;
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (performanceTimer?.status !== 'RUNNING' || !performanceTimer?.startedAt) return undefined;
+    setTimerNowMs(Date.now());
+    const intervalId = setInterval(() => {
+      setTimerNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(intervalId);
+  }, [performanceTimer?.status, performanceTimer?.startedAt]);
+
   if (!activeRegistration) return null;
 
   const steps = Array.isArray(dpStatus?.steps) && dpStatus.steps.length === 4
@@ -40,6 +52,11 @@ export default function PesertaLiveDPTracker({
   const currentPos = dpStatus?.currentPos ?? null;
   const isQualified = dpStatus ? Boolean(dpStatus.isQualifiedForDP) : ['VALIDATED', 'SCHEDULED', 'SCORED', 'FEEDBACK_GENERATED', 'FINALIZED'].includes(activeRegistration.status);
   const activeDp = dpStatus?.activeDp || null;
+
+  const liveElapsedSec =
+    performanceTimer?.status === 'RUNNING' && performanceTimer?.startedAt
+      ? computeElapsedSeconds(performanceTimer.startedAt, null, timerNowMs)
+      : performanceTimer?.durationSeconds ?? null;
 
   // Hitung lebar garis progres berwarna #C94B3C (identik dengan gaya PesertaTimeline)
   let progressPercent = 0;
@@ -325,24 +342,58 @@ export default function PesertaLiveDPTracker({
         ) : currentPos === 'FINISHED' ? (
           <div
             style={{
-              padding: '0.85rem 1rem',
+              padding: '0.9rem 1.05rem',
               borderRadius: '10px',
               backgroundColor: '#ECFDF5',
               border: '1px solid #A7F3D0',
               color: '#065F46',
               fontSize: '0.82rem',
               lineHeight: 1.5,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
             }}
           >
-            <strong>Penampilan Selesai:</strong> Pasukan telah menyelesaikan seluruh tahapan dari DP 1 hingga DP 4 (Arena Utama). Pantau hasil penilaian pada menu <strong>Nilai &amp; Evaluasi Juri</strong>.
+            <div style={{ flex: '1 1 260px' }}>
+              <strong>Penampilan Selesai:</strong> Pasukan telah menyelesaikan seluruh tahapan dari DP 1 hingga DP 4 (Arena Utama). Pantau hasil penilaian pada menu <strong>Nilai &amp; Evaluasi Juri</strong>.
+            </div>
+            {performanceTimer && liveElapsedSec != null && (
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #6EE7B7',
+                  borderRadius: '10px',
+                  padding: '0.5rem 0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  flexShrink: 0,
+                }}
+              >
+                <Clock size={16} color="#059669" />
+                <div>
+                  <div style={{ fontSize: '0.67rem', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Durasi Penampilan (DP 4)
+                  </div>
+                  <div className="tabular-nums" style={{ fontSize: '1rem', fontWeight: 900, color: '#065F46', fontFamily: 'var(--font-mono)' }}>
+                    {formatDurationClock(liveElapsedSec)}{' '}
+                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, color: '#047857' }}>
+                      ({formatDurationReadable(liveElapsedSec)})
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : typeof currentPos === 'number' && activeDp ? (
           <div
             style={{
               padding: '0.9rem 1.05rem',
               borderRadius: '11px',
-              backgroundColor: currentPos === 1 ? 'rgba(201, 75, 60, 0.08)' : 'var(--pub-canvas)',
-              border: currentPos === 1 ? '1px solid rgba(201, 75, 60, 0.35)' : '1px solid var(--pub-line)',
+              backgroundColor: currentPos === 1 ? 'rgba(201, 75, 60, 0.08)' : currentPos === 4 ? '#FFFBFB' : 'var(--pub-canvas)',
+              border: currentPos === 1 || currentPos === 4 ? '1px solid rgba(201, 75, 60, 0.35)' : '1px solid var(--pub-line)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -351,7 +402,7 @@ export default function PesertaLiveDPTracker({
             }}
           >
             <div style={{ flex: '1 1 260px' }}>
-              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: currentPos === 1 ? '#C94B3C' : 'var(--pub-ink)' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: currentPos === 1 || currentPos === 4 ? '#C94B3C' : 'var(--pub-ink)' }}>
                 {activeDp.name}
                 {activeDp.dp4ScoringOpen && (
                   <span
@@ -373,22 +424,89 @@ export default function PesertaLiveDPTracker({
                 {activeDp.instruction}
               </div>
             </div>
-            {activeDp.enteredAt && (
-              <div
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  color: 'var(--pub-ink)',
-                  backgroundColor: 'var(--pub-surface)',
-                  border: '1px solid var(--pub-line)',
-                  padding: '0.35rem 0.7rem',
-                  borderRadius: '8px',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Masuk: <span className="tabular-nums">{formatTimeWib(activeDp.enteredAt)}</span>
-              </div>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {currentPos === 4 && performanceTimer?.status === 'IDLE' && (
+                <div
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-mono)',
+                    color: '#475569',
+                    backgroundColor: '#F1F5F9',
+                    border: '1px solid #CBD5E1',
+                    padding: '0.35rem 0.72rem',
+                    borderRadius: '8px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.38rem',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Clock size={13} color="#64748B" />
+                  <span>00:00 (Siap Mulai)</span>
+                </div>
+              )}
+              {currentPos === 4 && performanceTimer?.status === 'RUNNING' && liveElapsedSec != null && (
+                <div
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.85rem',
+                    fontWeight: 900,
+                    fontFamily: 'var(--font-mono)',
+                    color: '#FFFFFF',
+                    backgroundColor: '#0F172A',
+                    padding: '0.38rem 0.78rem',
+                    borderRadius: '8px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Clock size={14} color="#F87171" />
+                  <span>{formatDurationClock(liveElapsedSec)}</span>
+                </div>
+              )}
+              {currentPos === 4 && performanceTimer?.status === 'STOPPED' && liveElapsedSec != null && (
+                <div
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.82rem',
+                    fontWeight: 900,
+                    fontFamily: 'var(--font-mono)',
+                    color: '#065F46',
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #6EE7B7',
+                    padding: '0.36rem 0.75rem',
+                    borderRadius: '8px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Clock size={13} color="#059669" />
+                  <span>Selesai Timer: {formatDurationClock(liveElapsedSec)}</span>
+                </div>
+              )}
+              {activeDp.enteredAt && (
+                <div
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: 'var(--pub-ink)',
+                    backgroundColor: 'var(--pub-surface)',
+                    border: '1px solid var(--pub-line)',
+                    padding: '0.35rem 0.7rem',
+                    borderRadius: '8px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Masuk: <span className="tabular-nums">{formatTimeWib(activeDp.enteredAt)}</span>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div

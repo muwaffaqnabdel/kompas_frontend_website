@@ -37,7 +37,7 @@ const easeInOutCubic = (t) => {
 };
 
 export default function PaskibraFormationLoop() {
-  const stageRef = useRef(null);
+  const arenaRef = useRef(null);
   const dotElsRef = useRef([]);
   const bersafGuideRef = useRef(null);
   const banjarGuideRef = useRef(null);
@@ -50,35 +50,23 @@ export default function PaskibraFormationLoop() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const renderFrame = (now) => {
-      const stage = stageRef.current;
-      if (!stage) {
+      const arena = arenaRef.current;
+      if (!arena) {
         rafId = window.requestAnimationFrame(renderFrame);
         return;
       }
 
       const elapsedSec = reducedMotion ? 4.8 : ((now - startTs) / 1000) % CYCLE_SEC;
 
-      const rect = stage.getBoundingClientRect();
-      const w = Math.max(260, rect.width);
-      const h = Math.max(220, rect.height);
+      const rect = arena.getBoundingClientRect();
+      const w = Math.max(220, rect.width);
+      const h = Math.max(160, rect.height);
 
-      // Jarak responsif agar formasi 3x5 dan 5x3 selalu lega & tidak keluar frame
-      const unitX = Math.min(54, Math.max(30, w * 0.088));
-      const unitY = Math.min(48, Math.max(26, h * 0.082));
-      const marchSpanX = Math.min(w * 0.2, unitX * 2.25);
+      // Jarak responsif agar formasi 3x5 dan 5x3 selalu lega di dalam denah arena
+      const unitX = Math.min(58, Math.max(28, w * 0.115));
+      const unitY = Math.min(50, Math.max(24, h * 0.115));
+      const marchSpanX = Math.min(w * 0.22, unitX * 2.15);
 
-      // Hitung bobot morph tiap fase & gerak kanan-kiri
-      // t ∈ [0.0, 2.5): Berpencar
-      // t ∈ [2.5, 4.1): Morph scatter -> bersaf (3x5)
-      // t ∈ [4.1, 6.2): Hold bersaf
-      // t ∈ [6.2, 7.8): Morph bersaf (3x5) -> banjar (5x3)
-      // t ∈ [7.8, 9.8): Hold banjar
-      // t ∈ [9.8, 12.4): Jalan kanan (0 -> +marchSpanX)
-      // t ∈ [12.4, 13.2): Henti kanan
-      // t ∈ [13.2, 15.8): Balik arah & jalan kiri (+marchSpanX -> -marchSpanX)
-      // t ∈ [15.8, 17.4): Kembali ke tengah (-marchSpanX -> 0)
-      // t ∈ [17.4, 19.2): Bubar jalan (banjar -> scatter)
-      // t ∈ [19.2, 20.0): Hold scatter (seamless ke 0.0)
       let marchOffsetX = 0;
       let marchBobY = 0;
       let bersafGuideOpacity = 0;
@@ -106,22 +94,21 @@ export default function PaskibraFormationLoop() {
         const mt = easeInOutCubic((elapsedSec - 9.8) / 2.6);
         marchOffsetX = lerp(0, marchSpanX, mt);
         const envelope = Math.sin(clamp01((elapsedSec - 9.8) / 2.6) * Math.PI);
-        marchBobY = -Math.abs(Math.sin((elapsedSec - 9.8) * Math.PI * 2.4)) * 4.5 * envelope;
+        marchBobY = -Math.abs(Math.sin((elapsedSec - 9.8) * Math.PI * 2.4)) * 4.2 * envelope;
       } else if (elapsedSec >= 12.4 && elapsedSec < 13.2) {
         marchOffsetX = marchSpanX;
       } else if (elapsedSec >= 13.2 && elapsedSec < 15.8) {
         const mt = easeInOutCubic((elapsedSec - 13.2) / 2.6);
         marchOffsetX = lerp(marchSpanX, -marchSpanX, mt);
         const envelope = Math.sin(clamp01((elapsedSec - 13.2) / 2.6) * Math.PI);
-        marchBobY = -Math.abs(Math.sin((elapsedSec - 13.2) * Math.PI * 2.6)) * 4.5 * envelope;
+        marchBobY = -Math.abs(Math.sin((elapsedSec - 13.2) * Math.PI * 2.6)) * 4.2 * envelope;
       } else if (elapsedSec >= 15.8 && elapsedSec < 17.4) {
         const mt = easeInOutCubic((elapsedSec - 15.8) / 1.6);
         marchOffsetX = lerp(-marchSpanX, 0, mt);
         const envelope = Math.sin(clamp01((elapsedSec - 15.8) / 1.6) * Math.PI);
-        marchBobY = -Math.abs(Math.sin((elapsedSec - 15.8) * Math.PI * 2.4)) * 4 * envelope;
+        marchBobY = -Math.abs(Math.sin((elapsedSec - 15.8) * Math.PI * 2.4)) * 3.8 * envelope;
       }
 
-      // Update posisi 15 titik langsung ke DOM (60fps tanpa React re-render overhead!)
       for (let i = 0; i < DOTS.length; i++) {
         const el = dotElsRef.current[i];
         if (!el) continue;
@@ -136,8 +123,8 @@ export default function PaskibraFormationLoop() {
                 ? clamp01((elapsedSec - 17.4) / 1.8)
                 : 0;
 
-        const driftX = Math.sin(elapsedSec * 1.15 + d.phase) * 5.5 * floatAmt;
-        const driftY = Math.cos(elapsedSec * 0.95 + d.phase * 1.2) * 5.5 * floatAmt;
+        const driftX = Math.sin(elapsedSec * 1.15 + d.phase) * 5 * floatAmt;
+        const driftY = Math.cos(elapsedSec * 0.95 + d.phase * 1.2) * 5 * floatAmt;
 
         let gx = d.sx;
         let gy = d.sy;
@@ -178,7 +165,7 @@ export default function PaskibraFormationLoop() {
         bersafGuideRef.current.style.opacity = String((bersafGuideOpacity * 0.9).toFixed(3));
         bersafGuideRef.current.style.width = `${(unitX * 4).toFixed(1)}px`;
         bersafGuideRef.current.style.height = `${(unitY * 2).toFixed(1)}px`;
-        bersafGuideRef.current.style.transform = `translate(-50%, -50%)`;
+        bersafGuideRef.current.style.transform = 'translate(-50%, -50%)';
       }
 
       if (banjarGuideRef.current) {
@@ -200,51 +187,79 @@ export default function PaskibraFormationLoop() {
   }, []);
 
   return (
-    <div ref={stageRef} className="login-stage-wrap" aria-hidden="true">
+    <div className="login-stage-wrap" aria-hidden="true">
       {/* Latar atmosfer KOMPAS Deep Navy + silk ambient halus */}
       <div className="login-stage-bg" />
       <div className="login-stage-grid-bg" />
 
-      {/* Sudut pandu lapangan Paskibra yang sangat halus */}
-      <span className="login-corner login-corner-tl" />
-      <span className="login-corner login-corner-tr" />
-      <span className="login-corner login-corner-bl" />
-      <span className="login-corner login-corner-br" />
-
-      {/* Garis bantu formasi Bersaf (3x5) */}
-      <div ref={bersafGuideRef} className="login-formation-guide" style={{ opacity: 0 }}>
-        <span className="lfg-h" style={{ top: '0%' }} />
-        <span className="lfg-h" style={{ top: '50%' }} />
-        <span className="lfg-h" style={{ top: '100%' }} />
-        <span className="lfg-v" style={{ left: '0%' }} />
-        <span className="lfg-v" style={{ left: '25%' }} />
-        <span className="lfg-v" style={{ left: '50%' }} />
-        <span className="lfg-v" style={{ left: '75%' }} />
-        <span className="lfg-v" style={{ left: '100%' }} />
+      {/* Top Minimal Architectural Header */}
+      <div className="login-stage-topbar" style={{ justifyContent: 'flex-end' }}>
+        <span className="login-stage-tag login-stage-tag-brand">
+          KOMPAS<span style={{ color: '#E06D53' }}>.</span>
+        </span>
       </div>
 
-      {/* Garis bantu formasi Berbanjar (5x3) */}
-      <div ref={banjarGuideRef} className="login-formation-guide" style={{ opacity: 0 }}>
-        <span className="lfg-h" style={{ top: '0%' }} />
-        <span className="lfg-h" style={{ top: '25%' }} />
-        <span className="lfg-h" style={{ top: '50%' }} />
-        <span className="lfg-h" style={{ top: '75%' }} />
-        <span className="lfg-h" style={{ top: '100%' }} />
-        <span className="lfg-v" style={{ left: '0%' }} />
-        <span className="lfg-v" style={{ left: '50%' }} />
-        <span className="lfg-v" style={{ left: '100%' }} />
+      {/* Denah Arena Lapangan Presisi (U / T / S / B + Sumbu Tengah + 15 Titik) */}
+      <div ref={arenaRef} className="login-arena-frame">
+        {/* Siku sudut lapangan */}
+        <span className="arena-tick arena-tick-tl" />
+        <span className="arena-tick arena-tick-tr" />
+        <span className="arena-tick arena-tick-bl" />
+        <span className="arena-tick arena-tick-br" />
+
+        {/* Garis sumbu tengah lapangan & lingkaran poros halus */}
+        <span className="arena-axis-h" />
+        <span className="arena-axis-v" />
+        <span className="arena-center-ring" />
+
+        {/* Penanda Arah Mata Angin (U / T / S / B) khas KOMPAS */}
+        <span className="arena-cardinal arena-cardinal-n">U</span>
+        <span className="arena-cardinal arena-cardinal-e">T</span>
+        <span className="arena-cardinal arena-cardinal-s">S</span>
+        <span className="arena-cardinal arena-cardinal-w">B</span>
+
+        {/* Garis bantu formasi Bersaf (3x5) */}
+        <div ref={bersafGuideRef} className="login-formation-guide" style={{ opacity: 0 }}>
+          <span className="lfg-h" style={{ top: '0%' }} />
+          <span className="lfg-h" style={{ top: '50%' }} />
+          <span className="lfg-h" style={{ top: '100%' }} />
+          <span className="lfg-v" style={{ left: '0%' }} />
+          <span className="lfg-v" style={{ left: '25%' }} />
+          <span className="lfg-v" style={{ left: '50%' }} />
+          <span className="lfg-v" style={{ left: '75%' }} />
+          <span className="lfg-v" style={{ left: '100%' }} />
+        </div>
+
+        {/* Garis bantu formasi Berbanjar (5x3) */}
+        <div ref={banjarGuideRef} className="login-formation-guide" style={{ opacity: 0 }}>
+          <span className="lfg-h" style={{ top: '0%' }} />
+          <span className="lfg-h" style={{ top: '25%' }} />
+          <span className="lfg-h" style={{ top: '50%' }} />
+          <span className="lfg-h" style={{ top: '75%' }} />
+          <span className="lfg-h" style={{ top: '100%' }} />
+          <span className="lfg-v" style={{ left: '0%' }} />
+          <span className="lfg-v" style={{ left: '50%' }} />
+          <span className="lfg-v" style={{ left: '100%' }} />
+        </div>
+
+        {/* 15 Titik Pasukan Paskibra */}
+        {DOTS.map((dot, idx) => (
+          <span
+            key={dot.id}
+            ref={(el) => {
+              dotElsRef.current[idx] = el;
+            }}
+            className={`login-dot${dot.isLead ? ' is-lead' : ''}`}
+          />
+        ))}
       </div>
 
-      {/* 15 Titik Pasukan Paskibra */}
-      {DOTS.map((dot, idx) => (
-        <span
-          key={dot.id}
-          ref={(el) => {
-            dotElsRef.current[idx] = el;
-          }}
-          className={`login-dot${dot.isLead ? ' is-lead' : ''}`}
-        />
-      ))}
+      {/* 1 Kalimat Editorial Statis di Bawah (Tenang & Proporsional) */}
+      <div className="login-stage-quote-wrap">
+        <p className="login-stage-quote">
+          Tertib di setiap langkah, jelas di setiap penilaian.
+        </p>
+      </div>
 
       <style>{`
         .login-stage-wrap {
@@ -255,9 +270,13 @@ export default function PaskibraFormationLoop() {
           overflow: hidden;
           background-color: #0E1B2F;
           display: flex;
-          align-items: center;
-          justify-content: center;
+          flex-direction: column;
+          align-items: stretch;
+          justify-content: space-between;
+          padding: clamp(1.35rem, 3vw, 2.25rem) clamp(1.4rem, 3.5vw, 2.75rem);
+          gap: clamp(1rem, 2.5vh, 1.75rem);
           user-select: none;
+          box-sizing: border-box;
         }
 
         .login-stage-bg {
@@ -266,30 +285,132 @@ export default function PaskibraFormationLoop() {
           background:
             radial-gradient(62% 50% at 24% 26%, rgba(31, 138, 120, 0.14) 0%, transparent 72%),
             radial-gradient(54% 48% at 78% 72%, rgba(201, 75, 60, 0.14) 0%, transparent 74%),
-            radial-gradient(ellipse at 50% 45%, #162945 0%, #0E1B2F 58%, #091220 100%);
+            radial-gradient(ellipse at 50% 48%, #162945 0%, #0E1B2F 58%, #091220 100%);
         }
 
         .login-stage-grid-bg {
           position: absolute;
           inset: 0;
-          background-image: radial-gradient(rgba(237, 231, 220, 0.085) 1px, transparent 1px);
+          background-image: radial-gradient(rgba(237, 231, 220, 0.08) 1px, transparent 1px);
           background-size: 32px 32px;
-          mask-image: radial-gradient(circle at center, rgba(0,0,0,0.85) 20%, transparent 82%);
-          -webkit-mask-image: radial-gradient(circle at center, rgba(0,0,0,0.85) 20%, transparent 82%);
+          mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85) 22%, transparent 82%);
+          -webkit-mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85) 22%, transparent 82%);
         }
 
-        .login-corner {
+        .login-stage-topbar {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+        }
+
+        .login-stage-tag {
+          font-family: var(--font-mono);
+          font-size: 0.66rem;
+          font-weight: 500;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: rgba(237, 231, 220, 0.48);
+        }
+
+        .login-stage-tag-brand {
+          font-weight: 700;
+          color: rgba(247, 245, 240, 0.68);
+        }
+
+        /* Denah Arena Lapangan */
+        .login-arena-frame {
+          position: relative;
+          z-index: 2;
+          flex: 1;
+          min-height: 200px;
+          border: 1px dashed rgba(237, 231, 220, 0.17);
+          border-radius: 16px;
+          background: radial-gradient(circle at center, rgba(255, 255, 255, 0.025) 0%, transparent 72%);
+          overflow: hidden;
+        }
+
+        .arena-tick {
           position: absolute;
-          width: 18px;
-          height: 18px;
-          border-color: rgba(237, 231, 220, 0.22);
+          width: 14px;
+          height: 14px;
+          border-color: rgba(237, 231, 220, 0.42);
           border-style: solid;
           pointer-events: none;
         }
-        .login-corner-tl { top: 24px; left: 24px; border-width: 1px 0 0 1px; }
-        .login-corner-tr { top: 24px; right: 24px; border-width: 1px 1px 0 0; }
-        .login-corner-bl { bottom: 24px; left: 24px; border-width: 0 0 1px 1px; }
-        .login-corner-br { bottom: 24px; right: 24px; border-width: 0 1px 1px 0; }
+        .arena-tick-tl { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; }
+        .arena-tick-tr { top: 10px; right: 10px; border-width: 1.5px 1.5px 0 0; }
+        .arena-tick-bl { bottom: 10px; left: 10px; border-width: 0 0 1.5px 1.5px; }
+        .arena-tick-br { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; }
+
+        .arena-axis-h {
+          position: absolute;
+          top: 50%;
+          left: 28px;
+          right: 28px;
+          height: 1px;
+          border-top: 1px dashed rgba(237, 231, 220, 0.09);
+          pointer-events: none;
+        }
+
+        .arena-axis-v {
+          position: absolute;
+          left: 50%;
+          top: 28px;
+          bottom: 28px;
+          width: 1px;
+          border-left: 1px dashed rgba(237, 231, 220, 0.09);
+          pointer-events: none;
+        }
+
+        .arena-center-ring {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: clamp(110px, 24%, 175px);
+          aspect-ratio: 1 / 1;
+          transform: translate(-50%, -50%);
+          border-radius: 50%;
+          border: 1px dashed rgba(237, 231, 220, 0.12);
+          pointer-events: none;
+        }
+
+        .arena-cardinal {
+          position: absolute;
+          font-family: var(--font-mono);
+          font-size: 0.64rem;
+          font-weight: 600;
+          letter-spacing: 0.1em;
+          color: rgba(237, 231, 220, 0.38);
+          pointer-events: none;
+        }
+
+        .arena-cardinal-n {
+          top: 8px;
+          left: 50%;
+          transform: translateX(-50%);
+          color: #F3A69B;
+        }
+
+        .arena-cardinal-s {
+          bottom: 8px;
+          left: 50%;
+          transform: translateX(-50%);
+        }
+
+        .arena-cardinal-e {
+          right: 11px;
+          top: 50%;
+          transform: translateY(-50%);
+        }
+
+        .arena-cardinal-w {
+          left: 11px;
+          top: 50%;
+          transform: translateY(-50%);
+        }
 
         .login-formation-guide {
           position: absolute;
@@ -304,7 +425,7 @@ export default function PaskibraFormationLoop() {
           left: 0;
           right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent 0%, rgba(237, 231, 220, 0.22) 15%, rgba(237, 231, 220, 0.22) 85%, transparent 100%);
+          background: linear-gradient(90deg, transparent 0%, rgba(237, 231, 220, 0.24) 15%, rgba(237, 231, 220, 0.24) 85%, transparent 100%);
         }
 
         .lfg-v {
@@ -312,78 +433,59 @@ export default function PaskibraFormationLoop() {
           top: 0;
           bottom: 0;
           width: 1px;
-          background: linear-gradient(180deg, transparent 0%, rgba(237, 231, 220, 0.22) 15%, rgba(237, 231, 220, 0.22) 85%, transparent 100%);
+          background: linear-gradient(180deg, transparent 0%, rgba(237, 231, 220, 0.24) 15%, rgba(237, 231, 220, 0.24) 85%, transparent 100%);
         }
 
         .login-dot {
           position: absolute;
           top: 50%;
           left: 50%;
-          width: 9px;
-          height: 9px;
+          width: 9.5px;
+          height: 9.5px;
           border-radius: 50%;
           background-color: #F7F5F0;
-          box-shadow: 0 0 12px rgba(247, 245, 240, 0.55);
+          box-shadow: 0 0 13px rgba(247, 245, 240, 0.58);
           will-change: transform;
         }
 
         .login-dot.is-lead {
-          width: 10px;
-          height: 10px;
+          width: 10.5px;
+          height: 10.5px;
           background-color: #E06D53;
-          box-shadow: 0 0 16px rgba(224, 109, 83, 0.85), 0 0 32px rgba(201, 75, 60, 0.4);
+          box-shadow: 0 0 18px rgba(224, 109, 83, 0.9), 0 0 34px rgba(201, 75, 60, 0.45);
         }
 
-        .login-stage-footer {
-          position: absolute;
-          left: 28px;
-          right: 28px;
-          bottom: 24px;
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 1rem;
-          flex-wrap: wrap;
+        /* Bottom Calm Editorial Quote */
+        .login-stage-quote-wrap {
+          position: relative;
+          z-index: 2;
+          text-align: center;
+          padding: 0 0.5rem;
         }
 
-        .login-stage-code {
-          font-family: var(--font-mono);
-          font-size: 0.7rem;
-          font-weight: 600;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
-          color: #F3A69B;
-          margin-bottom: 0.2rem;
+        .login-stage-quote {
+          font-family: 'Instrument Serif', Georgia, serif;
+          font-size: clamp(1.25rem, 2.2vw, 1.72rem);
+          font-weight: 400;
+          line-height: 1.25;
+          letter-spacing: -0.01em;
+          color: rgba(247, 245, 240, 0.92);
+          margin: 0;
         }
 
-        .login-stage-sub {
-          font-family: var(--font-sans);
-          font-size: 0.82rem;
-          color: rgba(247, 245, 240, 0.74);
-          line-height: 1.4;
-        }
-
-        .login-stage-pips {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          padding-bottom: 0.2rem;
-        }
-
-        .login-stage-pip {
-          width: 6px;
-          height: 6px;
-          border-radius: 999px;
-          background-color: rgba(247, 245, 240, 0.22);
-          transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.32s ease;
-        }
-
-        .login-stage-pip.is-active {
-          width: 20px;
-          background-color: #C94B3C;
+        @media (max-width: 899px) {
+          .login-stage-wrap {
+            padding: 1rem 1.15rem;
+            gap: 0.75rem;
+          }
+          .login-arena-frame {
+            min-height: 170px;
+          }
+          .login-stage-quote {
+            font-size: 1.18rem;
+          }
         }
       `}</style>
     </div>
   );
 }
-

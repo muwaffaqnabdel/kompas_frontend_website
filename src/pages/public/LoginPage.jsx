@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Eye, EyeOff, KeyRound, Mail, ChevronDown, Loader2 } from 'lucide-react';
-import kompasLogo from '../../assets/kompas-logo.png';
 import PaskibraFormationLoop from '../../components/public/PaskibraFormationLoop';
 
 export default function LoginPage() {
@@ -85,6 +84,19 @@ export default function LoginPage() {
     }
   };
 
+  const handleQuickJudgePin = async (eventId, pin) => {
+    setLocalError('');
+    setLoading(true);
+    try {
+      await loginWithJudgePin(eventId, pin);
+      navigate('/dashboard');
+    } catch (err) {
+      setLocalError(err.message || 'Gagal login juri.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const isFormReady =
     !isRegister && loginMode === 'juri_pin'
       ? judgePin.length === 4
@@ -93,34 +105,23 @@ export default function LoginPage() {
         : Boolean(formData.email.trim() && formData.password.trim());
 
   return (
-    <div className="login-split-root">
-      {/* ================================================================= */}
-      {/* LEFT HALF: CLEAN MINIMALIST AUTH FORM (COSMOS LAYOUT · WARM KOMPAS) */}
-      {/* ================================================================= */}
-      <div className="login-left-pane">
-        {/* Top Centered Brand Icon */}
-        <div className="login-top-mark">
-          <img
-            src={kompasLogo}
-            alt="KOMPAS"
-            style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '11px',
-              display: 'block',
-              objectFit: 'cover',
-              boxShadow: '0 4px 14px rgba(0, 22, 57, 0.16)',
-            }}
-          />
-        </div>
-
-        {/* Centered Form Core */}
-        <div className="login-form-core">
-          <div style={{ textAlign: 'center', marginBottom: '1.65rem' }}>
-            <h1 className="pub-heading login-main-heading">
-              {isRegister ? 'Buat akun kontingen' : 'Selamat datang kembali'}
-            </h1>
-            <p className="login-sub-copy">
+    <section className="login-page-stage">
+      <div className="pub-container">
+        <div className="login-split-root">
+          {/* ================================================================= */}
+          {/* LEFT CARD: CLEAN FORM ON WARM CANVAS (MATCHES NAVBAR)             */}
+          {/* ================================================================= */}
+          <div className="login-left-pane">
+            {/* Centered Form Core */}
+            <div className="login-form-core">
+              <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+                <span className="login-eyebrow-pill">
+                  Portal Autentikasi KOMPAS
+                </span>
+                <h1 className="pub-heading login-main-heading">
+                  {isRegister ? 'Buat akun kontingen' : 'Selamat datang kembali'}
+                </h1>
+                <p className="login-sub-copy">
               {isRegister ? (
                 <>
                   Sudah punya akun KOMPAS?{' '}
@@ -359,7 +360,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="login-quick-group-label" style={{ color: '#0369A1', marginTop: '0.65rem' }}>
-                    Pos DP · FORDA Jateng
+                    Pos DP &amp; Juri · FORDA Jateng
                   </div>
                   <div className="login-quick-grid-2">
                     <button type="button" onClick={() => handleQuickLogin('dp1.forda@kompas.id')} className="login-quick-btn">
@@ -373,6 +374,14 @@ export default function LoginPage() {
                     </button>
                     <button type="button" onClick={() => handleQuickLogin('dp4.forda@kompas.id')} className="login-quick-btn">
                       DP 4 FORDA
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickJudgePin('0b85acba-5fc6-4861-b0ce-e35a3bf4cc19', '1310')}
+                      className="login-quick-btn"
+                      style={{ gridColumn: '1 / -1', borderColor: '#bae6fd', color: '#0369A1', fontWeight: 700 }}
+                    >
+                      Juri FORDA (PIN 1310)
                     </button>
                   </div>
 
@@ -397,54 +406,75 @@ export default function LoginPage() {
               )}
             </div>
           )}
-        </div>
+            </div>
+          </div>
 
-        {/* Bottom Centered Wordmark (echoing COSMOS signature) */}
-        <div className="login-bottom-wordmark">
-          KOMPAS<span style={{ color: 'var(--pub-coral)' }}>.</span>
+          {/* ================================================================= */}
+          {/* RIGHT FRAME: 15-DOT PASKIBRA CHOREOGRAPHY STAGE                   */}
+          {/* ================================================================= */}
+          <div className="login-right-pane">
+            <PaskibraFormationLoop />
+          </div>
         </div>
-      </div>
-
-      {/* ================================================================= */}
-      {/* RIGHT HALF: CONTINUOUS LOOPING 15-DOT PASKIBRA CHOREOGRAPHY STAGE */}
-      {/* ================================================================= */}
-      <div className="login-right-pane">
-        <PaskibraFormationLoop />
       </div>
 
       <style>{`
+        .login-page-stage {
+          min-height: calc(100dvh - 76px);
+          background-color: var(--pub-canvas);
+          display: flex;
+          align-items: center;
+          padding: 1.5rem 0 2.75rem;
+        }
+
+        .login-page-stage > .pub-container {
+          width: 100%;
+        }
+
         .login-split-root {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          min-height: calc(100dvh - 76px);
-          background-color: var(--pub-surface);
-          border-top: 1px solid var(--pub-line);
+          grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+          gap: 1.75rem;
+          align-items: stretch;
+          max-width: 1120px;
+          margin: 0 auto;
         }
 
         .login-left-pane {
           background-color: var(--pub-surface);
+          border: 1px solid var(--pub-line);
+          border-radius: 24px;
+          box-shadow: 0 14px 36px -12px rgba(23, 32, 51, 0.08);
           display: flex;
           flex-direction: column;
           align-items: center;
-          justify-content: space-between;
-          padding: 2.25rem 1.75rem 2rem;
-          gap: 2rem;
+          justify-content: center;
+          padding: 2.35rem 2rem;
         }
 
-        .login-top-mark {
-          display: flex;
-          justify-content: center;
-          padding-top: 0.25rem;
+        .login-eyebrow-pill {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.28rem 0.72rem;
+          margin-bottom: 0.75rem;
+          border-radius: 999px;
+          background-color: var(--pub-canvas);
+          border: 1px solid var(--pub-line);
+          font-family: var(--font-mono);
+          font-size: 0.67rem;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--pub-muted);
         }
 
         .login-form-core {
           width: 100%;
-          max-width: 360px;
-          margin: auto 0;
+          max-width: 368px;
         }
 
         .login-main-heading {
-          font-size: 1.55rem;
+          font-size: 1.6rem;
           font-weight: 800;
           letter-spacing: -0.03em;
           color: var(--pub-ink);
@@ -589,8 +619,8 @@ export default function LoginPage() {
           margin-top: 0.35rem;
           border-radius: 999px;
           border: none;
-          background-color: #EFECE6;
-          color: #78716C;
+          background-color: var(--pub-navy);
+          color: #FFFFFF;
           font-family: var(--font-heading);
           font-size: 0.92rem;
           font-weight: 700;
@@ -599,7 +629,13 @@ export default function LoginPage() {
           align-items: center;
           justify-content: center;
           gap: 0.45rem;
+          box-shadow: 0 8px 20px -8px rgba(23, 42, 70, 0.42);
           transition: background-color 0.22s ease, color 0.22s ease, transform 0.15s ease, box-shadow 0.22s ease;
+        }
+
+        .login-submit-pill:hover:not(:disabled) {
+          background-color: var(--pub-navy-dark);
+          transform: translateY(-1px);
         }
 
         .login-submit-pill.is-ready {
@@ -689,49 +725,50 @@ export default function LoginPage() {
           background-color: #FFF9F8;
         }
 
-        .login-bottom-wordmark {
-          font-family: var(--font-heading);
-          font-size: 1.05rem;
-          font-weight: 800;
-          letter-spacing: 0.08em;
-          color: var(--pub-ink);
-        }
-
         .login-right-pane {
           position: relative;
-          min-height: calc(100dvh - 76px);
-          border-left: 1px solid var(--pub-line);
+          min-height: 540px;
+          border-radius: 24px;
+          overflow: hidden;
+          border: 1px solid rgba(23, 42, 70, 0.14);
+          box-shadow: 0 20px 44px -14px rgba(15, 29, 51, 0.26);
         }
 
         /* Tablet Portrait & Smartphone (<= 899px) */
         @media (max-width: 899px) {
+          .login-page-stage {
+            align-items: flex-start;
+            min-height: auto;
+            padding: 1rem 0 2.25rem;
+          }
+
           .login-split-root {
             grid-template-columns: 1fr;
-            min-height: auto;
+            gap: 1.25rem;
           }
 
           .login-left-pane {
-            padding: 2rem 1.25rem 2.25rem;
-            min-height: auto;
-            gap: 1.5rem;
+            padding: 1.75rem 1.25rem;
+            border-radius: 20px;
           }
 
           .login-right-pane {
-            min-height: 290px;
-            height: 290px;
-            border-left: none;
-            border-top: 1px solid var(--pub-line);
+            min-height: 300px;
+            height: 300px;
+            border-radius: 20px;
           }
         }
 
         @media (max-height: 500px) and (orientation: landscape) {
+          .login-page-stage {
+            padding: 0.75rem 0 1.5rem;
+          }
           .login-split-root {
             grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-            min-height: calc(100dvh - 76px);
+            gap: 1rem;
           }
           .login-left-pane {
             padding: 1.25rem;
-            gap: 1rem;
           }
           .login-right-pane {
             min-height: 360px;
@@ -739,6 +776,6 @@ export default function LoginPage() {
           }
         }
       `}</style>
-    </div>
+    </section>
   );
 }

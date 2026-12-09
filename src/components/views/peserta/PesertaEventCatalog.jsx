@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getStoredBanner, getStoredPublicEvents } from '../../../data/publicEvents';
 import { CardGridSkeleton } from '../../common/Skeleton';
+import { evaluateEventRegistration } from '../../../utils/eventRegistration';
 
 function resolveEventBanner(ev, publicEventsCache = []) {
   if (!ev) return null;
@@ -115,7 +116,8 @@ export default function PesertaEventCatalog({
     return events.filter((ev) => {
       if (statusFilter === 'OPEN') {
         const meta = STATUS_BADGE[ev.status];
-        if (!meta?.canRegister) return false;
+        const regState = evaluateEventRegistration(ev);
+        if (!meta?.canRegister || regState.isRegistrationClosed) return false;
       } else if (statusFilter === 'REGISTERED') {
         if (!regsByEventId.has(ev.id)) return false;
       } else if (statusFilter === 'LIVE') {
@@ -279,6 +281,13 @@ export default function PesertaEventCatalog({
             const myRegs = regsByEventId.get(ev.id) || [];
             const bannerUrl = resolveEventBanner(ev, publicEventsCache);
             const boardNumber = String(index + 1).padStart(2, '0');
+            const regState = evaluateEventRegistration(ev);
+            const canOpenRegister = meta.canRegister && !regState.isRegistrationClosed;
+            const disabledLabel = regState.isQuotaFull
+              ? `Kuota Penuh (${regState.registeredCount}/${regState.maxQuota} Tim)`
+              : regState.isDeadlinePassed
+                ? 'Batas Pendaftaran Berakhir'
+                : 'Pendaftaran Ditutup';
 
             return (
               <div
@@ -367,20 +376,40 @@ export default function PesertaEventCatalog({
                       }}
                     />
 
-                    <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                    <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                       <span
                         style={{
-                          backgroundColor: meta.bg,
-                          color: meta.color,
-                          border: `1px solid ${meta.border}`,
+                          backgroundColor: regState.isQuotaFull || regState.isDeadlinePassed ? '#FEF2F2' : meta.bg,
+                          color: regState.isQuotaFull || regState.isDeadlinePassed ? '#DC2626' : meta.color,
+                          border: `1px solid ${regState.isQuotaFull || regState.isDeadlinePassed ? '#FECACA' : meta.border}`,
                           padding: '0.18rem 0.58rem',
                           borderRadius: '9999px',
                           fontSize: '0.68rem',
                           fontWeight: 800,
                         }}
                       >
-                        {meta.label}
+                        {regState.isQuotaFull
+                          ? 'Kuota Penuh'
+                          : regState.isDeadlinePassed
+                            ? 'Batas Daftar Berakhir'
+                            : meta.label}
                       </span>
+
+                      {regState.maxQuota !== null && !regState.isQuotaFull && meta.canRegister && !regState.isDeadlinePassed && (
+                        <span
+                          style={{
+                            backgroundColor: 'rgba(15, 29, 51, 0.78)',
+                            color: '#F8FAFC',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            padding: '0.18rem 0.55rem',
+                            borderRadius: '9999px',
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          Sisa {regState.remainingSlots} Slot
+                        </span>
+                      )}
                     </div>
 
                     <div style={{ position: 'relative', zIndex: 1 }}>
@@ -420,6 +449,22 @@ export default function PesertaEventCatalog({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: '#475569' }}>
                     <div><strong>Tanggal:</strong> {formatEventDate(ev.eventDate)}</div>
                     <div><strong>Lokasi:</strong> {ev.location || 'Lokasi menyusul'}</div>
+                    {regState.maxQuota !== null && (
+                      <div>
+                        <strong>Kuota:</strong>{' '}
+                        <span style={{ color: regState.isQuotaFull ? '#DC2626' : '#0F172A', fontWeight: 700 }}>
+                          {regState.registeredCount} / {regState.maxQuota} Tim
+                        </span>
+                      </div>
+                    )}
+                    {regState.deadlineLabel && (
+                      <div>
+                        <strong>Batas Daftar:</strong>{' '}
+                        <span style={{ color: regState.isDeadlinePassed ? '#DC2626' : '#0F172A', fontWeight: regState.isDeadlinePassed ? 700 : 500 }}>
+                          {regState.deadlineLabel} {regState.isDeadlinePassed ? '(Berakhir)' : '· 23:59 WIB'}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {myRegs.length > 0 && (
@@ -455,7 +500,7 @@ export default function PesertaEventCatalog({
                 </div>
 
                 <div style={{ paddingTop: '0.65rem', borderTop: '1px solid var(--pub-line)' }}>
-                  {meta.canRegister ? (
+                  {canOpenRegister ? (
                     <button
                       type="button"
                       onClick={() => onSelectRegisterEvent && onSelectRegisterEvent({ ...ev, bannerUrl })}
@@ -478,7 +523,7 @@ export default function PesertaEventCatalog({
                         width: '100%',
                         padding: '0.6rem 1rem',
                         borderRadius: '10px',
-                        border: '1px solid var(--pub-line)',
+                        border: '1px solid #E2E8F0',
                         backgroundColor: '#F1F5F9',
                         color: '#94A3B8',
                         fontSize: '0.8rem',
@@ -486,7 +531,7 @@ export default function PesertaEventCatalog({
                         cursor: 'not-allowed',
                       }}
                     >
-                      Pendaftaran Ditutup
+                      {disabledLabel}
                     </button>
                   )}
                 </div>

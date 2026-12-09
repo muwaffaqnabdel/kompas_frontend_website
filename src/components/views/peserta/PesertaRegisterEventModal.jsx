@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { compressPasFoto } from '../../../utils/imageCompress';
+import { evaluateEventRegistration } from '../../../utils/eventRegistration';
 
 const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'OFFICIAL'];
 const CATEGORY_OPTIONS = ['SMP/MTs', 'SMA/SMK/MA', 'SD/MI', 'Umum / Purna'];
@@ -50,6 +51,17 @@ export default function PesertaRegisterEventModal({
   const [newPhotoPreview, setNewPhotoPreview] = useState(null);
   const [saveToProfile, setSaveToProfile] = useState(true);
   const [addingNewMember, setAddingNewMember] = useState(false);
+
+  useEffect(() => {
+    const profileSchool = profileData?.profile?.schoolName || '';
+    const profileCategory = profileData?.profile?.category || '';
+    if (profileSchool) {
+      setSchoolName((prev) => (prev ? prev : profileSchool));
+    }
+    if (profileCategory) {
+      setCategory((prev) => prev || profileCategory);
+    }
+  }, [profileData?.profile?.schoolName, profileData?.profile?.category]);
 
   useEffect(() => {
     const profileMembers = Array.isArray(profileData?.members) ? profileData.members : [];
@@ -173,9 +185,16 @@ export default function PesertaRegisterEventModal({
     }
   };
 
+  const regState = evaluateEventRegistration(event || {});
+
   const handleSubmitRegistration = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (regState.isRegistrationClosed) {
+      setError(regState.closeButtonText || 'Pendaftaran event ini telah ditutup.');
+      return;
+    }
 
     if (!schoolName.trim() || !teamName.trim()) {
       setError('Nama sekolah dan nama tim wajib diisi.');
@@ -264,6 +283,12 @@ export default function PesertaRegisterEventModal({
         {/* Body */}
         <form onSubmit={handleSubmitRegistration} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
           <div style={{ padding: '1.25rem 1.4rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            {regState.isRegistrationClosed && (
+              <div style={{ padding: '0.75rem 0.95rem', borderRadius: '10px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <span>{regState.closeButtonText} — Pendaftaran tim baru tidak dapat dilakukan.</span>
+              </div>
+            )}
             {error && (
               <div style={{ padding: '0.75rem 0.95rem', borderRadius: '10px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <AlertCircle size={16} style={{ flexShrink: 0 }} />
@@ -552,7 +577,7 @@ export default function PesertaRegisterEventModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || regState.isRegistrationClosed}
                 className="pub-btn-coral"
                 style={{
                   padding: '0.55rem 1.25rem',
@@ -561,11 +586,18 @@ export default function PesertaRegisterEventModal({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.4rem',
-                  cursor: submitting ? 'wait' : 'pointer',
+                  cursor: regState.isRegistrationClosed ? 'not-allowed' : submitting ? 'wait' : 'pointer',
+                  opacity: regState.isRegistrationClosed ? 0.55 : 1,
                 }}
               >
                 {submitting && <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} />}
-                <span>{submitting ? 'Mendaftarkan...' : `Konfirmasi Daftar (${selectedCount} Anggota)`}</span>
+                <span>
+                  {regState.isRegistrationClosed
+                    ? regState.closeButtonText
+                    : submitting
+                      ? 'Mendaftarkan...'
+                      : `Konfirmasi Daftar (${selectedCount} Anggota)`}
+                </span>
               </button>
             </div>
           </div>

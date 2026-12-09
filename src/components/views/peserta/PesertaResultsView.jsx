@@ -1,6 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Clock } from 'lucide-react';
 import { ResultsSkeleton } from '../../common/Skeleton';
+import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../../utils/formatDuration';
+
+function formatTimeOnlyWib(val) {
+  if (!val) return '';
+  try {
+    return (
+      new Date(val).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }) + ' WIB'
+    );
+  } catch {
+    return '';
+  }
+}
 
 function formatDateTimeId(val) {
   if (!val) return '';
@@ -23,8 +40,19 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
   const [error, setError] = useState('');
   const [activeSubTab, setActiveSubTab] = useState('summary'); // 'summary' | 'breakdown' | 'leaderboard'
   const [leaderboardCategory, setLeaderboardCategory] = useState('ALL');
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
 
   const participantId = activeRegistration?.id || '';
+  const performanceTimer = resultData?.performanceTimer || null;
+
+  useEffect(() => {
+    if (performanceTimer?.status !== 'RUNNING' || !performanceTimer?.startedAt) return undefined;
+    setTimerNowMs(Date.now());
+    const intervalId = setInterval(() => {
+      setTimerNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(intervalId);
+  }, [performanceTimer?.status, performanceTimer?.startedAt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +172,11 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
   const summary = resultData?.summary || null;
   const categories = Array.isArray(resultData?.categories) ? resultData.categories : [];
 
+  const recordedDurationSec =
+    performanceTimer?.status === 'RUNNING' && performanceTimer?.startedAt
+      ? computeElapsedSeconds(performanceTimer.startedAt, null, timerNowMs)
+      : performanceTimer?.durationSeconds ?? null;
+
   const renderFeedbackSection = () => (
     <div
       style={{
@@ -212,8 +245,8 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                 )}
               </div>
 
-              {/* Baris 2: Voice Note Asli Juri */}
-              {fb.audioStorageUrl && (
+              {/* Baris 2: Voice Note Asli Juri (Retensi Aktif 7 Hari Sejak Publikasi) */}
+              {fb.audioStorageUrl ? (
                 <div
                   style={{
                     backgroundColor: '#FFFFFF',
@@ -222,15 +255,40 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                     padding: '0.7rem 0.85rem',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.4rem',
+                    gap: '0.45rem',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#B91C1C' }}>
-                      Voice Note Juri
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#B91C1C' }}>
+                        Voice Note Juri
+                      </span>
+                      {fb.audioExpiresAt && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            fontSize: '0.67rem',
+                            fontWeight: 700,
+                            padding: '0.14rem 0.5rem',
+                            borderRadius: '999px',
+                            backgroundColor: fb.audioRemainingDays <= 1 ? '#FEF3C7' : '#F1F5F9',
+                            color: fb.audioRemainingDays <= 1 ? '#B45309' : '#475569',
+                            border: fb.audioRemainingDays <= 1 ? '1px solid #FDE68A' : '1px solid #E2E8F0',
+                          }}
+                        >
+                          <Clock size={10} />
+                          <span>
+                            {fb.audioRemainingHours > 0 && fb.audioRemainingHours < 24
+                              ? `Berakhir ${fb.audioRemainingHours} jam lagi · segera unduh`
+                              : `Tersedia ${fb.audioRemainingDays || 7} hari lagi (s.d. ${formatDateTimeId(fb.audioExpiresAt)})`}
+                          </span>
+                        </span>
+                      )}
+                    </div>
                     <a
-                      href={fb.audioStorageUrl}
+                      href={fb.audioDownloadUrl || fb.audioStorageUrl}
                       target="_blank"
                       rel="noreferrer"
                       download
@@ -240,7 +298,11 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                         gap: '0.25rem',
                         fontSize: '0.72rem',
                         fontWeight: 700,
-                        color: '#475569',
+                        color: '#0F172A',
+                        backgroundColor: '#F8FAFC',
+                        border: '1px solid #CBD5E1',
+                        borderRadius: '7px',
+                        padding: '0.22rem 0.55rem',
                         textDecoration: 'none',
                       }}
                     >
@@ -250,7 +312,21 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                   </div>
                   <audio controls src={fb.audioStorageUrl} style={{ width: '100%', height: '38px' }} />
                 </div>
-              )}
+              ) : fb.audioExpired ? (
+                <div
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    border: '1px dashed #CBD5E1',
+                    borderRadius: '10px',
+                    padding: '0.65rem 0.85rem',
+                    fontSize: '0.75rem',
+                    color: '#64748B',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  Masa simpan rekaman suara (7 hari setelah dipublikasikan) telah berakhir sehingga file audio otomatis terhapus untuk menghemat ruang penyimpanan. Ringkasan evaluasi AI tetap tersedia di bawah.
+                </div>
+              ) : null}
 
               {/* Baris 3: Ringkasan AI */}
               {fb.refinedText && (
@@ -341,6 +417,87 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
           </button>
         )}
       </div>
+
+      {/* Kartu Timer / Durasi Penampilan Lapangan (DP 4) */}
+      {performanceTimer && recordedDurationSec != null && (
+        <div
+          style={{
+            backgroundColor: performanceTimer.status === 'RUNNING' ? '#FFFBEB' : '#ECFDF5',
+            border: performanceTimer.status === 'RUNNING' ? '1px solid #FDE68A' : '1px solid #A7F3D0',
+            borderRadius: '14px',
+            padding: '1rem 1.35rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.85rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: '#FFFFFF',
+                border: performanceTimer.status === 'RUNNING' ? '1px solid #FCD34D' : '1px solid #6EE7B7',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: performanceTimer.status === 'RUNNING' ? '#D97706' : '#059669',
+                flexShrink: 0,
+              }}
+            >
+              <Clock size={20} />
+            </div>
+            <div>
+              <div
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  color: performanceTimer.status === 'RUNNING' ? '#B45309' : '#047857',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                {performanceTimer.status === 'RUNNING'
+                  ? 'TIMER PENAMPILAN SEDANG BERJALAN (POS DP 4)'
+                  : 'CATATAN WAKTU PENAMPILAN LAPANGAN (POS DP 4)'}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--pub-ink)', marginTop: '0.15rem' }}>
+                {performanceTimer.startedAt && (
+                  <>
+                    Mulai Timer: <strong>{formatTimeOnlyWib(performanceTimer.startedAt)}</strong>
+                  </>
+                )}
+                {performanceTimer.completedAt && (
+                  <>
+                    {' '}· Stop Timer: <strong>{formatTimeOnlyWib(performanceTimer.completedAt)}</strong>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'right' }}>
+            <div
+              className="tabular-nums"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '1.55rem',
+                fontWeight: 900,
+                color: performanceTimer.status === 'RUNNING' ? '#B45309' : '#065F46',
+                lineHeight: 1.1,
+              }}
+            >
+              {formatDurationClock(recordedDurationSec)}
+            </div>
+            <div style={{ fontSize: '0.73rem', fontWeight: 700, color: performanceTimer.status === 'RUNNING' ? '#92400E' : '#047857', marginTop: '0.15rem' }}>
+              {formatDurationReadable(recordedDurationSec)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2. Jika Hasil Akhir Belum Dipublikasikan oleh Admin Panitia */}
       {!isPublished ? (

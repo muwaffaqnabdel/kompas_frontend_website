@@ -246,7 +246,7 @@ export default function CaraKerjaPage() {
   const bgShiftY = -p * 12;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#0C1728' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: 'var(--pub-canvas)' }}>
       {/* ================================================================= */}
       {/* 1. CINEMATIC SCROLLYTELLING TRACK (9 BEATS)                       */}
       {/* ================================================================= */}
@@ -468,13 +468,13 @@ export default function CaraKerjaPage() {
                   aria-hidden="true"
                   style={{
                     transform: `translateX(${(1 - bracketOpenT) * 28}px)`,
-                    opacity: bracketOpenT * 0.65,
+                    opacity: bracketOpenT * 0.72,
                   }}
                 >
                   <path
                     d="M 56 8 C 12 68, 12 212, 56 272"
-                    stroke="rgba(237, 231, 220, 0.55)"
-                    strokeWidth="1.25"
+                    stroke="rgba(23, 42, 70, 0.36)"
+                    strokeWidth="1.35"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -486,13 +486,13 @@ export default function CaraKerjaPage() {
                   aria-hidden="true"
                   style={{
                     transform: `translateX(${-(1 - bracketOpenT) * 28}px)`,
-                    opacity: bracketOpenT * 0.65,
+                    opacity: bracketOpenT * 0.72,
                   }}
                 >
                   <path
                     d="M 8 8 C 52 68, 52 212, 8 272"
-                    stroke="rgba(237, 231, 220, 0.55)"
-                    strokeWidth="1.25"
+                    stroke="rgba(23, 42, 70, 0.36)"
+                    strokeWidth="1.35"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -662,8 +662,8 @@ export default function CaraKerjaPage() {
         .ck-story-track {
           position: relative;
           height: 920vh;
-          background-color: #0C1728;
-          color: #F8FAFC;
+          background-color: var(--pub-canvas);
+          color: var(--pub-ink);
         }
 
         .ck-story-stage {
@@ -677,12 +677,12 @@ export default function CaraKerjaPage() {
           justify-content: center;
         }
 
-        /* Atmospheric Deep Navy Silk Background */
+        /* Atmospheric Silk Background — 100% senada warna navbar (#F7F5F0) tanpa garis sambung */
         .ck-bg-atmosphere {
           position: absolute;
           inset: 0;
           overflow: hidden;
-          background: radial-gradient(ellipse at 50% 42%, #152741 0%, #0E1B2F 54%, #08111F 100%);
+          background-color: var(--pub-canvas);
         }
 
         .ck-bg-silk {
@@ -694,28 +694,28 @@ export default function CaraKerjaPage() {
 
         .ck-bg-silk-1 {
           background:
-            radial-gradient(55% 42% at 22% 32%, rgba(31, 138, 120, 0.12) 0%, transparent 70%),
-            radial-gradient(48% 44% at 78% 64%, rgba(56, 97, 152, 0.16) 0%, transparent 72%),
-            radial-gradient(36% 32% at 50% 24%, rgba(201, 75, 60, 0.07) 0%, transparent 70%);
-          filter: blur(28px);
+            radial-gradient(52% 40% at 24% 32%, rgba(255, 255, 255, 0.72) 0%, transparent 70%),
+            radial-gradient(46% 42% at 78% 64%, rgba(23, 42, 70, 0.04) 0%, transparent 72%),
+            radial-gradient(36% 32% at 50% 24%, rgba(201, 75, 60, 0.035) 0%, transparent 70%);
+          filter: blur(26px);
         }
 
         .ck-bg-silk-2 {
           background:
             repeating-linear-gradient(
               118deg,
-              rgba(255, 255, 255, 0.014) 0px,
-              rgba(255, 255, 255, 0.014) 2px,
+              rgba(23, 42, 70, 0.018) 0px,
+              rgba(23, 42, 70, 0.018) 2px,
               transparent 2px,
               transparent 68px
             );
-          opacity: 0.7;
+          opacity: 0.75;
         }
 
         .ck-bg-vignette {
           position: absolute;
           inset: 0;
-          background: radial-gradient(circle at center, transparent 42%, rgba(6, 12, 22, 0.65) 100%);
+          background: radial-gradient(circle at center, rgba(255, 255, 255, 0.25) 0%, transparent 75%);
           pointer-events: none;
         }
 
@@ -751,7 +751,7 @@ export default function CaraKerjaPage() {
           font-family: var(--font-mono);
           font-size: 0.62rem;
           letter-spacing: 0.16em;
-          color: rgba(237, 231, 220, 0.62);
+          color: var(--pub-muted);
           line-height: 1.25;
         }
 
@@ -760,7 +760,7 @@ export default function CaraKerjaPage() {
           font-size: clamp(4.2rem, 9vw, 6.8rem);
           font-weight: 400;
           line-height: 0.85;
-          color: #F7F5F0;
+          color: var(--pub-navy);
           letter-spacing: -0.02em;
         }
 
@@ -770,7 +770,7 @@ export default function CaraKerjaPage() {
           font-weight: 400;
           line-height: 1;
           letter-spacing: -0.02em;
-          color: #FFFFFF;
+          color: var(--pub-ink);
           margin: 0;
         }
 
@@ -790,13 +790,13 @@ export default function CaraKerjaPage() {
           font-size: 0.68rem;
           letter-spacing: 0.14em;
           text-transform: uppercase;
-          color: rgba(237, 231, 220, 0.56);
+          color: var(--pub-muted);
         }
 
         .ck-scroll-cue-line {
           width: 1px;
           height: 28px;
-          background: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 100%);
+          background: linear-gradient(180deg, rgba(23, 42, 70, 0.72) 0%, rgba(23, 42, 70, 0) 100%);
           animation: ckCuePulse 2s ease-in-out infinite;
         }
 
@@ -812,7 +812,7 @@ export default function CaraKerjaPage() {
           left: 50%;
           width: 1px;
           height: clamp(95px, 28vh, 240px);
-          background: linear-gradient(180deg, rgba(237, 231, 220, 0.15) 0%, rgba(237, 231, 220, 0.72) 100%);
+          background: linear-gradient(180deg, rgba(23, 42, 70, 0.12) 0%, rgba(23, 42, 70, 0.62) 100%);
           transform-origin: top center;
           pointer-events: none;
         }
@@ -823,7 +823,7 @@ export default function CaraKerjaPage() {
           font-weight: 400;
           line-height: 1.32;
           letter-spacing: -0.01em;
-          color: #F7F5F0;
+          color: var(--pub-ink);
           max-width: 720px;
           margin: 0;
         }
@@ -849,14 +849,14 @@ export default function CaraKerjaPage() {
         .ck-caption-eyebrow {
           font-family: var(--font-mono);
           font-size: 0.7rem;
-          font-weight: 500;
+          font-weight: 600;
           letter-spacing: 0.15em;
           text-transform: uppercase;
-          color: rgba(237, 231, 220, 0.56);
+          color: var(--pub-muted);
         }
 
         .ck-caption-eyebrow-coral {
-          color: #F3A69B;
+          color: var(--pub-coral);
         }
 
         .ck-caption-heading {
@@ -864,7 +864,7 @@ export default function CaraKerjaPage() {
           font-size: clamp(1.75rem, 3.6vw, 2.75rem);
           font-weight: 400;
           line-height: 1.15;
-          color: #FFFFFF;
+          color: var(--pub-ink);
           margin: 0;
         }
 
@@ -881,7 +881,7 @@ export default function CaraKerjaPage() {
           left: 0;
           right: 0;
           height: 1px;
-          background: linear-gradient(90deg, transparent 0%, rgba(237, 231, 220, 0.14) 15%, rgba(237, 231, 220, 0.14) 85%, transparent 100%);
+          background: linear-gradient(90deg, transparent 0%, rgba(23, 42, 70, 0.18) 15%, rgba(23, 42, 70, 0.18) 85%, transparent 100%);
         }
 
         .ck-guide-v {
@@ -889,24 +889,25 @@ export default function CaraKerjaPage() {
           top: 0;
           bottom: 0;
           width: 1px;
-          background: linear-gradient(180deg, transparent 0%, rgba(237, 231, 220, 0.14) 15%, rgba(237, 231, 220, 0.14) 85%, transparent 100%);
+          background: linear-gradient(180deg, transparent 0%, rgba(23, 42, 70, 0.18) 15%, rgba(23, 42, 70, 0.18) 85%, transparent 100%);
         }
 
+        /* 15 Titik Biru Navy KOMPAS */
         .ck-formation-dot {
           position: absolute;
           top: 50%;
           left: 50%;
-          width: 8px;
-          height: 8px;
+          width: 9px;
+          height: 9px;
           border-radius: 50%;
-          background-color: #FFFFFF;
-          box-shadow: 0 0 12px rgba(255, 255, 255, 0.52);
+          background-color: #172A46;
+          box-shadow: 0 2px 10px rgba(23, 42, 70, 0.28);
           will-change: transform, opacity;
         }
 
         .ck-formation-dot.is-focal {
-          background-color: #FFFFFF;
-          box-shadow: 0 0 18px rgba(255, 255, 255, 0.9), 0 0 36px rgba(201, 75, 60, 0.55);
+          background-color: #172A46;
+          box-shadow: 0 0 0 4px rgba(23, 42, 70, 0.14), 0 0 18px rgba(23, 42, 70, 0.32);
         }
 
         .ck-focal-micro-label {
@@ -915,8 +916,9 @@ export default function CaraKerjaPage() {
           left: 50%;
           font-family: var(--font-mono);
           font-size: 0.68rem;
+          font-weight: 600;
           letter-spacing: 0.14em;
-          color: rgba(237, 231, 220, 0.72);
+          color: var(--pub-navy);
           white-space: nowrap;
         }
 
@@ -924,7 +926,7 @@ export default function CaraKerjaPage() {
           position: absolute;
           left: 50%;
           width: 1px;
-          background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(237, 231, 220, 0.28) 100%);
+          background: linear-gradient(180deg, rgba(23, 42, 70, 0.72) 0%, rgba(23, 42, 70, 0.22) 100%);
           transform-origin: top center;
           will-change: transform;
         }
@@ -949,7 +951,6 @@ export default function CaraKerjaPage() {
         .ck-bracket-arc {
           position: absolute;
           top: 50%;
-          height: 92%;
           width: clamp(32px, 5vw, 58px);
           margin-top: -135px;
           height: 270px;
@@ -989,14 +990,14 @@ export default function CaraKerjaPage() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 0.2rem 0.68rem;
+          padding: 0.22rem 0.72rem;
           border-radius: 999px;
-          border: 1px solid rgba(237, 231, 220, 0.35);
-          background-color: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(23, 42, 70, 0.22);
+          background-color: rgba(255, 255, 255, 0.75);
           font-family: var(--font-mono);
           font-size: 0.72rem;
-          font-weight: 500;
-          color: #F7F5F0;
+          font-weight: 600;
+          color: var(--pub-navy);
           letter-spacing: 0.06em;
           margin-bottom: 0.65rem;
         }
@@ -1004,10 +1005,10 @@ export default function CaraKerjaPage() {
         .ck-step-phase {
           font-family: var(--font-mono);
           font-size: 0.68rem;
-          font-weight: 600;
+          font-weight: 700;
           letter-spacing: 0.14em;
           text-transform: uppercase;
-          color: #F3A69B;
+          color: var(--pub-coral);
           margin-bottom: 0.85rem;
         }
 
@@ -1017,7 +1018,7 @@ export default function CaraKerjaPage() {
           font-weight: 400;
           line-height: 1.18;
           letter-spacing: -0.01em;
-          color: #FFFFFF;
+          color: var(--pub-ink);
           margin: 0 0 1rem 0;
           max-width: 560px;
         }
@@ -1026,7 +1027,7 @@ export default function CaraKerjaPage() {
           font-family: var(--font-sans);
           font-size: clamp(0.86rem, 1.35vw, 0.96rem);
           line-height: 1.68;
-          color: rgba(226, 232, 240, 0.78);
+          color: var(--pub-ink-soft);
           margin: 0;
           max-width: 520px;
         }
@@ -1052,18 +1053,19 @@ export default function CaraKerjaPage() {
           border: none;
           cursor: pointer;
           padding: 0.2rem 0.25rem;
-          color: rgba(237, 231, 220, 0.42);
+          color: rgba(23, 32, 51, 0.46);
           transition: color 0.2s ease;
         }
 
         .ck-rail-btn:hover,
         .ck-rail-btn.is-current {
-          color: #FFFFFF;
+          color: var(--pub-ink);
         }
 
         .ck-rail-label {
           font-family: var(--font-mono);
           font-size: 0.64rem;
+          font-weight: 600;
           letter-spacing: 0.08em;
           text-transform: uppercase;
           opacity: 0;
@@ -1081,14 +1083,14 @@ export default function CaraKerjaPage() {
           width: 6px;
           height: 6px;
           border-radius: 50%;
-          background-color: rgba(237, 231, 220, 0.28);
+          background-color: rgba(23, 42, 70, 0.24);
           transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
         }
 
         .ck-rail-btn.is-current .ck-rail-dot {
-          background-color: #C94B3C;
+          background-color: #172A46;
           transform: scale(1.45);
-          box-shadow: 0 0 10px rgba(201, 75, 60, 0.75);
+          box-shadow: 0 0 8px rgba(23, 42, 70, 0.4);
         }
 
         /* Mobile Bottom Progress Pill */
@@ -1101,33 +1103,36 @@ export default function CaraKerjaPage() {
           z-index: 20;
           align-items: center;
           gap: 0.65rem;
-          padding: 0.4rem 0.85rem;
+          padding: 0.42rem 0.88rem;
           border-radius: 999px;
-          background-color: rgba(15, 29, 51, 0.72);
-          border: 1px solid rgba(255, 255, 255, 0.12);
+          background-color: rgba(255, 255, 255, 0.86);
+          border: 1px solid var(--pub-line);
+          box-shadow: 0 6px 18px -6px rgba(23, 32, 51, 0.14);
           backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
         }
 
         .ck-mobile-progress-track {
           width: 72px;
           height: 3px;
           border-radius: 999px;
-          background-color: rgba(255, 255, 255, 0.16);
+          background-color: rgba(23, 42, 70, 0.14);
           overflow: hidden;
         }
 
         .ck-mobile-progress-fill {
           height: 100%;
-          background-color: #C94B3C;
+          background-color: #172A46;
           border-radius: 999px;
         }
 
         .ck-mobile-progress-text {
           font-family: var(--font-mono);
           font-size: 0.66rem;
+          font-weight: 600;
           letter-spacing: 0.08em;
           text-transform: uppercase;
-          color: rgba(248, 250, 252, 0.82);
+          color: var(--pub-ink);
           white-space: nowrap;
         }
 

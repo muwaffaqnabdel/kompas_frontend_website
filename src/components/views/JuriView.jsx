@@ -1365,7 +1365,7 @@ export default function JuriView() {
           }}
         >
           <span>
-            <strong>Aturan Locking:</strong> Penilaian hanya terbuka saat pasukan berada di <strong>POS 04</strong> dan petugas DP 04 mengklik <strong>"Buka Penilaian Juri"</strong>.
+            <strong>Aturan Locking:</strong> Penilaian otomatis terbuka begitu pasukan dialirkan dari Pos 03 masuk ke <strong>POS 04 (Lapangan Utama)</strong>.
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span

@@ -5,6 +5,7 @@ import PesertaHero from './peserta/PesertaHero';
 import PesertaMetrics from './peserta/PesertaMetrics';
 import PesertaLiveDPTracker from './peserta/PesertaLiveDPTracker';
 import PesertaTimeline from './peserta/PesertaTimeline';
+import { formatDurationClock } from '../../utils/formatDuration';
 import PesertaDocuments from './peserta/PesertaDocuments';
 import PesertaAgenda from './peserta/PesertaAgenda';
 import PesertaDataTimBerkas from './peserta/PesertaDataTimBerkas';
@@ -409,14 +410,16 @@ function triggerPhoneVibration(pattern) {
                 next.callEventKey || `dp-${nextPos}`
               );
             } else if (nextPos === 'FINISHED') {
+              const durSec = next.performanceTimer?.durationSeconds;
+              const durLabel = durSec != null ? ` (Durasi tampil: ${formatDurationClock(durSec)})` : '';
               triggerPhoneVibration([120, 80, 120]);
               showSubtleToast(
                 'Penampilan Selesai (DP 4)',
-                'Pasukan telah menyelesaikan seluruh pos lomba. Hasil nilai akan tampil setelah dipublikasikan.'
+                `Pasukan telah menyelesaikan seluruh pos lomba${durLabel}. Hasil nilai akan tampil setelah dipublikasikan.`
               );
               sendNativeTopNotification(
                 `${next.teamName} — Penampilan Selesai`,
-                'Pasukan telah menyelesaikan seluruh tahapan DP 1–4.',
+                `Pasukan telah menyelesaikan seluruh tahapan DP 1–4${durLabel}.`,
                 `${participantId}-finished`
               );
             }

@@ -908,13 +908,20 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                           </span>
                         </div>
 
-                        {/* Baris 2: Voice Note */}
-                        {fb.audioStorageUrl && (
+                        {/* Baris 2: Voice Note (Retensi 7 Hari Sejak Publikasi) */}
+                        {fb.audioStorageUrl ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B' }}>Voice Note Asli Juri</span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B' }}>Voice Note Asli Juri</span>
+                                {fb.audioExpiresAt && (
+                                  <span style={{ fontSize: '0.67rem', fontWeight: 700, color: fb.audioRemainingDays <= 1 ? '#B45309' : '#64748B' }}>
+                                    · Aktif {fb.audioRemainingDays || 7} hari lagi
+                                  </span>
+                                )}
+                              </div>
                               <a
-                                href={fb.audioStorageUrl}
+                                href={fb.audioDownloadUrl || fb.audioStorageUrl}
                                 target="_blank"
                                 rel="noreferrer"
                                 download
@@ -926,7 +933,11 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                             </div>
                             <audio controls src={fb.audioStorageUrl} style={{ width: '100%', height: '36px' }} />
                           </div>
-                        )}
+                        ) : fb.audioExpired ? (
+                          <div style={{ fontSize: '0.73rem', color: '#64748B', backgroundColor: '#F8FAFC', border: '1px dashed #CBD5E1', borderRadius: '8px', padding: '0.45rem 0.65rem' }}>
+                            Voice note telah otomatis dihapus setelah melewati batas simpan 7 hari.
+                          </div>
+                        ) : null}
 
                         {/* Baris 3: Ringkasan AI */}
                         {fb.refinedText && (

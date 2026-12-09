@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getStoredBanner } from '../../data/publicEvents';
 import { DashboardSkeleton } from '../../components/common/Skeleton';
 import DocumentPreviewModal from '../../components/common/DocumentPreviewModal';
+import { evaluateEventRegistration } from '../../utils/eventRegistration';
 
 const STATUS_META = {
   REGISTRATION_OPEN: { label: 'PENDAFTARAN DIBUKA', className: 'pub-badge-open', canRegister: true },
@@ -170,6 +171,17 @@ export default function EventDetailPage() {
       : 'Kompetisi Paskibra Resmi';
   const registerTarget = user ? '/dashboard' : '/login';
   const hasJuknis = Boolean(event.juknisUrl);
+  const regState = evaluateEventRegistration(event);
+  const canOpenRegister = statusInfo.canRegister && !regState.isRegistrationClosed;
+  const heroBadgeLabel = regState.isQuotaFull
+    ? 'KUOTA PENUH'
+    : regState.isDeadlinePassed
+      ? 'BATAS PENDAFTARAN BERAKHIR'
+      : statusInfo.label;
+  const heroBadgeClass =
+    regState.isQuotaFull || regState.isDeadlinePassed
+      ? 'pub-badge-closed'
+      : statusInfo.className;
 
   const openJuknisPreview = () => {
     if (!event.juknisUrl) return;
@@ -208,7 +220,7 @@ export default function EventDetailPage() {
           >
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-                <span className={statusInfo.className}>● {statusInfo.label}</span>
+                <span className={heroBadgeClass}>● {heroBadgeLabel}</span>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--pub-coral)', fontWeight: 600, fontFamily: 'var(--font-mono)' }}>
                   {categoriesLabel}
                 </span>
@@ -248,25 +260,53 @@ export default function EventDetailPage() {
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--pub-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Kontingen Terdaftar</div>
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--pub-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Kontingen & Kuota</div>
                   <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--pub-coral)', marginTop: '0.15rem' }}>
-                    {totalTeams} Tim ({validatedTeams} Tervalidasi)
+                    {regState.maxQuota !== null
+                      ? `${totalTeams} / ${regState.maxQuota} Tim ${regState.isQuotaFull ? '(Penuh)' : `(Sisa ${regState.remainingSlots})`}`
+                      : `${totalTeams} Tim (${validatedTeams} Tervalidasi)`}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--pub-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Sistem Penjurian</div>
-                  <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--pub-teal)', marginTop: '0.15rem' }}>
-                    {criteriaList.length > 0 ? `${criteriaList.length} Kriteria + AI Voice` : 'Digital Real-Time'}
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--pub-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    {regState.deadlineLabel ? 'Batas Pendaftaran' : 'Sistem Penjurian'}
+                  </div>
+                  <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: regState.isDeadlinePassed ? '#DC2626' : 'var(--pub-teal)', marginTop: '0.15rem' }}>
+                    {regState.deadlineLabel
+                      ? `${regState.deadlineLabel} ${regState.isDeadlinePassed ? '(Berakhir)' : '· 23:59 WIB'}`
+                      : criteriaList.length > 0
+                        ? `${criteriaList.length} Kriteria + AI Voice`
+                        : 'Digital Real-Time'}
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
-                <Link to={registerTarget} className="pub-btn-coral" style={{ padding: '0.75rem 1.6rem' }}>
-                  <span>{user ? 'Buka Portal Pendaftaran' : 'Daftarkan Kontingen Tim'}</span>
-                  <ArrowRight size={16} />
-                </Link>
+                {canOpenRegister ? (
+                  <Link to={registerTarget} className="pub-btn-coral" style={{ padding: '0.75rem 1.6rem' }}>
+                    <span>{user ? 'Buka Portal Pendaftaran' : 'Daftarkan Kontingen Tim'}</span>
+                    <ArrowRight size={16} />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    style={{
+                      padding: '0.75rem 1.5rem',
+                      borderRadius: 'var(--pub-radius-pill)',
+                      border: '1px solid var(--pub-line)',
+                      backgroundColor: '#E2E8F0',
+                      color: '#64748B',
+                      fontFamily: 'var(--font-heading)',
+                      fontSize: '0.9rem',
+                      fontWeight: 700,
+                      cursor: 'not-allowed',
+                    }}
+                  >
+                    {regState.closeButtonText || 'Pendaftaran Ditutup'}
+                  </button>
+                )}
                 {hasJuknis ? (
                   <button
                     type="button"

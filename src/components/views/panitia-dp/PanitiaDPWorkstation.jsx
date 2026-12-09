@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
   Eye,
-  ShieldCheck,
   Search,
   X,
   FileCheck,
@@ -10,11 +9,30 @@ import {
   Camera,
   Clock,
   Award,
-  Unlock,
   Lock,
   User,
+  Play,
+  Square,
+  RotateCcw,
 } from 'lucide-react';
 import DocumentPreviewModal from '../../common/DocumentPreviewModal';
+import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../../utils/formatDuration';
+
+function formatWibClock(val) {
+  if (!val) return '-';
+  try {
+    return (
+      new Date(val).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }) + ' WIB'
+    );
+  } catch {
+    return '-';
+  }
+}
 
 export default function PanitiaDPWorkstation({
   posIndex = 1,
@@ -28,8 +46,10 @@ export default function PanitiaDPWorkstation({
   entryTime = '-',
   activeTeamData = null,
   allParticipants = [],
-  isJuriScoringOpen = false,
-  onOpenJuriScoring,
+  dp4TimerState = null,
+  dp4TimerBusy = false,
+  onDp4TimerAction,
+  isMoveSaving = false,
 }) {
   // State untuk Pos 1 Dokumen & Cek Fisik Pasukan (100% DB)
   const [pos1Tab, setPos1Tab] = useState('docs'); // 'docs' | 'members'
@@ -42,6 +62,33 @@ export default function PanitiaDPWorkstation({
   const isDocCheckPos = posIndex === 1;
   const activeDocs = Array.isArray(activeTeamData?.documents) ? activeTeamData.documents : [];
   const activeMembers = Array.isArray(activeTeamData?.members) ? activeTeamData.members : [];
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
+
+  const timerStatus = dp4TimerState?.status || 'IDLE';
+  const timerStartedAt = dp4TimerState?.startedAt || null;
+  const timerStoppedAt = dp4TimerState?.stoppedAt || null;
+
+  useEffect(() => {
+    if (posIndex !== 4 || !teamName || timerStatus !== 'RUNNING' || !timerStartedAt) return undefined;
+    setTimerNowMs(Date.now());
+    const intervalId = setInterval(() => {
+      setTimerNowMs(Date.now());
+    }, 250);
+    return () => clearInterval(intervalId);
+  }, [posIndex, teamName, timerStatus, timerStartedAt]);
+
+  let dp4ElapsedSec = 0;
+  if (posIndex === 4) {
+    if (timerStatus === 'RUNNING' && timerStartedAt) {
+      dp4ElapsedSec = computeElapsedSeconds(timerStartedAt, null, timerNowMs);
+    } else if (timerStatus === 'STOPPED') {
+      dp4ElapsedSec =
+        dp4TimerState?.durationSeconds != null
+          ? Number(dp4TimerState.durationSeconds)
+          : computeElapsedSeconds(timerStartedAt, timerStoppedAt);
+    }
+  }
+  const dp4TimerLabel = formatDurationClock(dp4ElapsedSec);
 
   // Reset checklist fisik saat ganti tim aktif di Pos 1
   useEffect(() => {
@@ -709,7 +756,7 @@ export default function PanitiaDPWorkstation({
             )}
 
             {/* ============================================================== */}
-            {/* VARIANT 4: POS 4 - PANGGUNG UTAMA & KONTROL PENILAIAN JURI      */}
+            {/* VARIANT 4: POS 4 - TIMER PENAMPILAN PASUKAN (MULAI & STOP)     */}
             {/* ============================================================== */}
             {posIndex === 4 && (
               <div
@@ -722,100 +769,250 @@ export default function PanitiaDPWorkstation({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Award size={22} color="#dc2626" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                    <Clock size={22} color="#dc2626" />
                     <div>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-                        Monitoring Arena Lapangan & Kontrol Penilaian Dewan Juri
+                        Timer Penampilan Lapangan (Pos 04)
                       </h3>
                       <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>
-                        Pasukan sedang tampil di panggung utama. Penilaian juri dikontrol langsung oleh Petugas Pos 04.
+                        Penilaian Dewan Juri sudah otomatis terbuka. Mulai dan hentikan timer sesuai jalannya penampilan tim.
                       </div>
                     </div>
                   </div>
 
-                  {/* Tombol Utama: Buka Penilaian Juri */}
-                  <div>
-                    {!isJuriScoringOpen ? (
+                  <div
+                    style={{
+                      backgroundColor: '#ECFDF5',
+                      color: '#059669',
+                      border: '1px solid #A7F3D0',
+                      padding: '0.38rem 0.85rem',
+                      borderRadius: '999px',
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                    }}
+                  >
+                    <CheckCircle2 size={14} color="#059669" />
+                    <span>Penilaian Juri Otomatis Terbuka</span>
+                  </div>
+                </div>
+
+                {/* Panel Stopwatch Utama + Tombol Mulai / Stop */}
+                <div
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    border:
+                      timerStatus === 'RUNNING'
+                        ? '2px solid #EF4444'
+                        : timerStatus === 'STOPPED'
+                        ? '2px solid #059669'
+                        : '1.5px solid var(--pub-line)',
+                    borderRadius: '12px',
+                    padding: '1.2rem 1.35rem',
+                    marginBottom: '0.95rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '1rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.05)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                    <div
+                      className="tabular-nums"
+                      style={{
+                        backgroundColor: '#0F172A',
+                        color: '#FFFFFF',
+                        padding: '0.7rem 1.3rem',
+                        borderRadius: '12px',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '2.15rem',
+                        fontWeight: 900,
+                        letterSpacing: '0.07em',
+                        lineHeight: 1.05,
+                        border: '1px solid #334155',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '10px',
+                          height: '10px',
+                          borderRadius: '50%',
+                          backgroundColor:
+                            timerStatus === 'RUNNING'
+                              ? '#EF4444'
+                              : timerStatus === 'STOPPED'
+                              ? '#10B981'
+                              : '#64748B',
+                          boxShadow:
+                            timerStatus === 'RUNNING'
+                              ? '0 0 0 4px rgba(239, 68, 68, 0.3)'
+                              : 'none',
+                        }}
+                      />
+                      <span>{dp4TimerLabel}</span>
+                    </div>
+
+                    <div>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          padding: '0.2rem 0.6rem',
+                          borderRadius: '999px',
+                          letterSpacing: '0.05em',
+                          backgroundColor:
+                            timerStatus === 'RUNNING'
+                              ? '#FEE2E2'
+                              : timerStatus === 'STOPPED'
+                              ? '#ECFDF5'
+                              : '#F1F5F9',
+                          color:
+                            timerStatus === 'RUNNING'
+                              ? '#DC2626'
+                              : timerStatus === 'STOPPED'
+                              ? '#047857'
+                              : '#475569',
+                        }}
+                      >
+                        {timerStatus === 'RUNNING'
+                          ? 'TIMER BERJALAN'
+                          : timerStatus === 'STOPPED'
+                          ? 'TIMER DIHENTIKAN · HASIL TERKIRIM KE PESERTA'
+                          : 'SIAP DIMULAI'}
+                      </span>
+
+                      <div style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+                        {timerStatus === 'IDLE' && (
+                          <>Klik <strong>Mulai Timer</strong> saat pasukan {teamName} memulai peragaan.</>
+                        )}
+                        {timerStatus === 'RUNNING' && (
+                          <>
+                            Mulai: <strong style={{ color: 'var(--pub-ink)' }}>{formatWibClock(timerStartedAt)}</strong> · Klik <strong>Stop Timer</strong> begitu aba-aba selesai.
+                          </>
+                        )}
+                        {timerStatus === 'STOPPED' && (
+                          <>
+                            Durasi tercatat: <strong style={{ color: '#047857' }}>{formatDurationReadable(dp4ElapsedSec)}</strong> ({formatWibClock(timerStartedAt)} – {formatWibClock(timerStoppedAt)}).
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tombol Kontrol Timer Panitia DP 4 */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                    {timerStatus === 'IDLE' && (
                       <button
                         type="button"
-                        onClick={onOpenJuriScoring}
-                        className="pub-btn-coral"
+                        disabled={dp4TimerBusy}
+                        onClick={() => onDp4TimerAction?.('START')}
                         style={{
                           backgroundColor: '#059669',
-                          borderColor: '#059669',
+                          border: '1px solid #059669',
                           color: '#FFFFFF',
-                          padding: '0.55rem 1.15rem',
-                          fontSize: '0.825rem',
+                          padding: '0.68rem 1.3rem',
+                          borderRadius: '10px',
+                          fontSize: '0.88rem',
                           fontWeight: 800,
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.45rem',
-                          borderRadius: '8px',
-                          boxShadow: '0 4px 12px rgba(5, 150, 105, 0.3)',
-                          cursor: 'pointer',
+                          cursor: dp4TimerBusy ? 'wait' : 'pointer',
+                          boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)',
+                          opacity: dp4TimerBusy ? 0.7 : 1,
                         }}
                       >
-                        <Unlock size={16} />
-                        <span>🔓 Buka Penilaian Juri</span>
+                        <Play size={16} fill="#FFFFFF" />
+                        <span>Mulai Timer</span>
                       </button>
-                    ) : (
-                      <div
+                    )}
+
+                    {timerStatus === 'RUNNING' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={dp4TimerBusy}
+                          onClick={() => onDp4TimerAction?.('STOP')}
+                          style={{
+                            backgroundColor: '#DC2626',
+                            border: '1px solid #DC2626',
+                            color: '#FFFFFF',
+                            padding: '0.68rem 1.3rem',
+                            borderRadius: '10px',
+                            fontSize: '0.88rem',
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            cursor: dp4TimerBusy ? 'wait' : 'pointer',
+                            boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)',
+                            opacity: dp4TimerBusy ? 0.7 : 1,
+                          }}
+                        >
+                          <Square size={15} fill="#FFFFFF" />
+                          <span>Stop Timer</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={dp4TimerBusy}
+                          onClick={() => onDp4TimerAction?.('RESET')}
+                          style={{
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid var(--pub-line)',
+                            color: 'var(--pub-muted)',
+                            padding: '0.68rem 0.95rem',
+                            borderRadius: '10px',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            cursor: dp4TimerBusy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          <RotateCcw size={14} />
+                          <span>Reset</span>
+                        </button>
+                      </>
+                    )}
+
+                    {timerStatus === 'STOPPED' && (
+                      <button
+                        type="button"
+                        disabled={dp4TimerBusy}
+                        onClick={() => onDp4TimerAction?.('RESET')}
                         style={{
-                          backgroundColor: '#ECFDF5',
-                          color: '#059669',
-                          border: '1.5px solid #059669',
-                          padding: '0.5rem 1rem',
-                          borderRadius: '8px',
-                          fontSize: '0.8rem',
-                          fontWeight: 800,
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid var(--pub-line)',
+                          color: 'var(--pub-ink)',
+                          padding: '0.62rem 1.05rem',
+                          borderRadius: '10px',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '0.45rem',
+                          gap: '0.4rem',
+                          cursor: dp4TimerBusy ? 'wait' : 'pointer',
                         }}
                       >
-                        <CheckCircle2 size={16} color="#059669" />
-                        <span>✓ Penilaian Juri Telah Terbuka</span>
-                      </div>
+                        <RotateCcw size={14} />
+                        <span>Reset Timer</span>
+                      </button>
                     )}
                   </div>
                 </div>
 
-                {/* Status Box Penilaian Juri */}
-                <div
-                  style={{
-                    backgroundColor: isJuriScoringOpen ? '#ECFDF5' : '#FFFBEB',
-                    border: isJuriScoringOpen ? '1px solid #A7F3D0' : '1px solid #FDE68A',
-                    borderRadius: '8px',
-                    padding: '0.85rem 1.15rem',
-                    marginBottom: '1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.65rem',
-                  }}
-                >
-                  {isJuriScoringOpen ? (
-                    <ShieldCheck size={20} color="#059669" />
-                  ) : (
-                    <Lock size={20} color="#D97706" />
-                  )}
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.85rem', color: isJuriScoringOpen ? '#047857' : '#B45309' }}>
-                      {isJuriScoringOpen
-                        ? '🟢 Penilaian Dewan Juri Resmi Aktif'
-                        : '🔒 Penilaian Dewan Juri Masih Terkunci'}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: isJuriScoringOpen ? '#065F46' : '#92400E', marginTop: '0.1rem' }}>
-                      {isJuriScoringOpen
-                        ? 'Seluruh Dewan Juri saat ini dapat mengisi lembar nilai secara langsung di perangkat mereka.'
-                        : 'Lembar penilaian juri terkunci otomatis dan tidak dapat diisi sampai Petugas Pos 04 mengklik "Buka Penilaian Juri".'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Posisi Pasukan Tetap di Pos 4 */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid var(--pub-line)', fontSize: '0.825rem', color: 'var(--pub-ink)' }}>
-                  Kontingen <strong>{teamName}</strong> sedang berada di tengah gelanggang arena utama. Pasukan tetap berada di Pos 04 sampai seluruh aba-aba peragaan selesai ditampilkan.
+                <div style={{ backgroundColor: '#FFFFFF', padding: '0.8rem 1rem', borderRadius: '8px', border: '1px solid var(--pub-line)', fontSize: '0.8rem', color: 'var(--pub-muted)' }}>
+                  Hasil waktu saat <strong style={{ color: 'var(--pub-ink)' }}>Stop Timer</strong> langsung dikirim ke akun peserta untuk melihat durasi penampilannya. Jika seluruh rangkaian tampil selesai, klik <strong style={{ color: 'var(--pub-ink)' }}>&quot;Pasukan Selesai Tampil&quot;</strong> di bawah agar Pos 03 dapat memasukkan tim berikutnya.
                 </div>
               </div>
             )}
@@ -852,13 +1049,13 @@ export default function PanitiaDPWorkstation({
               <button
                 type="button"
                 onClick={onFinishDP}
-                disabled={false}
+                disabled={isMoveSaving}
                 className={dpStatus === 'BLOCKED' ? '' : 'pub-btn-coral'}
                 style={{
                   padding: '0.7rem 1.4rem',
                   fontSize: '0.925rem',
-                  opacity: 1,
-                  cursor: 'pointer',
+                  opacity: isMoveSaving ? 0.72 : 1,
+                  cursor: isMoveSaving ? 'wait' : 'pointer',
                   fontWeight: 800,
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -873,7 +1070,9 @@ export default function PanitiaDPWorkstation({
               >
                 {dpStatus === 'BLOCKED' ? <Lock size={18} /> : <CheckCircle2 size={18} />}
                 <span>
-                  {dpStatus === 'BLOCKED'
+                  {isMoveSaving
+                    ? 'Menyimpan ke Server...'
+                    : dpStatus === 'BLOCKED'
                     ? posIndex === 1
                       ? '🔒 Tertahan (Pos 02 Sedang Penuh)'
                       : posIndex === 2

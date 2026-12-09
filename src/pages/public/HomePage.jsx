@@ -3,19 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
-  FileText,
-  Layers,
-  ClipboardCheck,
   Users,
   Calendar,
-  MapPin,
-  Trophy,
+  ChevronRight,
+  Play,
+  Mic,
+  Check,
+  RotateCcw,
+  CheckCircle2,
   Plus,
   Minus,
 } from 'lucide-react';
 import { getStoredBanner } from '../../data/publicEvents';
-import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
 // FORMATION BACKGROUND PARALLAX (PASKIBRA MARCHING FORMATION DOTS & LINES)
@@ -208,9 +207,16 @@ function AnimatedStatNumber({ target = 0, suffix = '', active = false, reducedMo
 }
 
 export default function HomePage() {
-  const { user } = useAuth();
   const [activeRole, setActiveRole] = useState('penyelenggara');
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [eventFilter, setEventFilter] = useState('semua');
+  const [activeFeature, setActiveFeature] = useState('dp');
+  const [dpStep, setDpStep] = useState(0);
+  const [scores, setScores] = useState({ pbb: 88, varfor: 84, danton: 91 });
+  const [voiceApproved, setVoiceApproved] = useState(false);
+  const [rekapCategory, setRekapCategory] = useState('umum');
+  const [homeToast, setHomeToast] = useState('');
+  const homeToastTimerRef = useRef(null);
 
   // Parallax & Device Responsive State
   const [scrollY, setScrollY] = useState(0);
@@ -398,104 +404,6 @@ export default function HomePage() {
 
   const currentHeroCard = heroStackedCards[heroCardIndex] || heroStackedCards[0];
 
-  // Featured Event Cards untuk Section 7 (Dinamis dari Database)
-  const featuredEventCards = useMemo(() => {
-    const palettes = [
-      {
-        gradient: 'linear-gradient(115deg, #DE7E5D 0%, #D88967 32%, #5E4E5C 70%, #202737 100%)',
-      },
-      {
-        gradient: 'linear-gradient(115deg, #2D6A4F 0%, #205942 35%, #183F30 70%, #0D261C 100%)',
-      },
-      {
-        gradient: 'linear-gradient(115deg, #C94B3C 0%, #B84335 35%, #593333 70%, #1A212E 100%)',
-      },
-    ];
-
-    const statusBadgeStyle = (status) => {
-      if (status === 'REGISTRATION_OPEN' || status === 'LIVE') {
-        return {
-          statusText: status === 'LIVE' ? 'SEDANG BERLANGSUNG' : 'PENDAFTARAN DIBUKA',
-          badgeClass: 'pub-badge-open',
-        };
-      }
-      if (status === 'PUBLISHED' || status === 'ARCHIVED') {
-        return {
-          statusText: status === 'PUBLISHED' ? 'HASIL DIPUBLIKASI' : 'SELESAI / ARSIP',
-          badgeClass: 'pub-badge-closed',
-        };
-      }
-      return {
-        statusText: status === 'VALIDATION' ? 'TAHAP VALIDASI' : status === 'TECHNICAL_MEETING' ? 'TECHNICAL MEETING' : 'SEGERA DIBUKA',
-        badgeClass: 'pub-badge-soon',
-      };
-    };
-
-    const formatShortDate = (val) => {
-      if (!val) return 'Jadwal menyusul';
-      try {
-        return new Date(val).toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
-      } catch {
-        return String(val);
-      }
-    };
-
-    if (dbEvents.length === 0) {
-      return [
-        {
-          id: 'kompas-placeholder',
-          num: '01',
-          category: 'KOMPETISI PASKIBRA RESMI',
-          title: 'Katalog Event KOMPAS',
-          desc: 'Jelajahi kompetisi baris-berbaris resmi dengan pendaftaran terpusat dan penjurian digital transparan.',
-          date: 'Terjadwal Resmi',
-          location: 'Indonesia',
-          registered: 'Lihat katalog resmi',
-          statusText: 'PLATFORM RESMI',
-          badgeClass: 'pub-badge-open',
-          link: '/event',
-          bannerUrl: null,
-          ...palettes[0],
-        },
-      ];
-    }
-
-    return dbEvents.slice(0, 3).map((ev, idx) => {
-      const palette = palettes[idx % palettes.length];
-      const badge = statusBadgeStyle(ev.status);
-      const totalTeams = ev.totalParticipantsCount ?? ev._count?.participants ?? 0;
-      const categoryLabel =
-        Array.isArray(ev.categories) && ev.categories.length > 0
-          ? ev.categories.slice(0, 2).join(' · ').toUpperCase()
-          : 'BARIS BERBARIS & PASKIBRA';
-      const bannerUrl =
-        ev.bannerUrl ||
-        (ev.slug ? getStoredBanner(ev.slug) : null) ||
-        (ev.id ? getStoredBanner(ev.id) : null);
-
-      return {
-        id: ev.id,
-        num: String(idx + 1).padStart(2, '0'),
-        category: categoryLabel,
-        title: ev.name,
-        desc:
-          ev.description ||
-          'Kompetisi baris-berbaris resmi terintegrasi dengan pendaftaran digital dan penilaian transparan Dewan Juri.',
-        date: formatShortDate(ev.eventDate),
-        location: ev.location || 'Lokasi menyusul',
-        registered: totalTeams > 0 ? `${totalTeams} tim terdaftar` : 'Pendaftaran dibuka',
-        link: `/event/${ev.slug || ev.id}`,
-        bannerUrl,
-        ...badge,
-        ...palette,
-      };
-    });
-  }, [dbEvents]);
-
   const platformStats = useMemo(() => {
     const fallbackTotalTeams = dbEvents.reduce(
       (sum, ev) =>
@@ -539,99 +447,237 @@ export default function HomePage() {
     ];
   }, [dbEvents, eventsLoaded, liveStats]);
 
-  // Role showcase data
+  // Event cards terstruktur untuk section Kompetisi aktif & terbaru (Sinkron DB + Filter)
+  const competitionCards = useMemo(() => {
+    const formatShortDate = (val) => {
+      if (!val) return 'Jadwal menyusul';
+      try {
+        return new Date(val).toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      } catch {
+        return String(val);
+      }
+    };
+
+    const mapEventStatus = (rawStatus) => {
+      if (rawStatus === 'REGISTRATION_OPEN') {
+        return { status: 'dibuka', statusLabel: 'Pendaftaran Dibuka' };
+      }
+      if (
+        rawStatus === 'LIVE' ||
+        rawStatus === 'SCORING_REVIEW' ||
+        rawStatus === 'SCHEDULING' ||
+        rawStatus === 'TECHNICAL_MEETING' ||
+        rawStatus === 'VALIDATION'
+      ) {
+        return {
+          status: 'berlangsung',
+          statusLabel: rawStatus === 'LIVE' ? 'Sedang Berlangsung' : rawStatus === 'SCORING_REVIEW' ? 'Rekap Penilaian' : 'Tahap Persiapan',
+        };
+      }
+      if (rawStatus === 'PUBLISHED' || rawStatus === 'ARCHIVED') {
+        return {
+          status: 'selesai',
+          statusLabel: rawStatus === 'PUBLISHED' ? 'Selesai • Hasil Tersedia' : 'Selesai • Rekap Tersedia',
+        };
+      }
+      return { status: 'dibuka', statusLabel: 'Pendaftaran Dibuka' };
+    };
+
+    return dbEvents.map((ev) => {
+      const { status, statusLabel } = mapEventStatus(ev.status);
+      const totalTeams = ev.totalParticipantsCount ?? ev._count?.participants ?? 0;
+      const quotaLabel = ev.maxQuota
+        ? `${totalTeams} / ${ev.maxQuota} Pleton`
+        : totalTeams > 0
+          ? `${totalTeams} Pleton Aktif`
+          : 'Kuota Terbuka';
+      const categoryLabel =
+        Array.isArray(ev.categories) && ev.categories.length > 0
+          ? ev.categories.slice(0, 2).join(' & ')
+          : 'SMA/SMK/MA Sederajat';
+      const bannerUrl =
+        ev.bannerUrl ||
+        (ev.slug ? getStoredBanner(ev.slug) : null) ||
+        (ev.id ? getStoredBanner(ev.id) : null);
+
+      return {
+        id: ev.id,
+        title: ev.name,
+        organizer: ev.organizerName || 'Panitia Penyelenggara Resmi',
+        date: formatShortDate(ev.eventDate),
+        location: ev.location || 'Lokasi menyusul',
+        category: categoryLabel,
+        status,
+        statusLabel,
+        teams: quotaLabel,
+        image: bannerUrl || null,
+        link: `/event/${ev.slug || ev.id}`,
+        summary:
+          ev.description ||
+          'Kompetisi baris-berbaris resmi dengan sistem penguncian DP 1–DP 4 dan rekap penilaian digital.',
+      };
+    });
+  }, [dbEvents]);
+
+  const filteredCompetitions = useMemo(() => {
+    if (eventFilter === 'semua') return competitionCards.slice(0, 3);
+    return competitionCards.filter((ev) => ev.status === eventFilter);
+  }, [competitionCards, eventFilter]);
+
+  // Role showcase data (Section 3 — Akses Berbasis Peran)
   const roleShowcase = {
     penyelenggara: {
-      num: '01',
-      title: 'Lihat gambaran besarnya.',
-      desc: 'Pantau semua event dalam satu layar. Tahu persis event mana yang butuh perhatian, mana yang siap jalan, dan riwayat audit lengkap tanpa sengketa.',
-      tags: ['Status event real-time', 'Jejak audit lengkap', 'Konfigurasi fleksibel'],
-      badgeColor: 'var(--pub-teal)',
-      badgeBg: 'var(--pub-teal-light)',
+      title: 'Penyelenggara / Admin Panitia',
+      headline: 'Kendali penuh atas struktur event, kuota pleton, dan pembagian akses panitia.',
+      moduleName: 'Dashboard Multi-Event',
+      moduleNote: 'Atur jadwal tampil, daftar juri, dan pantau progres lapangan dalam satu layar.',
+      points: [
+        'Konfigurasi kategori lomba, rubrik penilaian, dan nomor urut tampil pleton.',
+        'Pemantauan status seluruh pos persiapan (DP 1–DP 4) secara langsung.',
+        'Validasi akhir rekap juara dan publikasi hasil resmi ke peserta.',
+      ],
     },
-    admin: {
-      num: '02',
-      title: 'Alur kerja yang teratur dan terukur.',
-      desc: 'Verifikasi berkas peserta tanpa kebingungan, kunci kriteria nilai sebelum lomba dimulai, dan kelola kapasitas 4 pos DP secara terpusat.',
-      tags: ['Validasi berkas instan', 'Kunci kriteria nilai', 'Kontrol 4 Pos DP'],
-      badgeColor: 'var(--pub-coral)',
-      badgeBg: 'var(--pub-coral-pale)',
+    panitia: {
+      title: 'Panitia Pos DP (DP 1–DP 4)',
+      headline: 'Alur antrean yang terkunci ketat sehingga tidak ada penumpukan pleton di lapangan.',
+      moduleName: 'Kontrol Penguncian Pos',
+      moduleNote: 'Kapasitas 1 pleton per pos dengan perpindahan berurutan DP 1 ke DP 4.',
+      points: [
+        'Konfirmasi kehadiran dan kelengkapan berkas pasukan di DP 1.',
+        'Pindahkan pleton ke pos berikutnya hanya jika pos tujuan dalam status kosong.',
+        'Otomatis memicu aktivasi lembar nilai juri saat pleton masuk DP 4 / Lapangan.',
+      ],
     },
     juri: {
-      num: '03',
-      title: 'Fokus pada substansi penilaian.',
-      desc: 'Lembar penilaian digital di genggaman Anda. Rekam catatan suara evaluasi secara langsung tanpa terdistraksi kalkulasi hitung manual.',
-      tags: ['Skor instan per kriteria', 'AI Voice Note transkrip', 'Buffer koreksi 5 detik'],
-      badgeColor: 'var(--pub-amber)',
-      badgeBg: '#FEF3C7',
+      title: 'Dewan Juri',
+      headline: 'Fokus penuh pada penampilan pasukan tanpa terbebani rekap kertas manual.',
+      moduleName: 'E-Scoring & Voice Feedback',
+      moduleNote: 'Lembar nilai dinamis sesuai pleton aktif + catatan suara berbasis AI.',
+      points: [
+        'Input nilai langsung dari tablet atau ponsel dengan validasi rentang poin otomatis.',
+        'Rekam masukan lisan yang dirapikan AI menjadi istilah Paskibra formal.',
+        'Tinjau dan setujui (human-in-the-loop) setiap catatan sebelum diterbitkan ke tim.',
+      ],
     },
     peserta: {
-      num: '04',
-      title: 'Kejelasan di setiap langkah kompetisi.',
-      desc: 'Peserta tahu persis jadwal tampil, status kelengkapan berkas, nomor urut panggilan pos DP, hingga evaluasi juri secara transparan.',
-      tags: ['Portal mandiri kontingen', 'Notifikasi jadwal tampil', 'Transparansi nilai akhir'],
-      badgeColor: '#2563EB',
-      badgeBg: '#DBEAFE',
+      title: 'Peserta & Pelatih',
+      headline: 'Kepastian jadwal tampil dan umpan balik evaluasi yang jelas setelah berlomba.',
+      moduleName: 'Portal Tim & Evaluasi',
+      moduleNote: 'Pantau panggilan pos persiapan dan unduh catatan resmi dari juri.',
+      points: [
+        'Pendaftaran pleton, unggah berkas pasukan, dan pantau status verifikasi.',
+        'Lihat posisi antrean pos DP secara real-time agar tim siap tepat waktu.',
+        'Akses rincian nilai dan catatan evaluasi terstruktur sebagai bahan latihan.',
+      ],
     },
   };
 
-  const currentRole = roleShowcase[activeRole];
+  const currentRole = roleShowcase[activeRole] || roleShowcase.penyelenggara;
 
-  // Process / Timeline Steps (Bento 2x2 Connected Grid - Seragam Coral KOMPAS)
-  const processSteps = [
+  const DP_SIM_SNAPSHOTS = [
+    [
+      { pos: 'DP 1', desc: 'Cek Berkas & Seragam', team: 'SMK N 1 Bulakamba (#10)', occupied: true },
+      { pos: 'DP 2', desc: 'Persiapan Pasukan', team: 'SMP N 2 Brebes (#09)', occupied: true },
+      { pos: 'DP 3', desc: 'Tunggu Masuk Arena', team: 'MAN 1 Brebes (#08)', occupied: true },
+      { pos: 'DP 4 / Lapangan', desc: 'Sedang Tampil & Dinilai', team: 'SMA N 1 Brebes (#07)', occupied: true },
+    ],
+    [
+      { pos: 'DP 1', desc: 'Cek Berkas & Seragam', team: 'Kosong — Siap Terima Tim', occupied: false },
+      { pos: 'DP 2', desc: 'Persiapan Pasukan', team: 'SMK N 1 Bulakamba (#10)', occupied: true },
+      { pos: 'DP 3', desc: 'Tunggu Masuk Arena', team: 'SMP N 2 Brebes (#09)', occupied: true },
+      { pos: 'DP 4 / Lapangan', desc: 'Sedang Tampil & Dinilai', team: 'MAN 1 Brebes (#08)', occupied: true },
+    ],
+    [
+      { pos: 'DP 1', desc: 'Cek Berkas & Seragam', team: 'SMA N 2 Brebes (#11)', occupied: true },
+      { pos: 'DP 2', desc: 'Persiapan Pasukan', team: 'Kosong — Siap Terima Tim', occupied: false },
+      { pos: 'DP 3', desc: 'Tunggu Masuk Arena', team: 'SMK N 1 Bulakamba (#10)', occupied: true },
+      { pos: 'DP 4 / Lapangan', desc: 'Sedang Tampil & Dinilai', team: 'SMP N 2 Brebes (#09)', occupied: true },
+    ],
+  ];
+
+  const REKAP_DATA = {
+    umum: [
+      { rank: 1, team: 'SMA N 1 Brebes', no: '#07', score: 912 },
+      { rank: 2, team: 'MAN 1 Brebes', no: '#08', score: 896 },
+      { rank: 3, team: 'SMK N 1 Bulakamba', no: '#10', score: 881 },
+      { rank: 4, team: 'SMA N 2 Brebes', no: '#11', score: 867 },
+    ],
+    pbb: [
+      { rank: 1, team: 'SMA N 1 Brebes', no: '#07', score: 468 },
+      { rank: 2, team: 'SMK N 1 Bulakamba', no: '#10', score: 459 },
+      { rank: 3, team: 'MAN 1 Brebes', no: '#08', score: 452 },
+      { rank: 4, team: 'SMA N 2 Brebes', no: '#11', score: 441 },
+    ],
+    danton: [
+      { rank: 1, team: 'MAN 1 Brebes', no: '#08', score: 94 },
+      { rank: 2, team: 'SMA N 1 Brebes', no: '#07', score: 91 },
+      { rank: 3, team: 'SMA N 2 Brebes', no: '#11', score: 88 },
+      { rank: 4, team: 'SMK N 1 Bulakamba', no: '#10', score: 86 },
+    ],
+  };
+
+  const FEATURE_TABS = [
     {
-      num: '01',
-      title: 'Daftar',
-      role: 'Kontingen & Panitia',
-      output: 'Berkas Terverifikasi',
-      icon: FileText,
-      desc: 'Pendaftaran tim sekolah, unggah berkas digital (surat tugas, kartu pelajar, surat keterangan), dan verifikasi panitia terpusat.',
+      id: 'dp',
+      title: 'Penguncian Pos DP 1–DP 4',
+      desc: 'Setiap pos persiapan dikunci untuk satu pleton pada satu waktu agar perpindahan peserta ke lapangan tetap tertib.',
+      barLabel: 'kompas.app / operasional-pos-dp',
     },
     {
-      num: '02',
-      title: 'Technical Meeting',
-      role: 'Pembina & Panitia',
-      output: 'Nomor Urut Tampil',
-      icon: Calendar,
-      desc: 'Finalisasi daftar pasukan, akses juknis resmi, penentuan nomor urut tampil saat Technical Meeting, dan konfirmasi jadwal gladi.',
+      id: 'scoring',
+      title: 'E-Scoring Lapangan',
+      desc: 'Lembar nilai juri aktif otomatis begitu pleton masuk DP 4 / Lapangan—tanpa kertas tercecer atau salah input nomor urut.',
+      barLabel: 'kompas.app / juri / e-scoring',
     },
     {
-      num: '03',
-      title: 'Penilaian Lapangan',
-      role: 'Dewan Juri & Lapangan',
-      output: 'Skor & Evaluasi Suara AI',
-      icon: ClipboardCheck,
-      desc: 'Pemanggilan pasukan yang teratur menuju arena, input skor digital cepat oleh dewan juri, serta perekaman catatan evaluasi suara AI.',
+      id: 'voice',
+      title: 'AI-Assisted Voice Feedback',
+      desc: 'Juri cukup merekam evaluasi lisan; sistem merapikannya ke istilah Paskibra baku untuk ditinjau dan disetujui juri.',
+      barLabel: 'kompas.app / juri / voice-feedback',
     },
     {
-      num: '04',
-      title: 'Hasil & Evaluasi',
-      role: 'Semua Pihak',
-      output: 'Klasemen & Lembar Resmi',
-      icon: Trophy,
-      desc: 'Rekapitulasi nilai otomatis tanpa kalkulator manual, publikasi klasemen transparan, dan unduh lembar evaluasi resmi untuk pembinaan.',
+      id: 'rekap',
+      title: 'Rekap & Transparansi Hasil',
+      desc: 'Akumulasi nilai per kategori terhitung otomatis secara real-time, mempercepat validasi hingga pengumuman juara.',
+      barLabel: 'kompas.app / rekap-realtime',
     },
   ];
 
-  // FAQ List
+  // FAQ List (Section 4 — FAQ Minimalis)
   const faqs = [
     {
-      q: 'Apakah peserta perlu membuat akun untuk mendaftar?',
-      a: 'Ya, perwakilan atau pembina kontingen sekolah cukup membuat satu akun tim untuk mengunggah dokumen, memantau verifikasi berkas, dan menerima nomor urut tampil resmi.',
+      q: 'Apakah juri dan panitia harus menginstal aplikasi dari Play Store?',
+      a: 'Tidak perlu. KOMPAS dibangun sebagai Progressive Web App (PWA) yang dapat langsung dibuka lewat browser ponsel atau tablet dan dipasang ke layar utama seperti aplikasi biasa.',
     },
     {
-      q: 'Apakah alur lomba bisa disesuaikan dengan kebutuhan kami?',
-      a: 'Bisa. Penyelenggara dapat menyesuaikan kriteria penilaian, jumlah anggota pasukan, serta konfigurasi pos daerah persiapan (DP) sesuai petunjuk teknis masing-masing lomba.',
+      q: 'Bagaimana sistem penguncian Pos DP 1–DP 4 bekerja di lapangan?',
+      a: 'Setiap pos memiliki kapasitas maksimal satu pleton. Panitia tidak dapat memajukan tim berikutnya sebelum pos di depannya benar-benar kosong, sehingga alur masuk lapangan tetap teratur dan sinkron dengan layar juri.',
     },
     {
-      q: 'Bagaimana cara kerja penilaian dewan juri?',
-      a: 'Dewan juri menginput nilai melalui tablet/smartphone secara langsung di pinggir lapangan. Skor dikalkulasi otomatis dan catatan suara evaluasi dirapikan oleh AI.',
+      q: 'Apakah catatan evaluasi dari AI langsung terkirim ke peserta tanpa dicek?',
+      a: 'Tidak. Sistem AI hanya membantu mentranskrip dan merapikan catatan suara juri ke istilah Paskibra yang baku. Juri tetap memegang kendali penuh untuk mengedit dan menyetujui catatan sebelum bisa dilihat peserta.',
     },
     {
-      q: 'Apakah data dan dokumen peserta tersimpan aman?',
-      a: 'Seluruh data kontingen, kartu pelajar, surat tugas, dan riwayat penilaian tersimpan dengan enkripsi aman di cloud dengan jejak audit yang tidak bisa dimanipulasi.',
+      q: 'Bisakah satu akun penyelenggara mengelola lebih dari satu kompetisi?',
+      a: 'Bisa. KOMPAS mendukung manajemen multi-event dengan pemisahan peran (Penyelenggara, Panitia Pos, Juri, dan Peserta) yang terisolasi untuk masing-masing kompetisi.',
     },
   ];
+
+  const triggerHomeToast = (msg) => {
+    setHomeToast(msg);
+    if (homeToastTimerRef.current) window.clearTimeout(homeToastTimerRef.current);
+    homeToastTimerRef.current = window.setTimeout(() => setHomeToast(''), 2600);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (homeToastTimerRef.current) window.clearTimeout(homeToastTimerRef.current);
+    };
+  }, []);
 
   // ---------------------------------------------------------------------------
   // SCROLL PARALLAX, RESIZE & PREFERS-REDUCED-MOTION LISTENER
@@ -690,7 +736,7 @@ export default function HomePage() {
     revealElements.forEach((el) => observer.observe(el));
 
     return () => observer.disconnect();
-  }, [prefersReducedMotion, featuredEventCards.length]);
+  }, [prefersReducedMotion, filteredCompetitions.length]);
 
   // ---------------------------------------------------------------------------
   // HERO MOUSE MOVE 3D TILT HANDLERS (DESKTOP ONLY)
@@ -1416,1170 +1462,1819 @@ export default function HomePage() {
       </section>
 
       {/* ============================================================ */}
-      {/* 3. PROBLEM SECTION ("Kompetisi besar tidak harus terasa berantakan.") */}
+      {/* 3. DAFTAR KOMPETISI (TEPAT DI BAWAH STATISTIK)               */}
       {/* ============================================================ */}
-      <section
-        style={{
-          padding: '6rem 0',
-          backgroundColor: 'transparent',
-          borderBottom: '1px solid var(--pub-line)',
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <div className="pub-container">
-          <div className="pub-problem-grid">
-            {/* Left Big Title */}
-            <div className="pub-reveal-on-scroll">
-              <div
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--pub-coral, #E06D53)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.12em',
-                  marginBottom: '1.25rem',
-                }}
-              >
-                KENAPA KOMPAS
-              </div>
-              <h2
-                style={{
-                  fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
-                  fontWeight: 800,
-                  fontSize: 'clamp(1.75rem, 2.6vw, 2.35rem)',
-                  lineHeight: 1.05,
-                  letterSpacing: '-0.045em',
-                  color: 'var(--pub-navy-dark, #0F1D33)',
-                  margin: 0,
-                }}
-              >
-                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>Kompetisi besar</span>
-                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>tidak harus terasa</span>
-                <span className="kompas-nowrap-reset" style={{ display: 'block', whiteSpace: 'nowrap' }}>berantakan.</span>
-              </h2>
-            </div>
-
-            {/* Right 3 Horizontal Items with Colored Top Border */}
-            <div className="pub-problem-cards" style={{ paddingTop: '0.25rem' }}>
-              {[
-                {
-                  accent: 'var(--pub-coral, #E06D53)',
-                  number: '01',
-                  title: 'Info tercecer',
-                  desc: 'Peserta membuka banyak tautan hanya untuk menemukan satu jawaban.',
-                },
-                {
-                  accent: 'var(--pub-teal, #1F8A78)',
-                  number: '02',
-                  title: 'Tahap tidak terlihat',
-                  desc: 'Panitia dan peserta sama-sama sulit melihat posisi mereka.',
-                },
-                {
-                  accent: 'var(--pub-amber, #C7832F)',
-                  number: '03',
-                  title: 'Pekerjaan berulang',
-                  desc: 'Tim menghabiskan energi untuk koordinasi, bukan untuk event.',
-                },
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`pub-problem-item pub-reveal-on-scroll pub-stagger-${idx + 1}`}
-                  style={{ display: 'flex', flexDirection: 'column' }}
-                >
-                  {/* Top Colored Accent Rule */}
-                  <div
-                    className="pub-problem-line"
-                    style={{
-                      height: '2px',
-                      backgroundColor: item.accent,
-                      width: '100%',
-                      marginBottom: '1.75rem',
-                    }}
-                  />
-
-                  {/* Mono Number */}
-                  <div
-                    className="pub-problem-number"
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '1.5rem',
-                      fontWeight: 500,
-                      color: item.accent,
-                      marginBottom: '1.5rem',
-                      lineHeight: 1,
-                    }}
-                  >
-                    {item.number}
-                  </div>
-
-                  {/* Title */}
-                  <h3
-                    style={{
-                      fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
-                      fontWeight: 700,
-                      fontSize: '1.15rem',
-                      letterSpacing: '-0.025em',
-                      color: 'var(--pub-navy-dark, #0F1D33)',
-                      marginBottom: '0.75rem',
-                      lineHeight: 1.25,
-                      margin: '0 0 0.75rem 0',
-                    }}
-                  >
-                    {item.title}
-                  </h3>
-
-                  {/* Description */}
-                  <p
-                    style={{
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '0.875rem',
-                      color: 'var(--pub-ink-soft, #596780)',
-                      lineHeight: 1.6,
-                      margin: 0,
-                    }}
-                  >
-                    {item.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+      <section id="kompetisi" className="kmp-paper-grid kmp-section-events">
+        <div aria-hidden="true" className="kmp-pulse-layer">
+          <span className="kmp-grid-pulse-x pine" style={{ top: '112px', animationDelay: '-3s' }} />
+          <span className="kmp-grid-pulse-y" style={{ right: '112px', animationDelay: '-4s' }} />
         </div>
-      </section>
 
-      {/* ============================================================ */}
-      {/* 4. DARK NAVY SECTION ("Struktur yang membantu orang bergerak") */}
-      {/* ============================================================ */}
-      <section style={{ padding: '5.5rem 0', backgroundColor: '#141E2E', color: '#FFFFFF', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container">
-          <div className="pub-reveal-on-scroll" style={{ maxWidth: '960px', margin: '0 auto 2.5rem' }}>
-            <div
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: 'var(--pub-coral-pale)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                marginBottom: '0.75rem',
-              }}
-            >
-              BAGAIMANA KAMI MEMBANTU
-            </div>
-            <h2
-              className="pub-heading"
-              style={{
-                fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                color: '#FFFFFF',
-                lineHeight: 1.2,
-              }}
-            >
-              Struktur yang membantu<br />
-              orang bergerak.
-            </h2>
-          </div>
-
-          {/* Unified 2x2 Dark Quadrant Card */}
-          <div
-            className="pub-reveal-on-scroll pub-stagger-1"
-            style={{
-              maxWidth: '960px',
-              margin: '0 auto',
-              backgroundColor: '#1E2D42',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '26px',
-              overflow: 'hidden',
-              boxShadow: '0 20px 48px -12px rgba(0, 0, 0, 0.35)',
-            }}
-          >
-            <div className="pub-quadrant-grid">
-              {/* Quadrant 01: Registrasi lebih siap */}
-              <div
-                className="pub-quadrant-cell"
-                style={{
-                  padding: '2.75rem 3rem',
-                  borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-                  <FileText className="pub-quadrant-icon" size={26} color="#E07153" strokeWidth={1.8} />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: '#64748B', fontWeight: 600 }}>
-                    01
-                  </span>
-                </div>
-                <h3 className="pub-heading" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
-                  Registrasi lebih siap
-                </h3>
-                <p style={{ fontSize: '0.9375rem', color: '#94A3B8', lineHeight: 1.65, margin: 0, maxWidth: '380px' }}>
-                  Formulir, persyaratan, dan status pendaftaran berada di tempat yang peserta pahami.
-                </p>
-              </div>
-
-              {/* Quadrant 02: Alur yang terlihat */}
-              <div
-                className="pub-quadrant-cell"
-                style={{
-                  padding: '2.75rem 3rem',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-                  <Layers className="pub-quadrant-icon" size={26} color="#2DD4BF" strokeWidth={1.8} />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: '#64748B', fontWeight: 600 }}>
-                    02
-                  </span>
-                </div>
-                <h3 className="pub-heading" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
-                  Alur yang terlihat
-                </h3>
-                <p style={{ fontSize: '0.9375rem', color: '#94A3B8', lineHeight: 1.65, margin: 0, maxWidth: '380px' }}>
-                  Setiap fase punya konteks, tenggat, dan langkah yang mudah diikuti.
-                </p>
-              </div>
-
-              {/* Quadrant 03: Penilaian terarah */}
-              <div
-                className="pub-quadrant-cell"
-                style={{
-                  padding: '2.75rem 3rem',
-                  borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-                  <ClipboardCheck className="pub-quadrant-icon" size={26} color="#FBBF24" strokeWidth={1.8} />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: '#64748B', fontWeight: 600 }}>
-                    03
-                  </span>
-                </div>
-                <h3 className="pub-heading" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
-                  Penilaian terarah
-                </h3>
-                <p style={{ fontSize: '0.9375rem', color: '#94A3B8', lineHeight: 1.65, margin: 0, maxWidth: '380px' }}>
-                  Juri fokus menilai. Panitia mendapat ringkasan yang siap dipakai.
-                </p>
-              </div>
-
-              {/* Quadrant 04: Komunikasi tidak hilang */}
-              <div
-                className="pub-quadrant-cell"
-                style={{
-                  padding: '2.75rem 3rem',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-                  <Users className="pub-quadrant-icon" size={26} color="#E07153" strokeWidth={1.8} />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: '#64748B', fontWeight: 600 }}>
-                    04
-                  </span>
-                </div>
-                <h3 className="pub-heading" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '0.75rem', letterSpacing: '-0.02em' }}>
-                  Komunikasi tidak hilang
-                </h3>
-                <p style={{ fontSize: '0.9375rem', color: '#94A3B8', lineHeight: 1.65, margin: 0, maxWidth: '380px' }}>
-                  Peserta tahu siapa yang bisa dihubungi dan kapan harus bertindak.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 5. PROCESS SECTION ("Satu garis besar, banyak langkah ringan") */}
-      {/* ============================================================ */}
-      <section style={{ padding: '5.25rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
-        <div className="pub-container">
-          {/* Balanced Top Header: Title Left + Intro Right */}
-          <div className="pub-process-header pub-reveal-on-scroll">
+        <div className="pub-container kmp-z1">
+          <div className="kmp-section-header-row">
             <div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--pub-coral)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  marginBottom: '0.75rem',
-                }}
-              >
-                TAHAPAN LOMBA
-              </div>
-              <h2
-                className="pub-heading"
-                style={{
-                  fontSize: 'clamp(1.95rem, 3.6vw, 2.75rem)',
-                  lineHeight: 1.16,
-                  color: 'var(--pub-ink)',
-                  margin: 0,
-                  letterSpacing: '-0.025em',
-                }}
-              >
-                Satu garis besar,<br />
-                banyak langkah yang lebih ringan.
-              </h2>
+              <p className="kmp-eyebrow">Kompetisi</p>
+              <h2 className="pub-heading kmp-h2">Kompetisi aktif &amp; terbaru</h2>
             </div>
 
-              <div>
-                <p
-                  style={{
-                    fontSize: '0.95rem',
-                    color: 'var(--pub-ink-soft)',
-                    lineHeight: 1.65,
-                    margin: 0,
-                  }}
-                >
-                  Empat fase terhubung dari pendaftaran kontingen hingga pengumuman juara — setiap pihak tahu langkah berikutnya tanpa kebingungan.
-                </p>
-              </div>
-            </div>
-
-            {/* 2x2 Connected Bento Grid (Seragam Coral Tahap 1) */}
-            <div className="pub-process-bento-grid">
-              {processSteps.map((step, idx) => {
-                const StepIcon = step.icon;
+            <div className="kmp-pill-group" role="tablist" aria-label="Filter status kompetisi">
+              {[
+                { id: 'semua', label: 'Semua' },
+                { id: 'dibuka', label: 'Dibuka' },
+                { id: 'berlangsung', label: 'Berlangsung' },
+                { id: 'selesai', label: 'Selesai' },
+              ].map((tab) => {
+                const active = eventFilter === tab.id;
                 return (
-                  <div
-                    key={step.num}
-                    className={`pub-process-card pub-reveal-on-scroll pub-stagger-${idx + 1}`}
-                    style={{
-                      '--step-accent': '#C94B3C',
-                      '--step-border': '#F9D6D1',
-                      cursor: 'default',
-                    }}
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setEventFilter(tab.id)}
+                    className={`kmp-pill-btn${active ? ' is-active' : ''}`}
                   >
-                    {/* Top Row: Icon + Judul Tahap langsung + Nomor Pojok 01–04 */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '1rem',
-                        marginBottom: '1.15rem',
-                      }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', minWidth: 0 }}>
-                          <div
-                            className="pub-process-icon-box"
-                            style={{
-                              width: '44px',
-                              height: '44px',
-                              borderRadius: '12px',
-                              backgroundColor: '#FEF2F0',
-                              border: '1px solid #F9D6D1',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: '#C94B3C',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <StepIcon size={20} strokeWidth={2} />
-                          </div>
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                          <h3
-                            className="pub-heading"
-                            style={{
-                              fontSize: '1.25rem',
-                              fontWeight: 800,
-                              color: 'var(--pub-ink)',
-                              margin: 0,
-                              letterSpacing: '-0.02em',
-                              lineHeight: 1.25,
-                            }}
-                          >
-                            {step.title}
-                          </h3>
-                        </div>
-
-                        <span
-                          className="pub-step-num"
-                          style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '1.75rem',
-                            fontWeight: 800,
-                            lineHeight: 1,
-                            letterSpacing: '-0.04em',
-                            color: 'rgba(23, 32, 51, 0.12)',
-                            userSelect: 'none',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {step.num}
-                        </span>
-                      </div>
-
-                      {/* Body Description */}
-                      <p
-                        style={{
-                          fontSize: '0.92rem',
-                          color: 'var(--pub-ink-soft)',
-                          lineHeight: 1.65,
-                          margin: '0 0 1.4rem 0',
-                        }}
-                      >
-                        {step.desc}
-                      </p>
-
-                      {/* Footer Meta: Role & Output */}
-                      <div
-                        style={{
-                          marginTop: 'auto',
-                          paddingTop: '1rem',
-                          borderTop: '1px solid var(--pub-line)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          gap: '0.6rem',
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            color: 'var(--pub-muted)',
-                          }}
-                        >
-                          {step.role}
-                        </span>
-
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            color: '#C94B3C',
-                            backgroundColor: '#FEF2F0',
-                            border: '1px solid #F9D6D1',
-                            padding: '0.26rem 0.65rem',
-                            borderRadius: '999px',
-                          }}
-                        >
-                          {step.output}
-                        </span>
-                      </div>
-                    </div>
-                    );
-            })}
-                  </div>
-        </div>
-          </section>
-
-          {/* ============================================================ */}
-          {/* 6. ROLE SHOWCASE ("Semua orang punya konteks")               */}
-          {/* ============================================================ */}
-          <section style={{ padding: '5.5rem 0', backgroundColor: '#EDE7DC', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
-            <div className="pub-container" style={{ maxWidth: '980px' }}>
-              <div className="pub-reveal-on-scroll" style={{ marginBottom: '2.5rem' }}>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: 'var(--pub-coral)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    marginBottom: '0.75rem',
-                  }}
-                >
-                  UNTUK SETIAP PERAN
-                </div>
-                <h2
-                  className="pub-heading"
-                  style={{
-                    fontSize: 'clamp(2rem, 3.8vw, 2.75rem)',
-                    lineHeight: 1.2,
-                    color: 'var(--pub-ink)',
-                    marginBottom: '1.75rem',
-                  }}
-                >
-                  Semua orang punya konteks.<br />
-                  Semua orang perlu kejelasan.
-                </h2>
-
-                {/* Segmented control tabs dengan Transisi Halus */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  {[
-                    { id: 'penyelenggara', label: 'Penyelenggara' },
-                    { id: 'admin', label: 'Admin Panitia' },
-                    { id: 'juri', label: 'Juri' },
-                    { id: 'peserta', label: 'Peserta' },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveRole(tab.id)}
-                      className="pub-btn-interactive"
-                      style={{
-                        fontFamily: 'var(--font-heading)',
-                        fontSize: '0.875rem',
-                        fontWeight: 600,
-                        padding: '0.55rem 1.25rem',
-                        borderRadius: 'var(--pub-radius-pill)',
-                        border: 'none',
-                        backgroundColor: activeRole === tab.id ? '#172033' : 'rgba(255, 255, 255, 0.6)',
-                        color: activeRole === tab.id ? '#FFFFFF' : 'var(--pub-ink)',
-                        cursor: 'pointer',
-                        boxShadow: activeRole === tab.id ? '0 4px 12px rgba(23, 32, 51, 0.2)' : 'none',
-                      }}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Role Card */}
-              <div
-                className="pub-animate-fade pub-reveal-on-scroll pub-stagger-1"
-                key={activeRole}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '24px',
-                  padding: '2.75rem',
-                  boxShadow: '0 12px 32px -8px rgba(23, 32, 51, 0.08)',
-                  border: '1px solid rgba(228, 222, 212, 0.8)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '1.5rem',
-                      fontWeight: 800,
-                      color: 'var(--pub-coral)',
-                    }}
-                  >
-                    {currentRole.num}
-                  </span>
-                  <h3 className="pub-heading" style={{ fontSize: '1.65rem', color: 'var(--pub-ink)', margin: 0 }}>
-                    {currentRole.title}
-                  </h3>
-                </div>
-
-                <p style={{ fontSize: '1rem', color: 'var(--pub-ink-soft)', lineHeight: 1.65, marginBottom: '2rem', maxWidth: '720px' }}>
-                  {currentRole.desc}
-                </p>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '2rem' }}>
-                  {currentRole.tags.map((tag, tIdx) => (
-                    <span
-                      key={tIdx}
-                      style={{
-                        fontSize: '0.8125rem',
-                        fontWeight: 600,
-                        backgroundColor: 'var(--pub-canvas)',
-                        color: 'var(--pub-ink)',
-                        padding: '0.45rem 0.95rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--pub-line)',
-                      }}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-
-                <Link
-                  to={user ? '/dashboard' : '/login'}
-                  className="pub-btn-coral pub-btn-interactive"
-                  style={{ fontSize: '0.875rem', padding: '0.65rem 1.4rem' }}
-                >
-                  <span>{user ? 'Buka Dashboard Workspace' : 'Masuk untuk Mengakses Dashboard'}</span>
-                  <ArrowRight size={15} className="pub-arrow-icon" />
-                </Link>
+          {!eventsLoaded && competitionCards.length === 0 ? (
+            <div className="kmp-events-loading-grid">
+              <div className="kmp-event-skeleton is-main" />
+              <div className="kmp-event-skeleton-col">
+                <div className="kmp-event-skeleton" />
+                <div className="kmp-event-skeleton" />
               </div>
             </div>
-          </section>
-
-          {/* ============================================================ */}
-          {/* 7. FEATURED EVENTS ("Temukan ruang untuk mulai")             */}
-          {/* ============================================================ */}
-          <section style={{ padding: '5.5rem 0', backgroundColor: 'transparent', borderBottom: '1px solid var(--pub-line)', position: 'relative', zIndex: 1 }}>
-            <div className="pub-container">
-              <div className="pub-reveal-on-scroll" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2.5rem' }}>
-                <div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: 'var(--pub-coral)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.1em',
-                      marginBottom: '0.5rem',
-                    }}
-                  >
-                    EVENT AKTIF
-                  </div>
-                  <h2 className="pub-heading" style={{ fontSize: 'clamp(2rem, 3.8vw, 2.75rem)', color: 'var(--pub-ink)' }}>
-                    Temukan ruang untuk mulai.
-                  </h2>
-                </div>
-
-                <Link
-                  to="/event"
-                  className="pub-btn-interactive"
-                  style={{
-                    fontSize: '0.9rem',
-                    fontWeight: 700,
-                    color: 'var(--pub-ink)',
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                  }}
-                >
-                  <span>Lihat semua event</span>
-                  <ArrowRight size={15} className="pub-arrow-icon" />
-                </Link>
-              </div>
-
-              {/* Dynamic Asymmetric Featured Events Grid (from Database) */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: featuredEventCards.length > 1 ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
-                  gap: '2rem',
-                }}
+          ) : filteredCompetitions.length === 0 ? (
+            <div className="kmp-empty-events-box">
+              <p className="kmp-empty-events-text">
+                Belum ada kompetisi dengan status tersebut saat ini.
+              </p>
+              <button
+                type="button"
+                onClick={() => setEventFilter('semua')}
+                className="kmp-outline-btn"
               >
-                {/* Card 1 (Prominent Hero Event) */}
-                {featuredEventCards[0] && (
-                  <Link
-                    to={featuredEventCards[0].link}
-                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
-                  >
-                    <div
-                      className="pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-1 pub-touch-tap"
-                      style={{
-                        backgroundColor: 'var(--pub-surface)',
-                        borderRadius: '24px',
-                        padding: '1.75rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        height: '100%',
-                      }}
-                    >
-                      <div>
-                        <div className="pub-event-banner-wrap" style={{ marginBottom: '1.5rem' }}>
-                          <div
-                            className="pub-event-banner-inner"
-                            style={{
-                              background: featuredEventCards[0].gradient,
-                              padding: '1.75rem',
-                              color: '#FFFFFF',
-                              position: 'relative',
-                              borderRadius: '18px',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {featuredEventCards[0].bannerUrl && (
-                              <>
-                                <img
-                                  src={featuredEventCards[0].bannerUrl}
-                                  alt={featuredEventCards[0].title}
-                                  style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover',
-                                    display: 'block',
-                                  }}
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
-                                  }}
-                                />
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
-                                    pointerEvents: 'none',
-                                  }}
-                                />
-                              </>
-                            )}
-                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.9 }}>
-                                {featuredEventCards[0].category}
-                              </span>
-                              <span
-                                style={{
-                                  width: '28px',
-                                  height: '28px',
-                                  borderRadius: '50%',
-                                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  fontSize: '0.75rem',
-                                  fontFamily: 'var(--font-mono)',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {featuredEventCards[0].num}
-                              </span>
-                            </div>
-
-                            <h3 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.65rem', color: '#FFFFFF', margin: '0 0 1.25rem 0' }}>
-                              {featuredEventCards[0].title}
-                            </h3>
-
-                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'flex-end' }}>
-                              <div className="pub-event-arrow-circle" style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#FFFFFF', color: '#172033', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <ArrowUpRight size={18} />
-                              </div>
-                            </div>
-                          </div>
+                Tampilkan Semua Kompetisi
+              </button>
+            </div>
+          ) : eventFilter === 'semua' ? (
+            <div className="kmp-events-asymmetric">
+              {filteredCompetitions[0] && (() => {
+                const main = filteredCompetitions[0];
+                return (
+                  <Link to={main.link} className="kmp-event-card kmp-event-main">
+                    <div className="kmp-event-media-lg">
+                      {main.image ? (
+                        <img
+                          src={main.image}
+                          alt={main.title}
+                          className="kmp-event-img"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="kmp-event-fallback-banner">
+                          <span className="kmp-event-fallback-kicker">{main.organizer}</span>
+                          <span className="kmp-event-fallback-title">{main.title}</span>
                         </div>
+                      )}
+                      <span className={`kmp-status-floating is-${main.status}`}>
+                        <span className="kmp-status-dot" />
+                        {main.statusLabel}
+                      </span>
+                    </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                          <span className={featuredEventCards[0].badgeClass || 'pub-badge-open'}>
-                            {featuredEventCards[0].statusText}
+                    <div className="kmp-event-body">
+                      <div>
+                        <p className="kmp-event-org">{main.organizer}</p>
+                        <h3 className="pub-heading kmp-event-title-lg">{main.title}</h3>
+                        <p className="kmp-event-summary">{main.summary}</p>
+                      </div>
+                      <div className="kmp-event-footer">
+                        <div className="kmp-event-meta-list">
+                          <span className="kmp-meta-item">
+                            <Calendar size={14} />
+                            {main.date}
+                          </span>
+                          <span className="kmp-meta-item">
+                            <Users size={14} />
+                            {main.teams}
                           </span>
                         </div>
-
-                        <p style={{ fontSize: '0.875rem', color: 'var(--pub-ink-soft)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                          {featuredEventCards[0].desc}
-                        </p>
-                      </div>
-
-                      <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--pub-line)', fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <Calendar size={14} color="var(--pub-coral)" />
-                          {featuredEventCards[0].date}
+                        <span className="kmp-event-link-cta">
+                          Detail <ArrowUpRight size={14} />
                         </span>
-                        <span>{featuredEventCards[0].registered}</span>
                       </div>
                     </div>
                   </Link>
-                )}
+                );
+              })()}
 
-                {/* Right Column Stack (Card 2 & Card 3 from DB) */}
-                {featuredEventCards.length > 1 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                    {featuredEventCards.slice(1, 3).map((card, idx) => (
-                      <Link
-                        key={card.id}
-                        to={card.link}
-                        style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
-                      >
-                        <div
-                          className={`pub-card pub-card-hover pub-reveal-on-scroll pub-stagger-${idx + 2} pub-touch-tap`}
-                          style={{
-                            backgroundColor: 'var(--pub-surface)',
-                            borderRadius: '24px',
-                            padding: '1.5rem',
-                          }}
-                        >
-                          <div className="pub-event-banner-wrap" style={{ marginBottom: '1rem' }}>
-                            <div
-                              className="pub-event-banner-inner"
-                              style={{
-                                background: card.gradient,
-                                padding: '1.25rem 1.5rem',
-                                color: '#FFFFFF',
-                                borderRadius: '16px',
-                                position: 'relative',
-                                overflow: 'hidden',
-                              }}
-                            >
-                              {card.bannerUrl && (
-                                <>
-                                  <img
-                                    src={card.bannerUrl}
-                                    alt={card.title}
-                                    style={{
-                                      position: 'absolute',
-                                      inset: 0,
-                                      width: '100%',
-                                      height: '100%',
-                                      objectFit: 'cover',
-                                      display: 'block',
-                                    }}
-                                    onError={(e) => {
-                                      e.currentTarget.style.display = 'none';
-                                    }}
-                                  />
-                                  <div
-                                    style={{
-                                      position: 'absolute',
-                                      inset: 0,
-                                      background: 'linear-gradient(180deg, rgba(15, 29, 51, 0.3) 0%, rgba(15, 29, 51, 0.84) 100%)',
-                                      pointerEvents: 'none',
-                                    }}
-                                  />
-                                </>
-                              )}
-                              <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.1em', opacity: 0.9 }}>
-                                  {card.category}
-                                </span>
-                                <span style={{ width: '26px', height: '26px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                                  {card.num}
-                                </span>
-                              </div>
-                              <h4 className="pub-heading" style={{ position: 'relative', zIndex: 1, fontSize: '1.25rem', color: '#FFFFFF', margin: 0 }}>
-                                {card.title}
-                              </h4>
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <span className={card.badgeClass || 'pub-badge-open'}>{card.statusText}</span>
-                            <span style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <MapPin size={13} color="var(--pub-coral)" />
-                              {card.location}
-                            </span>
-                          </div>
+              {filteredCompetitions.length > 1 && (
+                <div className="kmp-events-side-stack">
+                  {filteredCompetitions.slice(1, 3).map((ev) => (
+                    <Link key={ev.id} to={ev.link} className="kmp-event-card kmp-event-side">
+                      {ev.image ? (
+                        <div className="kmp-event-media-sm">
+                          <img
+                            src={ev.image}
+                            alt={ev.title}
+                            className="kmp-event-img"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
                         </div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
+                      ) : (
+                        <div className="kmp-event-gradient-head">
+                          <span className="kmp-event-cat-kicker">{ev.category}</span>
+                        </div>
+                      )}
 
-          {/* ============================================================ */}
-          {/* 8. CORAL CTA BANNER ("Event Anda layak punya alur")          */}
-          {/* ============================================================ */}
-          <section style={{ padding: '4.5rem 0', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
-            <div className="pub-container" style={{ maxWidth: '1020px' }}>
-              <div
-                className="pub-reveal-on-scroll"
-                style={{
-                  backgroundColor: 'var(--pub-coral)',
-                  borderRadius: '28px',
-                  padding: '4rem 3.5rem',
-                  color: '#FFFFFF',
-                  boxShadow: '0 20px 48px -10px rgba(201, 75, 60, 0.35)',
-                }}
-              >
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    color: 'rgba(255, 255, 255, 0.85)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  MULAI SEKARANG
-                </div>
-
-                <h2
-                  className="pub-heading"
-                  style={{
-                    fontSize: 'clamp(2rem, 4.2vw, 3.2rem)',
-                    color: '#FFFFFF',
-                    lineHeight: 1.15,
-                    marginBottom: '1.25rem',
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  Event Anda layak punya alur<br />
-                  yang sebaik idenya.
-                </h2>
-
-                <p
-                  style={{
-                    fontSize: '1.05rem',
-                    color: 'rgba(255, 255, 255, 0.9)',
-                    lineHeight: 1.65,
-                    maxWidth: '600px',
-                    marginBottom: '2.5rem',
-                  }}
-                >
-                  Kurangi beban koordinasi manual. Beri pengalaman yang lebih baik untuk peserta, juri, dan tim kepanitiaan Anda.
-                </p>
-
-                <Link
-                  to="/untuk-penyelenggara"
-                  className="pub-btn-interactive"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    fontFamily: 'var(--font-heading)',
-                    fontSize: '1rem',
-                    fontWeight: 700,
-                    backgroundColor: '#141E2E',
-                    color: '#FFFFFF',
-                    padding: '0.85rem 1.85rem',
-                    borderRadius: 'var(--pub-radius-pill)',
-                    textDecoration: 'none',
-                    boxShadow: '0 8px 24px rgba(20, 30, 46, 0.3)',
-                  }}
-                >
-                  <span>Mulai kelola event</span>
-                  <ArrowRight size={16} className="pub-arrow-icon" />
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* ============================================================ */}
-          {/* 9. FAQ SECTION (Architectural Dashed Grid — Legend Style)    */}
-          {/* ============================================================ */}
-          <section style={{ padding: '4.5rem 0 6rem', backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
-            <div className="pub-container">
-              <div className="pub-hfaq-frame pub-reveal-on-scroll">
-                {/* Top decorative architectural cap row */}
-                <div className="pub-hfaq-cap-row" aria-hidden="true">
-                  <div className="pub-hfaq-cap-left" />
-                  <div className="pub-hfaq-cap-right">
-                    <span className="pub-hfaq-cap-mid" />
-                  </div>
-                </div>
-
-                {/* Main 2-Column Split */}
-                <div className="pub-hfaq-grid">
-                  {/* Left Headline */}
-                  <div className="pub-hfaq-left">
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        color: 'var(--pub-coral)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.12em',
-                        marginBottom: '0.85rem',
-                      }}
-                    >
-                      FAQ
-                    </div>
-                    <h2
-                      className="pub-heading"
-                      style={{
-                        fontSize: 'clamp(1.95rem, 3.6vw, 2.7rem)',
-                        lineHeight: 1.1,
-                        letterSpacing: '-0.03em',
-                        color: 'var(--pub-ink)',
-                        margin: '0 0 1.25rem 0',
-                      }}
-                    >
-                      Hal yang mungkin<br />
-                      ingin Anda tahu.
-                    </h2>
-                    <Link
-                      to="/faq"
-                      className="pub-btn-interactive"
-                      style={{
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        color: 'var(--pub-coral)',
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                      }}
-                    >
-                      <span>Lihat seluruh pertanyaan di halaman FAQ</span>
-                      <ArrowRight size={14} className="pub-arrow-icon" />
+                      <div className="kmp-event-side-body">
+                        <div>
+                          <div className="kmp-side-top-meta">
+                            <span className={`kmp-status-pill is-${ev.status}`}>{ev.statusLabel}</span>
+                            <span className="kmp-side-date">{ev.date}</span>
+                          </div>
+                          <h3 className="pub-heading kmp-event-title-sm">{ev.title}</h3>
+                          <p className="kmp-event-location">{ev.location}</p>
+                        </div>
+                        <div className="kmp-event-side-footer">
+                          <span>{ev.teams}</span>
+                          <span className="kmp-event-link-cta">
+                            Lihat <ArrowUpRight size={14} />
+                          </span>
+                        </div>
+                      </div>
                     </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="kmp-events-filtered-grid">
+              {filteredCompetitions.map((ev) => (
+                <Link key={ev.id} to={ev.link} className="kmp-event-card kmp-panel-fade">
+                  {ev.image ? (
+                    <div className="kmp-event-media-md">
+                      <img
+                        src={ev.image}
+                        alt={ev.title}
+                        className="kmp-event-img"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="kmp-event-gradient-head is-tall">
+                      <span className="kmp-event-cat-kicker">{ev.organizer}</span>
+                    </div>
+                  )}
+                  <div className="kmp-event-side-body">
+                    <div>
+                      <span className={`kmp-status-pill is-${ev.status}`}>{ev.statusLabel}</span>
+                      <h3 className="pub-heading kmp-event-title-md">{ev.title}</h3>
+                      <p className="kmp-event-summary-sm">{ev.summary}</p>
+                    </div>
+                    <div className="kmp-event-side-footer">
+                      <span>{ev.date} &bull; {ev.teams}</span>
+                      <span className="kmp-event-link-cta">
+                        Detail <ArrowUpRight size={14} />
+                      </span>
+                    </div>
                   </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
-                  {/* Right Dashed Q1..Qn Accordion Rows */}
-                  <div className="pub-hfaq-right">
-                    {faqs.map((faq, idx) => {
-                      const isOpen = openFaqIndex === idx;
-                      return (
-                        <div
-                          key={idx}
-                          className={`pub-hfaq-row${isOpen ? ' is-open' : ''}`}
+      {/* ============================================================ */}
+      {/* 4. ALUR OPERASIONAL INTERAKTIF (TANPA NOMOR 01-04)           */}
+      {/* ============================================================ */}
+      <section id="alur" className="kmp-section-flow">
+        <div className="pub-container">
+          <div className="kmp-flow-intro">
+            <p className="kmp-eyebrow">Alur Operasional</p>
+            <h2 className="pub-heading kmp-h2">Satu alur dari pos persiapan hingga rekap hasil.</h2>
+            <p className="kmp-lead">
+              Pilih setiap tahapan di bawah untuk melihat bagaimana panitia, juri, dan sistem bekerja selaras di hari lomba.
+            </p>
+          </div>
+
+          <div className="kmp-flow-grid">
+            {/* Left: Feature Tabs */}
+            <div className="kmp-feature-tabs">
+              {FEATURE_TABS.map((tab) => {
+                const isActive = activeFeature === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveFeature(tab.id)}
+                    className={`kmp-feature-tab${isActive ? ' is-active' : ''}`}
+                  >
+                    <div className="kmp-feature-tab-copy">
+                      <p className="kmp-feature-tab-title">{tab.title}</p>
+                      <p className="kmp-feature-tab-desc">{tab.desc}</p>
+                    </div>
+                    <ChevronRight size={16} className="kmp-feature-tab-arrow" />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Interactive Preview Window */}
+            <div className="kmp-preview-col">
+              <div className="kmp-preview-window">
+                <div className="kmp-preview-topbar">
+                  <div className="kmp-preview-dots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <span className="kmp-preview-url">
+                    {FEATURE_TABS.find((t) => t.id === activeFeature)?.barLabel || 'kompas.app / operasional-pos-dp'}
+                  </span>
+                  <span className="kmp-preview-live">
+                    <span className="kmp-preview-live-dot" />
+                    Simulasi Aktif
+                  </span>
+                </div>
+
+                <div className="kmp-preview-body">
+                  {activeFeature === 'dp' && (
+                    <div key={`dp-${dpStep}`} className="kmp-panel-fade">
+                      <div className="kmp-sim-head">
+                        <div>
+                          <p className="kmp-sim-title">Status Pos Persiapan (Kapasitas 1 Tim / Pos)</p>
+                          <p className="kmp-sim-sub">LKBB &ldquo;ENDOG ASIN&rdquo; Brebes &bull; Sesi Pagi</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDpStep((prev) => (prev + 1) % DP_SIM_SNAPSHOTS.length);
+                            triggerHomeToast('Antrean pos DP diperbarui (1 pleton per pos).');
+                          }}
+                          className="kmp-dark-btn"
                         >
+                          <Play size={12} />
+                          Majukan Antrean
+                        </button>
+                      </div>
+
+                      <div className="kmp-dp-sim-grid">
+                        {DP_SIM_SNAPSHOTS[dpStep].map((st) => (
+                          <div key={st.pos} className={`kmp-dp-sim-card${st.occupied ? ' is-occupied' : ' is-empty'}`}>
+                            <div className="kmp-dp-sim-row">
+                              <span className="kmp-dp-sim-pos">{st.pos}</span>
+                              <span className={`kmp-dp-sim-badge${st.occupied ? ' is-occupied' : ' is-empty'}`}>
+                                {st.occupied ? 'Terkunci (1/1)' : 'Kosong (0/1)'}
+                              </span>
+                            </div>
+                            <p className="kmp-dp-sim-desc">{st.desc}</p>
+                            <p className={`kmp-dp-sim-team${st.occupied ? ' is-occupied' : ' is-empty'}`}>
+                              {st.team}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeFeature === 'scoring' && (
+                    <div key="scoring" className="kmp-panel-fade">
+                      <div className="kmp-score-head">
+                        <div>
+                          <p className="kmp-sim-title">SMA N 1 Brebes &mdash; No. Urut #07</p>
+                          <p className="kmp-score-auto-note">Aktif otomatis dari DP 4 / Lapangan</p>
+                        </div>
+                        <div className="kmp-score-total-wrap">
+                          <p className="kmp-score-total-label">Subtotal</p>
+                          <p className="kmp-score-total-val tabular-nums">
+                            {scores.pbb + scores.varfor + scores.danton}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="kmp-score-sliders">
+                        {[
+                          { key: 'pbb', label: 'PBB Dasar & Kerapian Langkah' },
+                          { key: 'varfor', label: 'Variasi & Formasi' },
+                          { key: 'danton', label: 'Penguasaan Lapangan Danton' },
+                        ].map((item) => (
+                          <div key={item.key}>
+                            <div className="kmp-slider-label-row">
+                              <span className="kmp-slider-name">{item.label}</span>
+                              <span className="kmp-slider-val tabular-nums">{scores[item.key]} / 100</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={60}
+                              max={100}
+                              value={scores[item.key]}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                setScores((prev) => ({ ...prev, [item.key]: val }));
+                              }}
+                              className="kmp-range-input"
+                              aria-label={item.label}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeFeature === 'voice' && (
+                    <div key="voice" className="kmp-panel-fade kmp-voice-stack">
+                      <div className="kmp-voice-raw-card">
+                        <div className="kmp-voice-raw-label">
+                          <Mic size={14} color="#C84B31" />
+                          <span>Transkrip Suara Juri (Mentah)</span>
+                        </div>
+                        <p className="kmp-voice-raw-quote">
+                          &ldquo;Pasukan tujuh tadi haluan kirinya agak melebar pas belok, tapi suara dantonnya lantang dan hentakan langkah tegapnya sudah kompak.&rdquo;
+                        </p>
+                      </div>
+
+                      <div className={`kmp-voice-draft-card${voiceApproved ? ' is-approved' : ''}`}>
+                        <div className="kmp-voice-draft-head">
+                          <span className="kmp-sim-title">Draft Evaluasi Formal (AI-Assisted)</span>
+                          <span className={`kmp-voice-status-pill${voiceApproved ? ' is-approved' : ''}`}>
+                            {voiceApproved ? 'Disetujui Juri' : 'Menunggu Validasi'}
+                          </span>
+                        </div>
+                        <ul className="kmp-voice-bullets">
+                          <li>
+                            <strong>Kelebihan:</strong> Artikulasi aba-aba Danton tegas dan keserempakan hentakan langkah tegap terjaga.
+                          </li>
+                          <li>
+                            <strong>Perbaikan:</strong> Jaga poros dan kerapatan saf saat manuver <em>Haluan Kiri</em> agar barisan tidak melebar.
+                          </li>
+                        </ul>
+                        <div className="kmp-voice-actions">
                           <button
                             type="button"
-                            className="pub-hfaq-trigger"
-                            onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                            aria-expanded={isOpen}
+                            onClick={() => {
+                              setVoiceApproved((prev) => {
+                                const next = !prev;
+                                triggerHomeToast(
+                                  next
+                                    ? 'Catatan juri disetujui dan siap dibagikan.'
+                                    : 'Status persetujuan dibatalkan.'
+                                );
+                                return next;
+                              });
+                            }}
+                            className={`kmp-voice-toggle-btn${voiceApproved ? ' is-approved' : ''}`}
                           >
-                            <span className="pub-hfaq-qnum">Q{idx + 1}</span>
-                            <span className="pub-hfaq-qtitle pub-heading">{faq.q}</span>
-                            <span className={`pub-hfaq-btn-box${isOpen ? ' is-open' : ''}`} aria-hidden="true">
-                              {isOpen ? <Minus size={14} strokeWidth={2.4} /> : <Plus size={14} strokeWidth={2.4} />}
-                            </span>
+                            {voiceApproved ? <RotateCcw size={14} /> : <Check size={14} />}
+                            <span>{voiceApproved ? 'Batalkan Persetujuan' : 'Setujui Catatan Juri'}</span>
                           </button>
-
-                          <div className="pub-hfaq-collapse">
-                            <div className="pub-hfaq-collapse-inner">
-                              <p className="pub-hfaq-answer">{faq.a}</p>
-                            </div>
-                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                      </div>
+                    </div>
+                  )}
 
-                {/* Bottom decorative architectural cap row */}
-                <div className="pub-hfaq-cap-row pub-hfaq-cap-bottom" aria-hidden="true">
-                  <div className="pub-hfaq-cap-left" />
-                  <div className="pub-hfaq-cap-right">
-                    <span className="pub-hfaq-cap-mid" />
-                  </div>
+                  {activeFeature === 'rekap' && (
+                    <div key={`rekap-${rekapCategory}`} className="kmp-panel-fade">
+                      <div className="kmp-sim-head">
+                        <p className="kmp-sim-title">Peringkat Sementara (Tervalidasi)</p>
+                        <div className="kmp-rekap-tabs">
+                          {[
+                            { id: 'umum', label: 'Umum' },
+                            { id: 'pbb', label: 'PBB' },
+                            { id: 'danton', label: 'Danton' },
+                          ].map((cat) => (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setRekapCategory(cat.id)}
+                              className={`kmp-rekap-tab${rekapCategory === cat.id ? ' is-active' : ''}`}
+                            >
+                              {cat.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="kmp-rekap-table-wrap">
+                        <table className="kmp-rekap-table">
+                          <thead>
+                            <tr>
+                              <th>Peringkat</th>
+                              <th>Pleton</th>
+                              <th className="is-right">Total Nilai</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(REKAP_DATA[rekapCategory] || REKAP_DATA.umum).map((row) => (
+                              <tr key={row.no}>
+                                <td className={`kmp-rekap-rank tabular-nums${row.rank === 1 ? ' is-first' : ''}`}>
+                                  #{row.rank}
+                                </td>
+                                <td className="kmp-rekap-team">
+                                  {row.team} <span className="kmp-rekap-no">{row.no}</span>
+                                </td>
+                                <td className="kmp-rekap-score tabular-nums is-right">{row.score}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-
-            <style>{`
-              .pub-hfaq-frame {
-                border-left: 1px dashed #D6CEC2;
-                border-right: 1px dashed #D6CEC2;
-              }
-              .pub-hfaq-cap-row {
-                display: grid;
-                grid-template-columns: minmax(250px, 0.42fr) minmax(0, 1fr);
-                height: 38px;
-                border-bottom: 1px dashed #D6CEC2;
-              }
-              .pub-hfaq-cap-bottom {
-                border-bottom: none;
-                border-top: 1px dashed #D6CEC2;
-              }
-              .pub-hfaq-cap-left {
-                border-right: 1px dashed #D6CEC2;
-              }
-              .pub-hfaq-cap-right {
-                position: relative;
-              }
-              .pub-hfaq-cap-mid {
-                position: absolute;
-                top: 0;
-                bottom: 0;
-                left: 50%;
-                border-left: 1px dashed #D6CEC2;
-              }
-              .pub-hfaq-grid {
-                display: grid;
-                grid-template-columns: minmax(250px, 0.42fr) minmax(0, 1fr);
-                align-items: stretch;
-              }
-              .pub-hfaq-left {
-                border-right: 1px dashed #D6CEC2;
-                padding: 2rem 2rem 2.25rem 1.75rem;
-              }
-              .pub-hfaq-right {
-                display: flex;
-                flex-direction: column;
-              }
-              .pub-hfaq-row {
-                border-bottom: 1px dashed #D6CEC2;
-                transition: background-color 0.24s ease;
-              }
-              .pub-hfaq-row:last-child {
-                border-bottom: none;
-              }
-              .pub-hfaq-row:hover {
-                background-color: rgba(255, 255, 255, 0.48);
-              }
-              .pub-hfaq-row.is-open {
-                background-color: rgba(255, 255, 255, 0.78);
-              }
-              .pub-hfaq-trigger {
-                width: 100%;
-                display: grid;
-                grid-template-columns: 36px minmax(0, 1fr) 32px;
-                align-items: center;
-                gap: 1rem;
-                padding: 1.4rem 1.65rem;
-                background: none;
-                border: none;
-                cursor: pointer;
-                text-align: left;
-              }
-              .pub-hfaq-qnum {
-                font-family: var(--font-mono);
-                font-size: 0.74rem;
-                font-weight: 600;
-                color: var(--pub-muted);
-                transition: color 0.2s ease;
-              }
-              .pub-hfaq-row.is-open .pub-hfaq-qnum {
-                color: var(--pub-coral);
-              }
-              .pub-hfaq-qtitle {
-                font-size: 1rem;
-                font-weight: 600;
-                line-height: 1.45;
-                color: var(--pub-ink);
-                letter-spacing: -0.015em;
-              }
-              .pub-hfaq-btn-box {
-                width: 30px;
-                height: 30px;
-                border-radius: 7px;
-                border: 1px solid var(--pub-line);
-                background-color: var(--pub-surface);
-                color: var(--pub-ink);
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                flex-shrink: 0;
-                transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-              }
-              .pub-hfaq-btn-box.is-open {
-                background-color: var(--pub-coral);
-                border-color: var(--pub-coral);
-                color: #FFFFFF;
-              }
-              .pub-hfaq-collapse {
-                display: grid;
-                grid-template-rows: 0fr;
-                opacity: 0;
-                transition: grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
-              }
-              .pub-hfaq-row.is-open .pub-hfaq-collapse {
-                grid-template-rows: 1fr;
-                opacity: 1;
-              }
-              .pub-hfaq-collapse-inner {
-                overflow: hidden;
-                min-height: 0;
-              }
-              .pub-hfaq-answer {
-                margin: 0;
-                padding: 0 4.25rem 1.5rem calc(1.65rem + 36px + 1rem);
-                font-size: 0.9rem;
-                line-height: 1.7;
-                color: var(--pub-ink-soft);
-              }
-              @media (max-width: 860px) {
-                .pub-hfaq-cap-row { display: none; }
-                .pub-hfaq-frame {
-                  border-top: 1px dashed #D6CEC2;
-                  border-bottom: 1px dashed #D6CEC2;
-                }
-                .pub-hfaq-grid { grid-template-columns: 1fr; }
-                .pub-hfaq-left {
-                  border-right: none;
-                  border-bottom: 1px dashed #D6CEC2;
-                  padding: 1.5rem 1.15rem;
-                }
-                .pub-hfaq-trigger {
-                  grid-template-columns: 30px minmax(0, 1fr) 30px;
-                  gap: 0.75rem;
-                  padding: 1.15rem 1.1rem;
-                }
-                .pub-hfaq-qtitle { font-size: 0.94rem; }
-                .pub-hfaq-answer {
-                  padding: 0 1.15rem 1.25rem calc(1.1rem + 30px + 0.75rem);
-                  font-size: 0.87rem;
-                }
-              }
-              @media (max-width: 480px) {
-                .pub-hfaq-answer { padding: 0 1rem 1.2rem 1rem; }
-              }
-            `}</style>
-          </section>
+          </div>
         </div>
-        );
+      </section>
+
+      {/* ============================================================ */}
+      {/* 5. AKSES BERBASIS PERAN (RINGKAS, LATAR TERANG CLEAN)        */}
+      {/* ============================================================ */}
+      <section id="peran" className="kmp-paper-grid kmp-section-roles">
+        <div aria-hidden="true" className="kmp-pulse-layer">
+          <span className="kmp-grid-pulse-x" style={{ top: '140px', animationDelay: '-6s' }} />
+          <svg className="kmp-compass-deco" viewBox="0 0 240 240" fill="none">
+            <g className="kmp-compass-ring-cw">
+              <circle cx="120" cy="120" r="108" stroke="currentColor" strokeWidth="1" strokeDasharray="3 7" />
+              <circle cx="120" cy="120" r="76" stroke="#1F7A63" strokeWidth="1" />
+            </g>
+          </svg>
+        </div>
+
+        <div className="pub-container kmp-z1">
+          <div className="kmp-section-header-row">
+            <div>
+              <p className="kmp-eyebrow">Akses Berbasis Peran</p>
+              <h2 className="pub-heading kmp-h2">Setiap peran melihat tepat apa yang dibutuhkan.</h2>
+            </div>
+
+            <div className="kmp-pill-group" role="tablist" aria-label="Pilih peran pengguna">
+              {[
+                { id: 'penyelenggara', label: 'Penyelenggara' },
+                { id: 'panitia', label: 'Panitia Pos DP' },
+                { id: 'juri', label: 'Juri' },
+                { id: 'peserta', label: 'Peserta' },
+              ].map((tab) => {
+                const active = activeRole === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveRole(tab.id)}
+                    className={`kmp-pill-btn is-role${active ? ' is-active' : ''}`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="kmp-role-card">
+            <div key={activeRole} className="kmp-panel-fade kmp-role-grid">
+              <div className="kmp-role-left">
+                <p className="kmp-role-kicker">{currentRole.title}</p>
+                <h3 className="pub-heading kmp-role-headline">{currentRole.headline}</h3>
+                <ul className="kmp-role-points">
+                  {currentRole.points.map((pt, idx) => (
+                    <li key={idx} className="kmp-role-point">
+                      <CheckCircle2 size={16} className="kmp-role-check" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="kmp-role-right">
+                <div className="kmp-role-module-box">
+                  <div className="kmp-role-module-top">
+                    <span className="kmp-role-module-label">Ruang Kerja Utama</span>
+                    <span className="kmp-rbac-badge">RBAC Terisolasi</span>
+                  </div>
+                  <p className="kmp-role-module-name">{currentRole.moduleName}</p>
+                  <p className="kmp-role-module-note">{currentRole.moduleNote}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================ */}
+      {/* 6. FAQ MINIMALIS + CTA MENYATU                               */}
+      {/* ============================================================ */}
+      <section id="faq" className="kmp-section-faq">
+        <div className="pub-container">
+          <div className="kmp-faq-layout">
+            <div className="kmp-faq-side">
+              <p className="kmp-eyebrow">FAQ</p>
+              <h2 className="pub-heading kmp-h2">Hal yang sering ditanyakan.</h2>
+              <p className="kmp-faq-sub">
+                Jawaban singkat seputar penggunaan KOMPAS untuk panitia lomba, juri, dan tim peserta.
+              </p>
+            </div>
+
+            <div className="kmp-faq-list">
+              {faqs.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={idx} className="kmp-faq-item" data-open={isOpen}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      aria-expanded={isOpen}
+                      className="kmp-faq-trigger"
+                    >
+                      <span className="kmp-faq-q">{item.q}</span>
+                      <span className="kmp-faq-icon" aria-hidden="true">
+                        {isOpen ? <Minus size={16} /> : <Plus size={16} />}
+                      </span>
+                    </button>
+                    <div className="kmp-accordion-content">
+                      <div className="kmp-accordion-inner">
+                        <p className="kmp-faq-a">{item.a}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* CTA Menyatu */}
+          <div className="kmp-cta-box">
+            <div className="kmp-cta-copy">
+              <h3 className="pub-heading kmp-cta-title">Siap menjalankan kompetisi yang lebih tertib?</h3>
+              <p className="kmp-cta-desc">
+                Diskusikan kebutuhan event Paskibra Anda dan mulai atur alur pos serta e-scoring dalam satu platform.
+              </p>
+            </div>
+            <div className="kmp-cta-actions">
+              <Link to="/untuk-penyelenggara" className="kmp-cta-primary">
+                Ajukan Event
+              </Link>
+              <a href="#alur" className="kmp-cta-secondary">
+                Coba Simulasi
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {homeToast && (
+        <div className="kmp-toast" role="status" aria-live="polite">
+          {homeToast}
+        </div>
+      )}
+
+      <style>{`
+        .kmp-z1 {
+          position: relative;
+          z-index: 1;
+        }
+        .kmp-paper-grid {
+          background-color: #FAF9F6;
+          background-image:
+            linear-gradient(to right, rgba(19, 30, 46, 0.035) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(19, 30, 46, 0.035) 1px, transparent 1px);
+          background-size: 28px 28px;
+          position: relative;
+          z-index: 1;
+          overflow: hidden;
+        }
+        .kmp-pulse-layer {
+          pointer-events: none;
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+        }
+        .kmp-grid-pulse-x {
+          position: absolute;
+          left: 0;
+          height: 1.5px;
+          width: 180px;
+          background: linear-gradient(90deg, transparent, rgba(200, 75, 49, 0.35), transparent);
+          animation: kmpGridPulseX 11s linear infinite;
+        }
+        .kmp-grid-pulse-x.pine {
+          background: linear-gradient(90deg, transparent, rgba(31, 122, 99, 0.3), transparent);
+          animation-duration: 14s;
+        }
+        .kmp-grid-pulse-y {
+          position: absolute;
+          top: 0;
+          width: 1.5px;
+          height: 150px;
+          background: linear-gradient(180deg, transparent, rgba(19, 30, 46, 0.22), transparent);
+          animation: kmpGridPulseY 13s linear infinite;
+        }
+        .kmp-compass-deco {
+          position: absolute;
+          left: -96px;
+          bottom: -96px;
+          width: 288px;
+          height: 288px;
+          color: #131E2E;
+          opacity: 0.06;
+        }
+        .kmp-compass-ring-cw {
+          transform-origin: center;
+          animation: kmpCompassSpin 64s linear infinite;
+        }
+        @keyframes kmpGridPulseX {
+          0% { transform: translateX(-25%); opacity: 0; }
+          15% { opacity: 1; }
+          85% { opacity: 1; }
+          100% { transform: translateX(125vw); opacity: 0; }
+        }
+        @keyframes kmpGridPulseY {
+          0% { transform: translateY(-25%); opacity: 0; }
+          15% { opacity: 1; }
+          85% { opacity: 1; }
+          100% { transform: translateY(125%); opacity: 0; }
+        }
+        @keyframes kmpCompassSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes kmpFadeSlide {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .kmp-panel-fade {
+          animation: kmpFadeSlide 0.22s ease-out;
+        }
+
+        /* Section Common Typography */
+        .kmp-eyebrow {
+          margin: 0;
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.14em;
+          color: #C84B31;
+        }
+        .kmp-h2 {
+          margin: 0.375rem 0 0 0;
+          font-size: clamp(1.55rem, 2.7vw, 1.95rem);
+          font-weight: 700;
+          letter-spacing: -0.025em;
+          color: #131E2E;
+          line-height: 1.2;
+        }
+        .kmp-lead {
+          margin: 0.625rem 0 0 0;
+          font-size: 0.95rem;
+          line-height: 1.65;
+          color: #5A6472;
+        }
+        .kmp-section-header-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 1.25rem;
+        }
+        .kmp-pill-group {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.375rem;
+          border-radius: 12px;
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+          padding: 0.25rem;
+        }
+        .kmp-pill-btn {
+          border: none;
+          border-radius: 8px;
+          padding: 0.42rem 0.85rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          background: transparent;
+          color: #5A6472;
+          cursor: pointer;
+          transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .kmp-pill-btn.is-role {
+          padding: 0.42rem 0.9rem;
+        }
+        .kmp-pill-btn:hover {
+          color: #131E2E;
+        }
+        .kmp-pill-btn.is-active {
+          background-color: #131E2E;
+          color: #FFFFFF;
+        }
+
+        /* Section 3: Events */
+        .kmp-section-events {
+          padding: 4.5rem 0;
+        }
+        .kmp-events-asymmetric {
+          margin-top: 2rem;
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 1.25rem;
+        }
+        .kmp-event-main {
+          grid-column: span 7 / span 7;
+        }
+        .kmp-events-side-stack {
+          grid-column: span 5 / span 5;
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+        .kmp-events-filtered-grid {
+          margin-top: 2rem;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1.25rem;
+        }
+        .kmp-event-card {
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border-radius: 16px;
+          border: 1px solid rgba(231, 229, 228, 0.95);
+          background-color: #FFFFFF;
+          box-shadow: 0 1px 3px rgba(19, 30, 46, 0.05);
+          text-decoration: none;
+          color: inherit;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .kmp-event-side {
+          flex: 1;
+        }
+        .kmp-event-card:hover {
+          border-color: #D6D3D1;
+          box-shadow: 0 10px 24px -8px rgba(19, 30, 46, 0.12);
+        }
+        .kmp-event-media-lg {
+          position: relative;
+          aspect-ratio: 16 / 9;
+          width: 100%;
+          overflow: hidden;
+          background: linear-gradient(135deg, #131E2E 0%, #22344D 55%, #C84B31 100%);
+        }
+        .kmp-event-media-sm {
+          position: relative;
+          height: 144px;
+          width: 100%;
+          overflow: hidden;
+          background-color: #E7E5E4;
+        }
+        .kmp-event-media-md {
+          position: relative;
+          height: 176px;
+          width: 100%;
+          overflow: hidden;
+          background-color: #E7E5E4;
+        }
+        .kmp-event-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+          transition: transform 0.3s ease;
+        }
+        .kmp-event-card:hover .kmp-event-img {
+          transform: scale(1.02);
+        }
+        .kmp-event-fallback-banner {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          padding: 1.5rem;
+          color: #FFFFFF;
+          background: linear-gradient(125deg, #131E2E 0%, #243752 55%, #C84B31 100%);
+        }
+        .kmp-event-fallback-kicker {
+          font-size: 0.72rem;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: rgba(255, 255, 255, 0.75);
+        }
+        .kmp-event-fallback-title {
+          margin-top: 0.35rem;
+          font-family: var(--font-heading);
+          font-size: 1.35rem;
+          font-weight: 700;
+        }
+        .kmp-event-gradient-head {
+          display: flex;
+          height: 96px;
+          align-items: flex-end;
+          padding: 0.875rem 1.25rem;
+          color: #FFFFFF;
+          background: linear-gradient(90deg, #131E2E 0%, #22344D 55%, #C84B31 100%);
+        }
+        .kmp-event-gradient-head.is-tall {
+          height: 112px;
+        }
+        .kmp-event-cat-kicker {
+          font-size: 0.6875rem;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: rgba(255, 255, 255, 0.82);
+        }
+        .kmp-status-floating {
+          position: absolute;
+          left: 1rem;
+          top: 1rem;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.375rem;
+          border-radius: 999px;
+          background-color: rgba(255, 255, 255, 0.95);
+          padding: 0.28rem 0.75rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #1F7A63;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+          backdrop-filter: blur(4px);
+        }
+        .kmp-status-floating.is-berlangsung {
+          color: #C84B31;
+        }
+        .kmp-status-floating.is-selesai {
+          color: #5A6472;
+        }
+        .kmp-status-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background-color: currentColor;
+        }
+        .kmp-status-pill {
+          display: inline-flex;
+          border-radius: 999px;
+          padding: 0.2rem 0.625rem;
+          font-size: 0.6875rem;
+          font-weight: 600;
+          background-color: #F5F5F4;
+          color: #5A6472;
+        }
+        .kmp-status-pill.is-dibuka {
+          background-color: #ECF7F4;
+          color: #1F7A63;
+        }
+        .kmp-status-pill.is-berlangsung {
+          background-color: #FDF1EE;
+          color: #C84B31;
+        }
+        .kmp-event-body {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 1.5rem;
+        }
+        .kmp-event-side-body {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 1.25rem;
+        }
+        .kmp-event-org {
+          margin: 0;
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: #5A6472;
+        }
+        .kmp-event-title-lg {
+          margin: 0.25rem 0 0 0;
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: #131E2E;
+          transition: color 0.15s ease;
+        }
+        .kmp-event-title-sm {
+          margin: 0.6rem 0 0 0;
+          font-size: 1rem;
+          font-weight: 700;
+          color: #131E2E;
+          transition: color 0.15s ease;
+        }
+        .kmp-event-title-md {
+          margin: 0.6rem 0 0 0;
+          font-size: 1.125rem;
+          font-weight: 700;
+          color: #131E2E;
+          transition: color 0.15s ease;
+        }
+        .kmp-event-card:hover .kmp-event-title-lg,
+        .kmp-event-card:hover .kmp-event-title-sm,
+        .kmp-event-card:hover .kmp-event-title-md {
+          color: #C84B31;
+        }
+        .kmp-event-summary {
+          margin: 0.5rem 0 0 0;
+          font-size: 0.875rem;
+          line-height: 1.6;
+          color: #5A6472;
+        }
+        .kmp-event-summary-sm {
+          margin: 0.375rem 0 0 0;
+          font-size: 0.75rem;
+          line-height: 1.55;
+          color: #5A6472;
+        }
+        .kmp-event-location {
+          margin: 0.25rem 0 0 0;
+          font-size: 0.75rem;
+          color: #5A6472;
+        }
+        .kmp-side-top-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+        }
+        .kmp-side-date {
+          font-size: 0.6875rem;
+          color: #5A6472;
+        }
+        .kmp-event-footer {
+          margin-top: 1.25rem;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          border-top: 1px solid #F5F5F4;
+          padding-top: 1rem;
+          font-size: 0.75rem;
+          color: #5A6472;
+        }
+        .kmp-event-side-footer {
+          margin-top: 1rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-top: 1px solid #F5F5F4;
+          padding-top: 0.75rem;
+          font-size: 0.75rem;
+          color: #5A6472;
+        }
+        .kmp-event-meta-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 1rem;
+        }
+        .kmp-meta-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.375rem;
+        }
+        .kmp-event-link-cta {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.25rem;
+          font-weight: 600;
+          color: #131E2E;
+          transition: color 0.15s ease;
+        }
+        .kmp-event-card:hover .kmp-event-link-cta {
+          color: #C84B31;
+        }
+        .kmp-empty-events-box {
+          margin-top: 2rem;
+          border-radius: 16px;
+          border: 1px dashed #D6D3D1;
+          background-color: #FFFFFF;
+          padding: 2.5rem 1.5rem;
+          text-align: center;
+        }
+        .kmp-empty-events-text {
+          margin: 0 0 1rem 0;
+          font-size: 0.9rem;
+          color: #5A6472;
+        }
+        .kmp-outline-btn {
+          border: 1px solid #D6D3D1;
+          border-radius: 8px;
+          background-color: #FFFFFF;
+          padding: 0.5rem 1rem;
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: #131E2E;
+          cursor: pointer;
+        }
+        .kmp-events-loading-grid {
+          margin-top: 2rem;
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 1.25rem;
+        }
+        .kmp-event-skeleton {
+          height: 210px;
+          border-radius: 16px;
+          background: linear-gradient(90deg, #EFECE6 25%, #F6F4EF 50%, #EFECE6 75%);
+          background-size: 200% 100%;
+          animation: kmpShimmer 1.4s infinite;
+        }
+        .kmp-event-skeleton.is-main {
+          grid-column: span 7 / span 7;
+          height: 440px;
+        }
+        .kmp-event-skeleton-col {
+          grid-column: span 5 / span 5;
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+        @keyframes kmpShimmer {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+
+        /* Section 4: Alur Operasional */
+        .kmp-section-flow {
+          position: relative;
+          z-index: 1;
+          background-color: #FFFFFF;
+          border-top: 1px solid rgba(231, 229, 228, 0.85);
+          border-bottom: 1px solid rgba(231, 229, 228, 0.85);
+          padding: 5.5rem 0;
+        }
+        .kmp-flow-intro {
+          max-width: 672px;
+        }
+        .kmp-flow-grid {
+          margin-top: 2.5rem;
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          align-items: start;
+          gap: 2.5rem;
+        }
+        .kmp-feature-tabs {
+          grid-column: span 5 / span 5;
+          display: flex;
+          flex-direction: column;
+          border-top: 1px solid rgba(231, 229, 228, 0.75);
+          border-bottom: 1px solid rgba(231, 229, 228, 0.75);
+        }
+        .kmp-feature-tab {
+          display: flex;
+          width: 100%;
+          align-items: flex-start;
+          gap: 0.875rem;
+          border: none;
+          border-bottom: 1px solid rgba(231, 229, 228, 0.75);
+          border-left: 2px solid transparent;
+          background: transparent;
+          padding: 1rem;
+          text-align: left;
+          cursor: pointer;
+          transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .kmp-feature-tab:last-child {
+          border-bottom: none;
+        }
+        .kmp-feature-tab:hover {
+          background-color: #FAFAF9;
+        }
+        .kmp-feature-tab.is-active {
+          border-left-color: #C84B31;
+          background-color: rgba(250, 249, 246, 0.85);
+        }
+        .kmp-feature-tab-copy {
+          flex: 1;
+          min-width: 0;
+        }
+        .kmp-feature-tab-title {
+          margin: 0;
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-feature-tab-desc {
+          margin: 0.25rem 0 0 0;
+          font-size: 0.75rem;
+          line-height: 1.6;
+          color: #5A6472;
+        }
+        .kmp-feature-tab-arrow {
+          margin-top: 2px;
+          flex-shrink: 0;
+          color: #D6D3D1;
+          transition: color 0.15s ease;
+        }
+        .kmp-feature-tab.is-active .kmp-feature-tab-arrow {
+          color: #C84B31;
+        }
+        .kmp-preview-col {
+          grid-column: span 7 / span 7;
+        }
+        .kmp-preview-window {
+          overflow: hidden;
+          border-radius: 16px;
+          border: 1px solid #E7E5E4;
+          background-color: #FAF9F6;
+          box-shadow: 0 1px 4px rgba(19, 30, 46, 0.05);
+        }
+        .kmp-preview-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-bottom: 1px solid rgba(231, 229, 228, 0.85);
+          background-color: #FFFFFF;
+          padding: 0.75rem 1rem;
+        }
+        .kmp-preview-dots {
+          display: flex;
+          align-items: center;
+          gap: 0.375rem;
+        }
+        .kmp-preview-dots span {
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          background-color: #D6D3D1;
+        }
+        .kmp-preview-url {
+          font-size: 11px;
+          font-weight: 500;
+          color: #5A6472;
+        }
+        .kmp-preview-live {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          font-size: 11px;
+          font-weight: 600;
+          color: #1F7A63;
+        }
+        .kmp-preview-live-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background-color: #1F7A63;
+        }
+        .kmp-preview-body {
+          padding: 1.5rem;
+        }
+        .kmp-sim-head {
+          margin-bottom: 1rem;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+        }
+        .kmp-sim-title {
+          margin: 0;
+          font-size: 0.75rem;
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-sim-sub {
+          margin: 0.15rem 0 0 0;
+          font-size: 11px;
+          color: #5A6472;
+        }
+        .kmp-dark-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.375rem;
+          border: none;
+          border-radius: 8px;
+          background-color: #131E2E;
+          padding: 0.4rem 0.75rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #FFFFFF;
+          cursor: pointer;
+          transition: background-color 0.15s ease;
+        }
+        .kmp-dark-btn:hover {
+          background-color: rgba(19, 30, 46, 0.9);
+        }
+        .kmp-dp-sim-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.75rem;
+        }
+        .kmp-dp-sim-card {
+          border-radius: 12px;
+          padding: 0.875rem;
+        }
+        .kmp-dp-sim-card.is-occupied {
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+        }
+        .kmp-dp-sim-card.is-empty {
+          border: 1px dashed rgba(31, 122, 99, 0.5);
+          background-color: rgba(236, 247, 244, 0.45);
+        }
+        .kmp-dp-sim-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+        }
+        .kmp-dp-sim-pos {
+          font-size: 0.75rem;
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-dp-sim-badge {
+          border-radius: 999px;
+          padding: 0.15rem 0.5rem;
+          font-size: 10px;
+          font-weight: 600;
+        }
+        .kmp-dp-sim-badge.is-occupied {
+          background-color: #F5F5F4;
+          color: #131E2E;
+        }
+        .kmp-dp-sim-badge.is-empty {
+          background-color: #ECF7F4;
+          color: #1F7A63;
+        }
+        .kmp-dp-sim-desc {
+          margin: 0.2rem 0 0 0;
+          font-size: 11px;
+          color: #5A6472;
+        }
+        .kmp-dp-sim-team {
+          margin: 0.65rem 0 0 0;
+          font-size: 0.75rem;
+          font-weight: 600;
+        }
+        .kmp-dp-sim-team.is-occupied {
+          color: #C84B31;
+        }
+        .kmp-dp-sim-team.is-empty {
+          color: #1F7A63;
+        }
+
+        /* Tab 2: E-Scoring */
+        .kmp-score-head {
+          margin-bottom: 1rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-bottom: 1px solid #E7E5E4;
+          padding-bottom: 0.75rem;
+        }
+        .kmp-score-auto-note {
+          margin: 0.15rem 0 0 0;
+          font-size: 11px;
+          font-weight: 600;
+          color: #1F7A63;
+        }
+        .kmp-score-total-wrap {
+          text-align: right;
+        }
+        .kmp-score-total-label {
+          margin: 0;
+          font-size: 10px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #5A6472;
+        }
+        .kmp-score-total-val {
+          margin: 0;
+          font-size: 1.3rem;
+          font-weight: 800;
+          color: #C84B31;
+          line-height: 1.2;
+        }
+        .kmp-score-sliders {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+        .kmp-slider-label-row {
+          margin-bottom: 0.25rem;
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.75rem;
+        }
+        .kmp-slider-name {
+          font-weight: 500;
+          color: #131E2E;
+        }
+        .kmp-slider-val {
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-range-input {
+          width: 100%;
+          height: 6px;
+          cursor: pointer;
+          accent-color: #C84B31;
+        }
+
+        /* Tab 3: Voice Feedback */
+        .kmp-voice-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+        .kmp-voice-raw-card {
+          border-radius: 12px;
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+          padding: 0.875rem;
+        }
+        .kmp-voice-raw-label {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          font-size: 11px;
+          font-weight: 600;
+          color: #5A6472;
+        }
+        .kmp-voice-raw-quote {
+          margin: 0.4rem 0 0 0;
+          font-size: 0.75rem;
+          font-style: italic;
+          line-height: 1.6;
+          color: #5A6472;
+        }
+        .kmp-voice-draft-card {
+          border-radius: 12px;
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+          padding: 1rem;
+        }
+        .kmp-voice-draft-card.is-approved {
+          border-color: rgba(31, 122, 99, 0.4);
+          background-color: rgba(236, 247, 244, 0.45);
+        }
+        .kmp-voice-draft-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+        }
+        .kmp-voice-status-pill {
+          border-radius: 999px;
+          background-color: #F5F5F4;
+          color: #5A6472;
+          padding: 0.15rem 0.5rem;
+          font-size: 10px;
+          font-weight: 600;
+        }
+        .kmp-voice-status-pill.is-approved {
+          background-color: #1F7A63;
+          color: #FFFFFF;
+        }
+        .kmp-voice-bullets {
+          margin: 0.65rem 0 0 0;
+          padding: 0;
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+          font-size: 0.75rem;
+          line-height: 1.55;
+          color: #131E2E;
+        }
+        .kmp-voice-actions {
+          margin-top: 1rem;
+          display: flex;
+          justify-content: flex-end;
+        }
+        .kmp-voice-toggle-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.375rem;
+          border: none;
+          border-radius: 8px;
+          background-color: #C84B31;
+          padding: 0.42rem 0.875rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #FFFFFF;
+          cursor: pointer;
+          transition: background-color 0.15s ease;
+        }
+        .kmp-voice-toggle-btn:hover {
+          background-color: #AC3B23;
+        }
+        .kmp-voice-toggle-btn.is-approved {
+          border: 1px solid #D6D3D1;
+          background-color: #FFFFFF;
+          color: #131E2E;
+        }
+        .kmp-voice-toggle-btn.is-approved:hover {
+          background-color: #FAFAF9;
+        }
+
+        /* Tab 4: Rekap */
+        .kmp-rekap-tabs {
+          display: inline-flex;
+          border-radius: 8px;
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+          padding: 2px;
+        }
+        .kmp-rekap-tab {
+          border: none;
+          border-radius: 6px;
+          background: transparent;
+          padding: 0.25rem 0.625rem;
+          font-size: 11px;
+          font-weight: 600;
+          color: #5A6472;
+          cursor: pointer;
+        }
+        .kmp-rekap-tab:hover {
+          color: #131E2E;
+        }
+        .kmp-rekap-tab.is-active {
+          background-color: #131E2E;
+          color: #FFFFFF;
+        }
+        .kmp-rekap-table-wrap {
+          overflow: hidden;
+          border-radius: 12px;
+          border: 1px solid #E7E5E4;
+          background-color: #FFFFFF;
+        }
+        .kmp-rekap-table {
+          width: 100%;
+          border-collapse: collapse;
+          text-align: left;
+          font-size: 0.75rem;
+        }
+        .kmp-rekap-table thead tr {
+          border-bottom: 1px solid #E7E5E4;
+          background-color: #FAF9F6;
+          font-size: 11px;
+          color: #5A6472;
+        }
+        .kmp-rekap-table th {
+          padding: 0.625rem 0.875rem;
+          font-weight: 600;
+        }
+        .kmp-rekap-table td {
+          padding: 0.625rem 0.875rem;
+          border-top: 1px solid #F5F5F4;
+        }
+        .kmp-rekap-table .is-right {
+          text-align: right;
+        }
+        .kmp-rekap-rank {
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-rekap-rank.is-first {
+          color: #C84B31;
+        }
+        .kmp-rekap-team {
+          font-weight: 500;
+          color: #131E2E;
+        }
+        .kmp-rekap-no {
+          color: #5A6472;
+        }
+        .kmp-rekap-score {
+          font-weight: 700;
+          color: #131E2E;
+        }
+
+        /* Section 5: Roles */
+        .kmp-section-roles {
+          padding: 4.5rem 0;
+        }
+        .kmp-role-card {
+          margin-top: 2rem;
+          border-radius: 16px;
+          border: 1px solid rgba(231, 229, 228, 0.9);
+          background-color: #FFFFFF;
+          padding: 2rem;
+          box-shadow: 0 1px 4px rgba(19, 30, 46, 0.04);
+        }
+        .kmp-role-grid {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          align-items: center;
+          gap: 2rem;
+        }
+        .kmp-role-left {
+          grid-column: span 7 / span 7;
+        }
+        .kmp-role-kicker {
+          margin: 0;
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+          color: #C84B31;
+        }
+        .kmp-role-headline {
+          margin: 0.5rem 0 0 0;
+          font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+          font-weight: 700;
+          line-height: 1.35;
+          color: #131E2E;
+        }
+        .kmp-role-points {
+          margin: 1.25rem 0 0 0;
+          padding: 0;
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+        .kmp-role-point {
+          display: flex;
+          align-items: flex-start;
+          gap: 0.625rem;
+          font-size: 0.875rem;
+          line-height: 1.55;
+          color: #5A6472;
+        }
+        .kmp-role-check {
+          margin-top: 2px;
+          flex-shrink: 0;
+          color: #1F7A63;
+        }
+        .kmp-role-right {
+          grid-column: span 5 / span 5;
+        }
+        .kmp-role-module-box {
+          border-radius: 12px;
+          border: 1px solid #E7E5E4;
+          background-color: #FAF9F6;
+          padding: 1.25rem;
+        }
+        .kmp-role-module-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+        }
+        .kmp-role-module-label {
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #5A6472;
+        }
+        .kmp-rbac-badge {
+          border-radius: 999px;
+          background-color: #ECF7F4;
+          color: #1F7A63;
+          padding: 0.15rem 0.625rem;
+          font-size: 11px;
+          font-weight: 600;
+        }
+        .kmp-role-module-name {
+          margin: 0.55rem 0 0 0;
+          font-size: 1rem;
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-role-module-note {
+          margin: 0.375rem 0 0 0;
+          font-size: 0.75rem;
+          line-height: 1.6;
+          color: #5A6472;
+        }
+
+        /* Section 6: FAQ + CTA Menyatu */
+        .kmp-section-faq {
+          position: relative;
+          z-index: 1;
+          background-color: #FFFFFF;
+          border-top: 1px solid rgba(231, 229, 228, 0.85);
+          padding: 4.5rem 0;
+        }
+        .kmp-faq-layout {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 2.5rem;
+        }
+        .kmp-faq-side {
+          grid-column: span 4 / span 4;
+        }
+        .kmp-faq-sub {
+          margin: 0.625rem 0 0 0;
+          font-size: 0.875rem;
+          line-height: 1.65;
+          color: #5A6472;
+        }
+        .kmp-faq-list {
+          grid-column: span 8 / span 8;
+          border-top: 1px solid #E7E5E4;
+          border-bottom: 1px solid #E7E5E4;
+        }
+        .kmp-faq-item {
+          padding: 1rem 0;
+          border-bottom: 1px solid #E7E5E4;
+        }
+        .kmp-faq-item:last-child {
+          border-bottom: none;
+        }
+        .kmp-faq-trigger {
+          display: flex;
+          width: 100%;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          background: none;
+          border: none;
+          padding: 0;
+          text-align: left;
+          cursor: pointer;
+        }
+        .kmp-faq-q {
+          font-size: 0.95rem;
+          font-weight: 600;
+          color: #131E2E;
+          line-height: 1.45;
+        }
+        .kmp-faq-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 24px;
+          height: 24px;
+          border-radius: 6px;
+          color: #5A6472;
+          flex-shrink: 0;
+          transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .kmp-faq-trigger:hover .kmp-faq-icon {
+          background-color: #F5F5F4;
+          color: #131E2E;
+        }
+        .kmp-accordion-content {
+          display: grid;
+          grid-template-rows: 0fr;
+          transition: grid-template-rows 0.22s ease;
+        }
+        .kmp-faq-item[data-open="true"] .kmp-accordion-content {
+          grid-template-rows: 1fr;
+        }
+        .kmp-accordion-inner {
+          overflow: hidden;
+        }
+        .kmp-faq-a {
+          margin: 0;
+          padding-top: 0.625rem;
+          padding-right: 2rem;
+          font-size: 0.875rem;
+          line-height: 1.65;
+          color: #5A6472;
+        }
+
+        /* CTA Menyatu */
+        .kmp-cta-box {
+          margin-top: 4rem;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1.5rem;
+          border-radius: 16px;
+          border: 1px solid #E7E5E4;
+          background-color: #FAF9F6;
+          padding: 2rem;
+        }
+        .kmp-cta-copy {
+          max-width: 576px;
+        }
+        .kmp-cta-title {
+          margin: 0;
+          font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+          font-weight: 700;
+          color: #131E2E;
+        }
+        .kmp-cta-desc {
+          margin: 0.375rem 0 0 0;
+          font-size: 0.875rem;
+          line-height: 1.6;
+          color: #5A6472;
+        }
+        .kmp-cta-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.75rem;
+          flex-shrink: 0;
+        }
+        .kmp-cta-primary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 8px;
+          background-color: #C84B31;
+          padding: 0.625rem 1.25rem;
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #FFFFFF;
+          text-decoration: none;
+          box-shadow: 0 1px 3px rgba(200, 75, 49, 0.25);
+          transition: background-color 0.15s ease;
+        }
+        .kmp-cta-primary:hover {
+          background-color: #AC3B23;
+        }
+        .kmp-cta-secondary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 8px;
+          border: 1px solid #D6D3D1;
+          background-color: #FFFFFF;
+          padding: 0.625rem 1rem;
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #131E2E;
+          text-decoration: none;
+          transition: background-color 0.15s ease;
+        }
+        .kmp-cta-secondary:hover {
+          background-color: #FAFAF9;
+        }
+
+        .kmp-toast {
+          position: fixed;
+          right: 1.25rem;
+          bottom: 1.25rem;
+          z-index: 60;
+          border-radius: 12px;
+          background-color: #131E2E;
+          padding: 0.75rem 1rem;
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: #FFFFFF;
+          box-shadow: 0 10px 25px rgba(19, 30, 46, 0.25);
+          pointer-events: none;
+        }
+
+        @media (max-width: 1023px) {
+          .kmp-event-main,
+          .kmp-events-side-stack,
+          .kmp-event-skeleton.is-main,
+          .kmp-event-skeleton-col,
+          .kmp-feature-tabs,
+          .kmp-preview-col,
+          .kmp-role-left,
+          .kmp-role-right,
+          .kmp-faq-side,
+          .kmp-faq-list {
+            grid-column: span 12 / span 12;
+          }
+          .kmp-events-filtered-grid {
+            grid-template-columns: 1fr;
+          }
+          .kmp-flow-grid,
+          .kmp-role-grid,
+          .kmp-faq-layout {
+            gap: 1.75rem;
+          }
+        }
+
+        @media (max-width: 639px) {
+          .kmp-section-events,
+          .kmp-section-roles,
+          .kmp-section-faq {
+            padding: 3.25rem 0;
+          }
+          .kmp-section-flow {
+            padding: 3.5rem 0;
+          }
+          .kmp-dp-sim-grid {
+            grid-template-columns: 1fr;
+          }
+          .kmp-role-card,
+          .kmp-cta-box,
+          .kmp-preview-body {
+            padding: 1.25rem;
+          }
+          .kmp-faq-a {
+            padding-right: 0;
+          }
+        }
+      `}</style>
+    </div>
+  );
 }

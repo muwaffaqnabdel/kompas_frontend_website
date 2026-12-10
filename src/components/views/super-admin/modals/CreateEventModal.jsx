@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 
 export default function CreateEventModal({
   isOpen,
@@ -7,6 +7,7 @@ export default function CreateEventModal({
   onSubmit,
   newEventForm,
   setNewEventForm,
+  submitting = false,
 }) {
   if (!isOpen) return null;
 
@@ -133,13 +134,27 @@ export default function CreateEventModal({
             <button
               type="button"
               onClick={onClose}
+              disabled={submitting}
               className="pub-btn-outline"
-              style={{ padding: '0.65rem 1.25rem' }}
+              style={{ padding: '0.65rem 1.25rem', opacity: submitting ? 0.6 : 1, cursor: submitting ? 'not-allowed' : 'pointer' }}
             >
               Batal
             </button>
-            <button type="submit" className="pub-btn-coral" style={{ padding: '0.65rem 1.5rem' }}>
-              <span>Daftarkan Sekarang</span>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="pub-btn-coral"
+              style={{
+                padding: '0.65rem 1.5rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                opacity: submitting ? 0.8 : 1,
+                cursor: submitting ? 'wait' : 'pointer',
+              }}
+            >
+              {submitting && <Loader2 size={16} className="spin" />}
+              <span>{submitting ? 'Mendaftarkan Lomba...' : 'Daftarkan Sekarang'}</span>
             </button>
           </div>
         </form>

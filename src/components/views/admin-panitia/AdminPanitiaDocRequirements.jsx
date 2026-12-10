@@ -177,28 +177,45 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
       templateUrl: formTemplateUrl || null,
     };
 
+    const previousList = requirements;
+
     if (editingItem) {
-      // Edit mode
+      const targetId = editingItem.id;
       const updatedList = requirements.map((item) =>
-        item.id === editingItem.id ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
+        item.id === targetId ? { ...item, ...payload, updatedAt: new Date().toISOString() } : item
       );
       persistRequirements(updatedList);
+      setIsModalOpen(false);
+      setEditingItem(null);
+      showToast(`Persyaratan "${payload.title}" berhasil diperbarui.`);
 
-      // Async panggil backend
       try {
-        await fetch(`/api/panitia/document-requirements/${editingItem.id}`, {
+        const res = await fetch(`/api/panitia/document-requirements/${targetId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(payload),
         });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Gagal memperbarui persyaratan berkas ke server.');
+        }
+        if (data.requirement) {
+          setRequirements((prev) => {
+            const synced = prev.map((item) => (item.id === targetId ? { ...item, ...data.requirement } : item));
+            try {
+              localStorage.setItem(`${STORAGE_KEY_REQUIREMENTS}_${eventId}`, JSON.stringify(synced));
+              localStorage.setItem(STORAGE_KEY_REQUIREMENTS, JSON.stringify(synced));
+            } catch {}
+            return synced;
+          });
+        }
       } catch (err) {
-        console.warn('Backend sync failed, state preserved locally:', err);
+        console.warn('Backend sync failed:', err);
+        persistRequirements(previousList);
+        showToast(err.message || 'Gagal menyinkronkan pembaruan ke server.');
       }
-
-      showToast(`Persyaratan "${payload.title}" berhasil diperbarui.`);
     } else {
-      // Add mode
       const newId = `req-doc-${Date.now()}`;
       const newItem = {
         id: newId,
@@ -209,23 +226,36 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
       };
       const updatedList = [...requirements, newItem];
       persistRequirements(updatedList);
+      setIsModalOpen(false);
+      showToast(`Persyaratan "${payload.title}" berhasil ditambahkan.`);
 
-      // Async panggil backend
       try {
-        await fetch('/api/panitia/document-requirements', {
+        const res = await fetch('/api/panitia/document-requirements', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(payload),
         });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Gagal menambahkan persyaratan berkas ke server.');
+        }
+        if (data.requirement) {
+          setRequirements((prev) => {
+            const synced = prev.map((item) => (item.id === newId ? { ...data.requirement } : item));
+            try {
+              localStorage.setItem(`${STORAGE_KEY_REQUIREMENTS}_${eventId}`, JSON.stringify(synced));
+              localStorage.setItem(STORAGE_KEY_REQUIREMENTS, JSON.stringify(synced));
+            } catch {}
+            return synced;
+          });
+        }
       } catch (err) {
-        console.warn('Backend sync failed, state preserved locally:', err);
+        console.warn('Backend sync failed:', err);
+        persistRequirements(previousList);
+        showToast(err.message || 'Gagal menyimpan persyaratan berkas ke server.');
       }
-
-      showToast(`Persyaratan "${payload.title}" berhasil ditambahkan.`);
     }
-
-    setIsModalOpen(false);
   };
 
   // Hapus Persyaratan

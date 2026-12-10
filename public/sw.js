@@ -4,7 +4,7 @@
  * - Web Push notifications + DP 1–4 live call alerts
  * ============================================================================ */
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE = `kompas-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kompas-runtime-${CACHE_VERSION}`;
 

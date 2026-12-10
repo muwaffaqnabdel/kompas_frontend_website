@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, MapPin, Eye, EyeOff } from 'lucide-react';
+import { X, MapPin, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function AssignAdminModal({
   isOpen,
@@ -10,6 +10,7 @@ export default function AssignAdminModal({
   setAssignForm,
   showPassword,
   setShowPassword,
+  submitting = false,
 }) {
   if (!isOpen) return null;
 
@@ -184,13 +185,27 @@ export default function AssignAdminModal({
             <button
               type="button"
               onClick={onClose}
+              disabled={submitting}
               className="pub-btn-outline"
-              style={{ padding: '0.65rem 1.25rem' }}
+              style={{ padding: '0.65rem 1.25rem', opacity: submitting ? 0.6 : 1, cursor: submitting ? 'not-allowed' : 'pointer' }}
             >
               Batal
             </button>
-            <button type="submit" className="pub-btn-coral" style={{ padding: '0.65rem 1.5rem' }}>
-              <span>Buat & Tugaskan Akun</span>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="pub-btn-coral"
+              style={{
+                padding: '0.65rem 1.5rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                opacity: submitting ? 0.8 : 1,
+                cursor: submitting ? 'wait' : 'pointer',
+              }}
+            >
+              {submitting && <Loader2 size={16} className="spin" />}
+              <span>{submitting ? 'Membuat & Menugaskan...' : 'Buat & Tugaskan Akun'}</span>
             </button>
           </div>
         </form>

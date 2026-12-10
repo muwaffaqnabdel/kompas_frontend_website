@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Layers,
   Info,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   CATEGORY_OPTIONS,
@@ -124,8 +125,16 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
     status: 'AKTIF',
   });
 
-  // 4. Feedback Alert State
+  // 4. Feedback & Error Alert + Confirm Dialog State
   const [feedback, setFeedback] = useState(null);
+  const [formError, setFormError] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+
+  const showToastFeedback = (msg) => {
+    setFormError(null);
+    setFeedback(msg);
+    setTimeout(() => setFeedback(null), 3500);
+  };
 
   // Ambil daftar dewan juri & kriteria event langsung dari backend DB
   useEffect(() => {
@@ -186,14 +195,30 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError(null);
+
     if (!formData.name.trim()) {
-      alert('Nama Dewan Juri wajib diisi.');
+      setFormError('Nama Dewan Juri wajib diisi.');
       return;
     }
 
     const cleanPin = String(formData.pin || '').replace(/\D/g, '').trim();
     if (!/^\d{4}$/.test(cleanPin)) {
-      alert('PIN Akses Tablet wajib terdiri dari tepat 4 digit angka (contoh: 4412).');
+      setFormError('PIN Akses Tablet wajib terdiri dari tepat 4 digit angka (contoh: 4412).');
+      return;
+    }
+
+    // Validasi keunikan PIN per event (mencegah Juri A dan Juri B tertukar saat login)
+    const duplicatePinJudge = judges.find(
+      (j) =>
+        j.id !== editingId &&
+        j.status !== 'NONAKTIF' &&
+        String(j.pin || '').trim() === cleanPin
+    );
+    if (duplicatePinJudge) {
+      setFormError(
+        `PIN ${cleanPin} sudah digunakan oleh Dewan Juri "${duplicatePinJudge.name}". Gunakan 4 digit PIN yang berbeda untuk setiap Dewan Juri.`
+      );
       return;
     }
 
@@ -202,50 +227,68 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
         ? Array.from(new Set(formData.specialties.map((s) => normalizeCategory(s))))
         : [];
     if (selectedSpecialties.length === 0) {
-      alert('Pilih minimal 1 kategori penilaian yang menjadi tugas Dewan Juri.');
+      setFormError('Pilih minimal 1 kategori penilaian yang menjadi tugas Dewan Juri.');
       return;
     }
     const displayCategory = selectedSpecialties.join(' & ');
+    const prevJudges = judges;
+
+    const resetFormFields = () => {
+      setFormData({
+        name: '',
+        role: 'Anggota Dewan Juri',
+        category: 'PBB',
+        specialties: ['PBB'],
+        institution: '',
+        pin: '',
+        status: 'AKTIF',
+      });
+    };
 
     if (editingId) {
+      const targetEditId = editingId;
+      const payloadBody = {
+        eventId,
+        ...formData,
+        name: formData.name.trim(),
+        category: displayCategory,
+        specialties: selectedSpecialties,
+        pin: cleanPin,
+      };
       const updated = judges.map((j) =>
-        j.id === editingId
+        j.id === targetEditId
           ? {
               ...j,
-              ...formData,
-              name: formData.name.trim(),
-              category: displayCategory,
-              specialties: selectedSpecialties,
-              pin: cleanPin,
+              ...payloadBody,
             }
           : j
       );
       saveJudgesToStorage(updated);
       setEditingId(null);
-      setFeedback(`Data juri "${formData.name}" berhasil diperbarui.`);
+      resetFormFields();
+      showToastFeedback(`Data juri "${payloadBody.name}" berhasil diperbarui.`);
 
       // Sinkronkan pembaruan ke backend
       try {
-        await fetch(`/api/panitia/judges/${editingId}`, {
+        const res = await fetch(`/api/panitia/judges/${targetEditId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({
-            eventId,
-            ...formData,
-            name: formData.name.trim(),
-            category: displayCategory,
-            specialties: selectedSpecialties,
-            pin: cleanPin,
-          }),
+          body: JSON.stringify(payloadBody),
         });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Gagal memperbarui data Dewan Juri di server.');
+        }
       } catch (err) {
-        console.warn('Backend sync failed, saved locally:', err);
+        saveJudgesToStorage(prevJudges);
+        setFormError(err.message || 'Gagal menyinkronkan perubahan Dewan Juri ke server.');
       }
     } else {
       const nextNum = judges.length + 1;
+      const tempId = `juri-${Date.now()}`;
       const newJudge = {
-        id: `juri-${Date.now()}`,
+        id: tempId,
         ...formData,
         name: formData.name.trim(),
         role: formData.role || `Anggota Dewan Juri (Juri ${nextNum})`,
@@ -255,7 +298,8 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
       };
       const updated = [...judges, newJudge];
       saveJudgesToStorage(updated);
-      setFeedback(`Dewan Juri "${newJudge.name}" berhasil didaftarkan.`);
+      resetFormFields();
+      showToastFeedback(`Dewan Juri "${newJudge.name}" berhasil didaftarkan.`);
 
       // Kirim juri baru ke backend
       try {
@@ -274,29 +318,29 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
             status: newJudge.status,
           }),
         });
-        const data = await res.json();
-        if (data.success && data.judge) {
-          // Ganti ID lokal sementara dengan ID dari database jika ada
-          const synced = updated.map((j) =>
-            j.id === newJudge.id ? { ...j, ...data.judge, id: data.judge.id } : j
-          );
-          saveJudgesToStorage(synced);
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Gagal mendaftarkan Dewan Juri ke server.');
+        }
+        if (data.judge) {
+          // Ganti ID lokal sementara dengan ID dari database jika ada (preserve perubahan terbaru)
+          setJudges((curr) => {
+            const synced = curr.map((j) =>
+              j.id === tempId ? { ...j, ...data.judge, id: data.judge.id } : j
+            );
+            window.dispatchEvent(new CustomEvent('kompas_judges_updated', { detail: synced }));
+            return synced;
+          });
         }
       } catch (err) {
-        console.warn('Backend sync failed, saved locally:', err);
+        setJudges((curr) => {
+          const rolledBack = curr.filter((j) => j.id !== tempId);
+          window.dispatchEvent(new CustomEvent('kompas_judges_updated', { detail: rolledBack }));
+          return rolledBack;
+        });
+        setFormError(err.message || 'Gagal mendaftarkan Dewan Juri ke server.');
       }
     }
-
-    setFormData({
-      name: '',
-      role: 'Anggota Dewan Juri',
-      category: 'PBB',
-      specialties: ['PBB'],
-      institution: '',
-      pin: '',
-      status: 'AKTIF',
-    });
-    setTimeout(() => setFeedback(null), 3500);
   };
 
   const handleToggleSpecialty = (categoryId) => {
@@ -342,37 +386,59 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
     });
   };
 
-  const handleDelete = async (id) => {
-    if (judges.length <= 1) {
-      alert('Event minimal membutuhkan 1 Dewan Juri.');
-      return;
-    }
+  const handleDelete = (id) => {
     const item = judges.find((j) => j.id === id);
-    if (!window.confirm(`Yakin ingin menghapus Dewan Juri "${item?.name}"?`)) return;
+    setConfirmDialog({
+      type: 'delete',
+      id,
+      title: 'Hapus Dewan Juri?',
+      message: `Yakin ingin menghapus Dewan Juri "${item?.name || 'ini'}" dari daftar juri lomba?`,
+      warning: 'Akses login tablet dengan PIN juri ini akan langsung dicabut.',
+      confirmLabel: 'Ya, Hapus Juri',
+      isDanger: true,
+    });
+  };
 
+  const executeDeleteJudge = async (id) => {
+    const prevJudges = judges;
+    const item = judges.find((j) => j.id === id);
     const updated = judges.filter((j) => j.id !== id);
     saveJudgesToStorage(updated);
     if (editingId === id) handleCancelEdit();
-    setFeedback(`Dewan Juri berhasil dihapus.`);
-    setTimeout(() => setFeedback(null), 3500);
+    showToastFeedback(`Dewan Juri "${item?.name || 'terpilih'}" berhasil dihapus.`);
 
     // Hapus di backend
     try {
-      await fetch(`/api/panitia/judges/${id}?eventId=${eventId}`, {
+      const res = await fetch(`/api/panitia/judges/${id}?eventId=${encodeURIComponent(eventId)}`, {
         method: 'DELETE',
         credentials: 'include',
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || 'Gagal menghapus Dewan Juri di server.');
+      }
     } catch (err) {
-      console.warn('Backend delete sync failed, saved locally:', err);
+      saveJudgesToStorage(prevJudges);
+      setFormError(err.message || 'Gagal menghapus Dewan Juri di server.');
     }
   };
 
-  const handleResetStandard5 = async () => {
-    if (!window.confirm('Reset daftar juri ke format standar 5 Dewan Juri LKBB (3 PBB + 2 Variasi & Formasi)?')) return;
+  const handleResetStandard5 = () => {
+    setConfirmDialog({
+      type: 'reset5',
+      title: 'Muat Preset 5 Dewan Juri?',
+      message: 'Muat format standar 5 Dewan Juri LKBB (3 PBB Murni + 2 Variasi & Formasi) ke event ini?',
+      warning: 'Daftar Dewan Juri yang saat ini terdaftar pada event ini akan digantikan oleh 5 akun preset standar.',
+      confirmLabel: 'Ya, Muat 5 Juri',
+      isDanger: false,
+    });
+  };
+
+  const executeResetStandard5 = async () => {
+    const prevJudges = judges;
     saveJudgesToStorage(DEFAULT_JUDGES);
     handleCancelEdit();
-    setFeedback('Format standar 5 Dewan Juri LKBB berhasil dimuat.');
-    setTimeout(() => setFeedback(null), 3500);
+    showToastFeedback('Format standar 5 Dewan Juri LKBB berhasil dimuat.');
 
     // Sinkronkan reset ke backend
     try {
@@ -383,11 +449,26 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
         body: JSON.stringify({ eventId }),
       });
       const data = await res.json();
-      if (data.success && Array.isArray(data.judges)) {
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal memuat preset Dewan Juri.');
+      }
+      if (Array.isArray(data.judges)) {
         saveJudgesToStorage(data.judges);
       }
     } catch (err) {
-      console.warn('Backend reset sync failed, saved locally:', err);
+      saveJudgesToStorage(prevJudges);
+      setFormError(err.message || 'Gagal memuat preset Dewan Juri ke server.');
+    }
+  };
+
+  const handleConfirmDialog = async () => {
+    if (!confirmDialog) return;
+    const current = confirmDialog;
+    setConfirmDialog(null);
+    if (current.type === 'delete') {
+      await executeDeleteJudge(current.id);
+    } else if (current.type === 'reset5') {
+      await executeResetStandard5();
     }
   };
 
@@ -529,6 +610,27 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {formError && (
+              <div
+                role="alert"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  color: '#B91C1C',
+                  borderRadius: '8px',
+                  padding: '0.65rem 0.85rem',
+                  fontSize: '0.785rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.5rem',
+                }}
+              >
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--slate-text)', marginBottom: '0.35rem' }}>
                 Nama Lengkap & Gelar <span style={{ color: 'var(--crimson)' }}>*</span>
@@ -661,6 +763,7 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
                 value={formData.pin}
                 onChange={(e) => {
                   const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setFormError(null);
                   setFormData({ ...formData, pin: digitsOnly });
                 }}
                 style={{
@@ -668,16 +771,40 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
                   padding: '0.55rem 0.75rem',
                   fontSize: '0.85rem',
                   borderRadius: '8px',
-                  border: '1px solid var(--pub-line)',
+                  border:
+                    formData.pin.length === 4 &&
+                    judges.some((j) => j.id !== editingId && j.status !== 'NONAKTIF' && String(j.pin || '').trim() === formData.pin)
+                      ? '1.5px solid #DC2626'
+                      : '1px solid var(--pub-line)',
                   backgroundColor: '#FFFFFF',
                   color: 'var(--pub-ink)',
                   fontFamily: 'monospace',
                   letterSpacing: '0.15em',
                 }}
               />
-              <span style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', display: 'block', marginTop: '0.2rem' }}>
-                Wajib tepat 4 digit angka (0–9). Digunakan dewan juri untuk login cepat pada tablet lapangan.
-              </span>
+              {(() => {
+                const pinConflict =
+                  formData.pin.length === 4
+                    ? judges.find(
+                        (j) =>
+                          j.id !== editingId &&
+                          j.status !== 'NONAKTIF' &&
+                          String(j.pin || '').trim() === formData.pin
+                      )
+                    : null;
+                if (pinConflict) {
+                  return (
+                    <span style={{ fontSize: '0.73rem', color: '#DC2626', fontWeight: 700, display: 'block', marginTop: '0.25rem' }}>
+                      PIN {formData.pin} sudah dipakai oleh {pinConflict.name}. Gunakan PIN lain agar login juri tidak tertukar.
+                    </span>
+                  );
+                }
+                return (
+                  <span style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', display: 'block', marginTop: '0.2rem' }}>
+                    Wajib tepat 4 digit angka (0–9) dan unik per juri. Digunakan dewan juri untuk login cepat pada tablet lapangan.
+                  </span>
+                );
+              })()}
             </div>
 
             {/* Actions */}
@@ -727,18 +854,38 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
               style={{
                 fontSize: '0.725rem',
                 fontWeight: 600,
-                color: 'var(--pub-teal)',
-                backgroundColor: 'var(--pub-teal-light)',
+                color: judges.length > 0 ? 'var(--pub-teal)' : 'var(--pub-muted)',
+                backgroundColor: judges.length > 0 ? 'var(--pub-teal-light)' : '#F1F5F9',
                 padding: '0.25rem 0.65rem',
                 borderRadius: '6px',
               }}
             >
-              SEMUA AKTIF
+              {judges.length > 0 ? 'SEMUA AKTIF' : 'BELUM ADA JURI'}
             </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {judges.map((judge, idx) => {
+            {judges.length === 0 ? (
+              <div
+                style={{
+                  padding: '2.25rem 1.25rem',
+                  textAlign: 'center',
+                  backgroundColor: 'var(--pub-canvas)',
+                  border: '1px dashed var(--pub-line)',
+                  borderRadius: '12px',
+                  color: 'var(--pub-muted)',
+                  fontSize: '0.84rem',
+                  lineHeight: 1.55,
+                }}
+              >
+                <div style={{ fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.3rem' }}>
+                  Belum ada Dewan Juri terdaftar pada event ini
+                </div>
+                Tambahkan Dewan Juri beserta 4 digit PIN unik di formulir sebelah kiri, atau gunakan tombol{' '}
+                <strong>Preset 5 Juri LKBB</strong> di kanan atas bila ingin mengisi contoh juri standar.
+              </div>
+            ) : (
+              judges.map((judge, idx) => {
               const judgeSpecs = getJudgeSpecialties(judge);
               const assignedCrits = getAssignedCriteriaForJudge(judge);
               const isPbb = judgeSpecs.includes('PBB');
@@ -868,10 +1015,110 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
         </div>
       </div>
+
+      {/* Modal Konfirmasi KOMPAS (Menggantikan window.confirm browser) */}
+      {confirmDialog && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 100000,
+            padding: '1rem',
+          }}
+          onClick={() => setConfirmDialog(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '16px',
+              width: '100%',
+              maxWidth: '430px',
+              padding: '1.5rem',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              border: '1px solid var(--pub-line)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', marginBottom: '1rem' }}>
+              <div
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  backgroundColor: confirmDialog.isDanger ? '#FEF2F2' : '#FFF7ED',
+                  border: `1px solid ${confirmDialog.isDanger ? '#FECACA' : '#FED7AA'}`,
+                  color: confirmDialog.isDanger ? '#DC2626' : '#C2410C',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={20} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.05rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
+                  {confirmDialog.title}
+                </h4>
+                <p style={{ fontSize: '0.825rem', color: 'var(--pub-slate)', margin: '0.35rem 0 0 0', lineHeight: 1.5 }}>
+                  {confirmDialog.message}
+                </p>
+                {confirmDialog.warning && (
+                  <p style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', margin: '0.5rem 0 0 0', lineHeight: 1.45 }}>
+                    {confirmDialog.warning}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '1.15rem' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                style={{
+                  padding: '0.55rem 1rem',
+                  borderRadius: '8px',
+                  border: '1px solid var(--pub-line)',
+                  backgroundColor: '#FFFFFF',
+                  color: 'var(--pub-ink)',
+                  fontSize: '0.8125rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDialog}
+                style={{
+                  padding: '0.55rem 1.15rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: confirmDialog.isDanger ? '#DC2626' : 'var(--pub-coral)',
+                  color: '#FFFFFF',
+                  fontSize: '0.8125rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {confirmDialog.confirmLabel || 'Konfirmasi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

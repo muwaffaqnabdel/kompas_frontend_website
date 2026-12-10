@@ -84,19 +84,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickJudgePin = async (eventId, pin) => {
-    setLocalError('');
-    setLoading(true);
-    try {
-      await loginWithJudgePin(eventId, pin);
-      navigate('/dashboard');
-    } catch (err) {
-      setLocalError(err.message || 'Gagal login juri.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const isFormReady =
     !isRegister && loginMode === 'juri_pin'
       ? judgePin.length === 4
@@ -341,65 +328,17 @@ export default function LoginPage() {
 
               {showQuickAccess && (
                 <div className="login-quick-drawer">
-                  <div className="login-quick-group-label" style={{ color: 'var(--pub-coral)' }}>
-                    Pos DP · LKBB Nasional
+                  <div className="login-quick-group-label">
+                    Akses Awal Simulasi
                   </div>
                   <div className="login-quick-grid-2">
-                    <button type="button" onClick={() => handleQuickLogin('dp1@kompas.id')} className="login-quick-btn">
-                      Pos 1: Dokumen
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp2@kompas.id')} className="login-quick-btn">
-                      Pos 2: Photoshoot
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp3@kompas.id')} className="login-quick-btn">
-                      Pos 3: Persiapan
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp4@kompas.id')} className="login-quick-btn">
-                      Pos 4: Panggung
-                    </button>
-                  </div>
-
-                  <div className="login-quick-group-label" style={{ color: '#0369A1', marginTop: '0.65rem' }}>
-                    Pos DP &amp; Juri · FORDA Jateng
-                  </div>
-                  <div className="login-quick-grid-2">
-                    <button type="button" onClick={() => handleQuickLogin('dp1.forda@kompas.id')} className="login-quick-btn">
-                      DP 1 FORDA
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp2.forda@kompas.id')} className="login-quick-btn">
-                      DP 2 FORDA
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp3.forda@kompas.id')} className="login-quick-btn">
-                      DP 3 FORDA
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('dp4.forda@kompas.id')} className="login-quick-btn">
-                      DP 4 FORDA
-                    </button>
                     <button
                       type="button"
-                      onClick={() => handleQuickJudgePin('0b85acba-5fc6-4861-b0ce-e35a3bf4cc19', '1310')}
+                      onClick={() => handleQuickLogin('admin@kompas.id')}
                       className="login-quick-btn"
-                      style={{ gridColumn: '1 / -1', borderColor: '#bae6fd', color: '#0369A1', fontWeight: 700 }}
+                      style={{ gridColumn: '1 / -1', fontWeight: 700 }}
                     >
-                      Juri FORDA (PIN 1310)
-                    </button>
-                  </div>
-
-                  <div className="login-quick-group-label" style={{ marginTop: '0.65rem' }}>
-                    Role Utama
-                  </div>
-                  <div className="login-quick-grid-2">
-                    <button type="button" onClick={() => handleQuickLogin('admin@kompas.id')} className="login-quick-btn">
-                      Super Admin
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('panitia@kompas.id')} className="login-quick-btn">
-                      Admin Panitia
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('juri1@kompas.id')} className="login-quick-btn">
-                      Dewan Juri 1
-                    </button>
-                    <button type="button" onClick={() => handleQuickLogin('peserta@kompas.id')} className="login-quick-btn">
-                      Peserta SMAN 1
+                      Super Admin Pusat (admin@kompas.id)
                     </button>
                   </div>
                 </div>

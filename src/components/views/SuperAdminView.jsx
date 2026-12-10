@@ -38,6 +38,8 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [controlModalOpen, setControlModalOpen] = useState(false);
+  const [creatingEvent, setCreatingEvent] = useState(false);
+  const [assigningAdmin, setAssigningAdmin] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [targetAssignEvent, setTargetAssignEvent] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -106,6 +108,8 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();
+    if (creatingEvent) return;
+    setCreatingEvent(true);
     try {
       const res = await fetch('/api/events', {
         method: 'POST',
@@ -128,8 +132,10 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
       } else {
         alert(data.message || 'Gagal membuat event.');
       }
-    } catch (err) {
+    } catch {
       alert('Terjadi kesalahan koneksi.');
+    } finally {
+      setCreatingEvent(false);
     }
   };
 
@@ -147,7 +153,8 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
 
   const handleAssignAdmin = async (e) => {
     e.preventDefault();
-    if (!assignForm.eventId) return;
+    if (!assignForm.eventId || assigningAdmin) return;
+    setAssigningAdmin(true);
 
     try {
       const res = await fetch(`/api/events/${assignForm.eventId}/assign-admin`, {
@@ -176,8 +183,10 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
       } else {
         alert(data.message || 'Gagal membuat akun admin.');
       }
-    } catch (err) {
+    } catch {
       alert('Terjadi kesalahan koneksi.');
+    } finally {
+      setAssigningAdmin(false);
     }
   };
 
@@ -585,21 +594,23 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
       {/* 4. Modals */}
       <CreateEventModal
         isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={() => !creatingEvent && setCreateModalOpen(false)}
         onSubmit={handleCreateEvent}
         newEventForm={newEventForm}
         setNewEventForm={setNewEventForm}
+        submitting={creatingEvent}
       />
 
       <AssignAdminModal
         isOpen={assignModalOpen}
-        onClose={() => setAssignModalOpen(false)}
+        onClose={() => !assigningAdmin && setAssignModalOpen(false)}
         onSubmit={handleAssignAdmin}
         targetEvent={targetAssignEvent}
         assignForm={assignForm}
         setAssignForm={setAssignForm}
         showPassword={showPassword}
         setShowPassword={setShowPassword}
+        submitting={assigningAdmin}
       />
 
       <ControlEventModal

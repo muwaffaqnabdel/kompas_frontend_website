@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -8,12 +8,12 @@ import {
   GitCommit,
   Award,
   Clock,
-  Mic,
   FileText,
   Activity,
   UserCheck,
   CheckCircle,
   LogOut,
+  Loader2,
   Video,
   Bell,
   X,
@@ -29,13 +29,16 @@ export default function Sidebar({
 }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try {
       await logout();
-    } finally {
       navigate('/login', { replace: true });
-      window.location.replace('/login');
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -261,6 +264,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={handleLogout}
+          disabled={loggingOut}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -274,10 +278,12 @@ export default function Sidebar({
             border: '1px solid rgba(239, 68, 68, 0.25)',
             fontSize: '0.8125rem',
             fontWeight: 700,
-            cursor: 'pointer',
+            cursor: loggingOut ? 'wait' : 'pointer',
+            opacity: loggingOut ? 0.75 : 1,
             transition: 'all 0.15s ease',
           }}
           onMouseEnter={(e) => {
+            if (loggingOut) return;
             e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.25)';
             e.currentTarget.style.color = '#FFFFFF';
             e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.5)';
@@ -289,8 +295,8 @@ export default function Sidebar({
           }}
           title="Keluar dari akun Anda"
         >
-          <LogOut size={15} />
-          <span>Keluar dari Akun</span>
+          {loggingOut ? <Loader2 size={15} className="spin" /> : <LogOut size={15} />}
+          <span>{loggingOut ? 'Mengeluarkan Akun...' : 'Keluar dari Akun'}</span>
         </button>
       </div>
     </aside>

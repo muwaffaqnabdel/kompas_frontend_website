@@ -951,8 +951,18 @@ export default function AdminPanitiaEventSettings({
               </div>
 
               {/* Tanggal Pelaksanaan */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    minHeight: '1.4rem',
+                    fontSize: '0.8125rem',
+                    fontWeight: 700,
+                    color: 'var(--pub-ink)',
+                    marginBottom: '0.35rem',
+                  }}
+                >
                   Tanggal Pelaksanaan (Hari H):
                 </label>
                 <input
@@ -961,6 +971,8 @@ export default function AdminPanitiaEventSettings({
                   onChange={(e) => handleInputChange('date', e.target.value)}
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    boxSizing: 'border-box',
                     padding: '0.6rem 0.85rem',
                     borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--pub-line)',
@@ -970,38 +982,34 @@ export default function AdminPanitiaEventSettings({
                     outline: 'none',
                   }}
                 />
+                <div style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', marginTop: '0.35rem', lineHeight: 1.4 }}>
+                  Jadwal utama pelaksanaan kompetisi di venue.
+                </div>
               </div>
 
               {/* Batas Akhir Pendaftaran */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
-                    Batas Akhir Pendaftaran:
-                  </label>
-                  {formData.registrationDeadline && (
-                    <button
-                      type="button"
-                      onClick={() => handleInputChange('registrationDeadline', '')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        color: 'var(--pub-coral)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Hapus Batas
-                    </button>
-                  )}
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    minHeight: '1.4rem',
+                    fontSize: '0.8125rem',
+                    fontWeight: 700,
+                    color: 'var(--pub-ink)',
+                    marginBottom: '0.35rem',
+                  }}
+                >
+                  Batas Akhir Pendaftaran:
+                </label>
                 <input
                   type="date"
                   value={toDateInputValue(formData.registrationDeadline)}
                   onChange={(e) => handleInputChange('registrationDeadline', e.target.value)}
                   style={{
                     width: '100%',
+                    minWidth: 0,
+                    boxSizing: 'border-box',
                     padding: '0.6rem 0.85rem',
                     borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--pub-line)',
@@ -1011,8 +1019,39 @@ export default function AdminPanitiaEventSettings({
                     outline: 'none',
                   }}
                 />
-                <div style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', marginTop: '0.3rem', lineHeight: 1.4 }}>
-                  Terbuka s/d pukul 23:59 WIB pada tanggal ini, lalu pendaftaran tim baru otomatis ditutup.
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.35rem 0.6rem',
+                    marginTop: '0.35rem',
+                  }}
+                >
+                  <span style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', lineHeight: 1.4, flex: '1 1 150px' }}>
+                    Terbuka s/d pukul 23:59 WIB pada tanggal ini, lalu pendaftaran tim baru otomatis ditutup.
+                  </span>
+                  {formData.registrationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange('registrationDeadline', '')}
+                      style={{
+                        backgroundColor: 'rgba(201, 75, 60, 0.08)',
+                        border: '1px solid rgba(201, 75, 60, 0.25)',
+                        borderRadius: '6px',
+                        padding: '0.2rem 0.55rem',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: 'var(--pub-coral)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Hapus Batas
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1613,6 +1652,8 @@ export default function AdminPanitiaEventSettings({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
               }}
             >
               <div
@@ -1620,11 +1661,15 @@ export default function AdminPanitiaEventSettings({
                   fontSize: '0.85rem',
                   fontWeight: 500,
                   color: 'var(--pub-muted)',
+                  flex: '1 1 170px',
+                  lineHeight: 1.4,
                 }}
               >
                 {parseQuotaNumber(formData.quota)
                   ? `Kuota: ${parseQuotaNumber(formData.quota)} Tim${formData.registrationDeadline ? ` · Tutup ${formatDeadlineShort(formData.registrationDeadline)}` : ''}`
-                  : 'Lihat Detail & Juknis'}
+                  : formData.registrationDeadline
+                    ? `Pendaftaran tutup ${formatDeadlineShort(formData.registrationDeadline)}`
+                    : 'Lihat Detail & Juknis'}
               </div>
 
               <div
@@ -1640,6 +1685,7 @@ export default function AdminPanitiaEventSettings({
                   boxShadow: '0 2px 8px rgba(15, 23, 42, 0.18)',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
+                  flexShrink: 0,
                 }}
               >
                 <ArrowUpRight size={20} />

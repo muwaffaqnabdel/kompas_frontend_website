@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, Download, X, Search } from 'lucide-react';
 import { TableSkeleton } from '../../common/Skeleton';
+import ExpandableAiSummary from '../../common/ExpandableAiSummary';
 
 function formatDateTimeId(val) {
   if (!val) return '-';
@@ -939,23 +940,8 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                           </div>
                         ) : null}
 
-                        {/* Baris 3: Ringkasan AI */}
-                        {fb.refinedText && (
-                          <div
-                            style={{
-                              backgroundColor: '#FFFFFF',
-                              border: '1px solid #F1F5F9',
-                              borderRadius: '9px',
-                              padding: '0.75rem 0.9rem',
-                              fontSize: '0.84rem',
-                              lineHeight: 1.6,
-                              color: '#1E293B',
-                              whiteSpace: 'pre-line',
-                            }}
-                          >
-                            {fb.refinedText}
-                          </div>
-                        )}
+                        {/* Baris 3: Ringkasan AI (Dapat Di-expand / Baca Selengkapnya) */}
+                        {fb.refinedText && <ExpandableAiSummary text={fb.refinedText} compact />}
                       </div>
                     ))}
                   </div>

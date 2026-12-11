@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Download, Clock } from 'lucide-react';
 import { ResultsSkeleton } from '../../common/Skeleton';
+import ExpandableAiSummary from '../../common/ExpandableAiSummary';
 import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../../utils/formatDuration';
 
 function formatTimeOnlyWib(val) {
@@ -328,31 +329,8 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                 </div>
               ) : null}
 
-              {/* Baris 3: Ringkasan AI */}
-              {fb.refinedText && (
-                <div
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #F1F5F9',
-                    borderRadius: '10px',
-                    padding: '0.85rem 1rem',
-                  }}
-                >
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.35rem' }}>
-                    Ringkasan AI
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '0.86rem',
-                      lineHeight: 1.65,
-                      color: '#1E293B',
-                      whiteSpace: 'pre-line',
-                    }}
-                  >
-                    {fb.refinedText}
-                  </div>
-                </div>
-              )}
+              {/* Baris 3: Ringkasan AI (Dapat Di-expand / Baca Selengkapnya) */}
+              {fb.refinedText && <ExpandableAiSummary text={fb.refinedText} />}
             </div>
           ))}
         </div>

@@ -57,7 +57,7 @@ export default function Sidebar({
         return [
           { id: 'dashboard', label: 'Dashboard Event', icon: LayoutDashboard },
           { id: 'participants', label: 'Peserta & Berkas', icon: Users },
-          { id: 'flow-dp', label: 'Flow DP (4 Pos)', icon: GitCommit },
+          { id: 'flow-dp', label: 'Daerah Persiapan', icon: GitCommit },
           { id: 'judges', label: 'Dewan Juri', icon: UserCheck },
           { id: 'criteria', label: 'Kriteria & Nilai', icon: Award },
           { id: 'schedule', label: 'Technical Meeting', icon: Video },

@@ -398,8 +398,8 @@ function triggerPhoneVibration(pattern) {
               });
             }
           } else if (prevPos !== undefined && prevPos !== nextPos) {
-            // 2. Transisi DP 2 -> DP 3 -> DP 4 -> Selesai: toast halus + getar singkat (tanpa pop-up modal)
-            if (nextPos === 2 || nextPos === 3 || nextPos === 4) {
+            // 2. Transisi DP 2 -> ... -> Arena -> Selesai: toast halus + getar singkat (tanpa pop-up modal)
+            if (typeof nextPos === 'number' && nextPos >= 2) {
               const label = next.activeDp?.name || `Pos DP ${nextPos}`;
               const detail = next.activeDp?.instruction || 'Ikuti arahan panitia di lokasi.';
               triggerPhoneVibration(150);
@@ -414,12 +414,12 @@ function triggerPhoneVibration(pattern) {
               const durLabel = durSec != null ? ` (Durasi tampil: ${formatDurationClock(durSec)})` : '';
               triggerPhoneVibration([120, 80, 120]);
               showSubtleToast(
-                'Penampilan Selesai (DP 4)',
+                'Penampilan Selesai',
                 `Pasukan telah menyelesaikan seluruh pos lomba${durLabel}. Hasil nilai akan tampil setelah dipublikasikan.`
               );
               sendNativeTopNotification(
                 `${next.teamName} — Penampilan Selesai`,
-                `Pasukan telah menyelesaikan seluruh tahapan DP 1–4${durLabel}.`,
+                `Pasukan telah menyelesaikan seluruh tahapan pos lomba${durLabel}.`,
                 `${participantId}-finished`
               );
             }

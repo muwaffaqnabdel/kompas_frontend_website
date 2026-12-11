@@ -43,6 +43,7 @@ const POS_CONFIG = [
 export default function PanitiaDPHeader({
   posIndex = 1,
   onSelectPos,
+  decisionPoints = [],
   eventId = '',
   events = [],
   canSwitchEvent = true,
@@ -56,8 +57,64 @@ export default function PanitiaDPHeader({
   isRefreshing = false,
   lastSyncTime,
 }) {
-  const currentPos = POS_CONFIG.find((p) => p.index === posIndex) || POS_CONFIG[0];
-  const IconComp = currentPos.icon;
+  const iconForCode = (code, idx, total) => {
+    const upper = String(code || '').toUpperCase();
+    if (upper === 'DOC_CHECK' || idx === 1) return FileText;
+    if (upper === 'PHOTOSHOOT') return Camera;
+    if (upper === 'STAGE_PERFORMANCE' || idx === total) return Award;
+    return Clock;
+  };
+
+  const posList =
+    Array.isArray(decisionPoints) && decisionPoints.length > 0
+      ? decisionPoints.map((dp, idx) => {
+          const order = dp.id || idx + 1;
+          const nextDp = decisionPoints[idx + 1] || null;
+          const upper = String(dp.code || '').toUpperCase();
+          const cleanedName = String(dp.name || '')
+            .replace(/^DP\s*\d+\s*[-—:]\s*/i, '')
+            .trim();
+          const shortWord =
+            upper === 'DOC_CHECK'
+              ? 'Dokumen'
+              : upper === 'PHOTOSHOOT'
+              ? 'Photoshoot'
+              : upper === 'FINAL_PREP'
+              ? 'Persiapan'
+              : upper === 'STAGE_PERFORMANCE'
+              ? 'Panggung Utama'
+              : cleanedName.split(/\s+/).slice(0, 2).join(' ') || `Pos ${order}`;
+          const nextClean = nextDp
+            ? String(nextDp.name || '')
+                .replace(/^DP\s*\d+\s*[-—:]\s*/i, '')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .join(' ')
+            : '';
+          return {
+            index: order,
+            code: dp.code || '',
+            isStagePos: Boolean(dp.isStagePos || upper === 'STAGE_PERFORMANCE' || idx === decisionPoints.length - 1),
+            name: dp.name || `Pos 0${order}`,
+            shortName: `Pos ${order}: ${shortWord}`,
+            icon: iconForCode(dp.code, order, decisionPoints.length),
+            targetName: nextDp
+              ? `Pos 0${nextDp.id} (${nextClean || 'Berikutnya'})`
+              : 'Selesai Lomba (Keluar Arena)',
+            desc:
+              dp.shortDesc ||
+              'Pantau pergerakan pasukan pada pos operasional ini sesuai SOP lomba.',
+          };
+        })
+      : POS_CONFIG.map((p, idx) => ({
+          ...p,
+          isStagePos: idx === POS_CONFIG.length - 1,
+        }));
+
+  const currentPos = posList.find((p) => p.index === posIndex) || posList[0];
+  const isStageActive = Boolean(currentPos?.isStagePos);
+  const isLastPos = posIndex >= posList.length;
 
   return (
     <div
@@ -90,7 +147,7 @@ export default function PanitiaDPHeader({
           <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--pub-muted)', textTransform: 'uppercase', marginRight: '0.25rem' }}>
             PILIH POS DP:
           </span>
-          {POS_CONFIG.map((p) => {
+          {posList.map((p) => {
             const isActive = p.index === posIndex;
             return (
               <button
@@ -253,8 +310,8 @@ export default function PanitiaDPHeader({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
             <span
               style={{
-                backgroundColor: posIndex === 1 ? 'var(--pub-teal-light)' : posIndex === 4 ? '#FEE2E2' : 'var(--pub-sand)',
-                color: posIndex === 1 ? 'var(--pub-teal)' : posIndex === 4 ? '#DC2626' : 'var(--pub-ink)',
+                backgroundColor: posIndex === 1 ? 'var(--pub-teal-light)' : isStageActive ? '#FEE2E2' : 'var(--pub-sand)',
+                color: posIndex === 1 ? 'var(--pub-teal)' : isStageActive ? '#DC2626' : 'var(--pub-ink)',
                 padding: '0.25rem 0.65rem',
                 borderRadius: 'var(--pub-radius-pill)',
                 fontSize: '0.725rem',
@@ -288,7 +345,7 @@ export default function PanitiaDPHeader({
         </div>
 
         {/* Kontrol Simulasi Atomic Lock Pos Berikutnya */}
-        {posIndex < 4 && (
+        {!isLastPos && !isStageActive && (
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
               Simulasi Status {currentPos.targetName}

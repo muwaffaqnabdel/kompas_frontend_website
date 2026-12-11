@@ -3,6 +3,8 @@ import { Bell, CheckCircle, Users, ArrowRight, Clock } from 'lucide-react';
 
 export default function PanitiaDPQueue({
   posIndex = 1,
+  decisionPoints = [],
+  stageDpOrder = null,
   title = 'Antrean Tim Menunggu Masuk ke Pos',
   queueItems = [],
   allParticipants = [],
@@ -68,12 +70,18 @@ export default function PanitiaDPQueue({
             const membersQty = team.membersCount ?? (Array.isArray(team.members) ? team.members.length : 16);
             const isQualifiedStatus = ['VALIDATED', 'SCHEDULED', 'SCORED', 'FEEDBACK_GENERATED', 'FINALIZED'].includes(team.status);
 
+            const resolvedStageOrder =
+              stageDpOrder ||
+              (Array.isArray(decisionPoints) && decisionPoints.length > 0
+                ? decisionPoints.find((d) => d.isStagePos)?.id || decisionPoints.length
+                : null);
+
             const transferredLabel = team.isFinishedDp4
               ? 'Selesai Tampil ✓'
-              : team.activeDpOrder === 4
-              ? 'Sedang di Pos 04 ✓'
-              : team.activeDpOrder === 3
-              ? 'Sedang di Pos 03 ✓'
+              : team.activeDpOrder && team.activeDpOrder >= 2
+              ? `Sedang di Pos 0${team.activeDpOrder}${
+                  resolvedStageOrder && team.activeDpOrder === resolvedStageOrder ? ' (Arena)' : ''
+                } ✓`
               : 'Lolos ke Pos 02 ✓';
 
             return (

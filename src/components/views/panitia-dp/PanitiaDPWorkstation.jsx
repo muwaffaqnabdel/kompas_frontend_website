@@ -34,8 +34,16 @@ function formatWibClock(val) {
   }
 }
 
+function stripDpPrefix(name, fallback = '') {
+  const raw = String(name || fallback || '').trim();
+  const stripped = raw.replace(/^(DP|Pos)\s*0?\d+\s*[-—:]\s*/i, '').trim();
+  return stripped || raw || fallback;
+}
+
 export default function PanitiaDPWorkstation({
   posIndex = 1,
+  decisionPoints = [],
+  isStagePos = false,
   notification,
   dpStatus,
   onFinishDP,
@@ -59,7 +67,24 @@ export default function PanitiaDPWorkstation({
   const [showAllDocsModal, setShowAllDocsModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const sortedDps = Array.isArray(decisionPoints)
+    ? [...decisionPoints].sort((a, b) => (a.id || 0) - (b.id || 0))
+    : [];
+  const totalDps = sortedDps.length > 0 ? sortedDps.length : 4;
+  const currentDpMeta = sortedDps.find((d) => d.id === posIndex) || null;
+  const prevDpMeta = sortedDps.find((d) => d.id === posIndex - 1) || null;
+  const nextDpMeta = sortedDps.find((d) => d.id === posIndex + 1) || null;
+  const effectiveIsStage = Boolean(
+    isStagePos ||
+      currentDpMeta?.isStagePos ||
+      String(currentDpMeta?.code || '').toUpperCase() === 'STAGE_PERFORMANCE' ||
+      posIndex === totalDps
+  );
+  const currentCodeUpper = String(currentDpMeta?.code || '').toUpperCase();
+  const isPhotoshootPos =
+    !effectiveIsStage && (currentCodeUpper === 'PHOTOSHOOT' || posIndex === 2);
   const isDocCheckPos = posIndex === 1;
+
   const activeDocs = Array.isArray(activeTeamData?.documents) ? activeTeamData.documents : [];
   const activeMembers = Array.isArray(activeTeamData?.members) ? activeTeamData.members : [];
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
@@ -69,16 +94,16 @@ export default function PanitiaDPWorkstation({
   const timerStoppedAt = dp4TimerState?.stoppedAt || null;
 
   useEffect(() => {
-    if (posIndex !== 4 || !teamName || timerStatus !== 'RUNNING' || !timerStartedAt) return undefined;
+    if (!effectiveIsStage || !teamName || timerStatus !== 'RUNNING' || !timerStartedAt) return undefined;
     setTimerNowMs(Date.now());
     const intervalId = setInterval(() => {
       setTimerNowMs(Date.now());
     }, 250);
     return () => clearInterval(intervalId);
-  }, [posIndex, teamName, timerStatus, timerStartedAt]);
+  }, [effectiveIsStage, teamName, timerStatus, timerStartedAt]);
 
   let dp4ElapsedSec = 0;
-  if (posIndex === 4) {
+  if (effectiveIsStage) {
     if (timerStatus === 'RUNNING' && timerStartedAt) {
       dp4ElapsedSec = computeElapsedSeconds(timerStartedAt, null, timerNowMs);
     } else if (timerStatus === 'STOPPED') {
@@ -111,38 +136,58 @@ export default function PanitiaDPWorkstation({
   // Cek apakah pos ini memiliki tim aktif
   const hasActiveTeam = !!teamName;
 
+  const posTheme = isDocCheckPos
+    ? { accent: 'var(--pub-teal)', badgeBg: 'var(--pub-teal-light)', badgeText: 'var(--pub-teal)', tag: 'VERIFIKASI BERKAS RESMI' }
+    : effectiveIsStage
+    ? { accent: '#dc2626', badgeBg: '#fee2e2', badgeText: '#dc2626', tag: 'ARENA UTAMA (LIVE)' }
+    : isPhotoshootPos
+    ? { accent: '#0284c7', badgeBg: '#e0f2fe', badgeText: '#0369a1', tag: 'SESI PHOTOSHOOT STUDIO' }
+    : { accent: '#d97706', badgeBg: '#fef3c7', badgeText: '#b45309', tag: 'ZONA STERIL & PEMANASAN' };
+
+  const currentShortLabel = stripDpPrefix(
+    currentDpMeta?.name,
+    effectiveIsStage ? 'Panggung Utama' : isPhotoshootPos ? 'Photoshoot' : posIndex === 1 ? 'Dokumen' : 'Persiapan'
+  );
+  const prevShortLabel = stripDpPrefix(
+    prevDpMeta?.name,
+    posIndex === 2 ? 'Dokumen' : posIndex === 3 ? 'Photoshoot' : 'Persiapan'
+  );
+  const nextShortLabel = stripDpPrefix(
+    nextDpMeta?.name,
+    nextDpMeta?.isStagePos || posIndex + 1 === totalDps ? 'Panggung Utama' : 'Persiapan'
+  );
+
   const getEmptyPosInfo = () => {
-    switch (posIndex) {
-      case 2:
-        return {
-          icon: Camera,
-          color: '#0284c7',
-          title: 'Pos 02 (Photoshoot) Siap & Steril',
-          desc: 'Belum ada pasukan aktif di studio foto. Pasukan akan otomatis masuk ke Pos 02 setelah diverifikasi sah dan dialirkan dari Pos 01 (Dokumen).',
-        };
-      case 3:
-        return {
-          icon: Clock,
-          color: '#d97706',
-          title: 'Pos 03 (Daerah Persiapan & Pemanasan) Siap & Steril',
-          desc: 'Belum ada pasukan di ruang pemanasan. Pasukan akan otomatis masuk ke Pos 03 setelah sesi foto di Pos 02 selesai dan dialirkan.',
-        };
-      case 4:
-        return {
-          icon: Award,
-          color: '#dc2626',
-          title: 'Pos 04 (Arena Panggung Utama) Siap & Steril',
-          desc: 'Belum ada pasukan yang tampil di lapangan utama. Pasukan akan otomatis masuk ke arena Pos 04 setelah persiapan di Pos 03 tuntas.',
-        };
-      case 1:
-      default:
-        return {
-          icon: FileCheck,
-          color: 'var(--pub-teal)',
-          title: 'Pos 01 Siap — Belum Ada Pasukan di Ruang Pemeriksaan',
-          desc: 'Seluruh peserta sedang berada di sekitar area lomba. Silakan klik tombol "📢 Panggil Masuk DP 1" pada daftar antrean di bawah untuk memanggil pasukan masuk ke verifikasi berkas.',
-        };
+    if (isDocCheckPos) {
+      return {
+        icon: FileCheck,
+        color: 'var(--pub-teal)',
+        title: 'Pos 01 Siap — Belum Ada Pasukan di Ruang Pemeriksaan',
+        desc: 'Seluruh peserta sedang berada di sekitar area lomba. Silakan klik tombol "📢 Panggil Masuk DP 1" pada daftar antrean di bawah untuk memanggil pasukan masuk ke verifikasi berkas.',
+      };
     }
+    if (effectiveIsStage) {
+      return {
+        icon: Award,
+        color: '#dc2626',
+        title: `Pos 0${posIndex} (${currentShortLabel}) Siap & Steril`,
+        desc: `Belum ada pasukan yang tampil di lapangan utama. Pasukan akan otomatis masuk ke arena Pos 0${posIndex} setelah tahap di Pos 0${Math.max(1, posIndex - 1)} tuntas dan dialirkan.`,
+      };
+    }
+    if (isPhotoshootPos) {
+      return {
+        icon: Camera,
+        color: '#0284c7',
+        title: `Pos 0${posIndex} (${currentShortLabel}) Siap & Steril`,
+        desc: `Belum ada pasukan aktif di studio foto. Pasukan akan otomatis masuk ke Pos 0${posIndex} setelah diverifikasi sah dan dialirkan dari Pos 0${Math.max(1, posIndex - 1)} (${prevShortLabel}).`,
+      };
+    }
+    return {
+      icon: Clock,
+      color: '#d97706',
+      title: `Pos 0${posIndex} (${currentShortLabel}) Siap & Steril`,
+      desc: `Belum ada pasukan di pos ini. Pasukan akan otomatis masuk ke Pos 0${posIndex} setelah tahap di Pos 0${Math.max(1, posIndex - 1)} (${prevShortLabel}) selesai dan dialirkan.`,
+    };
   };
 
   const emptyInfo = getEmptyPosInfo();
@@ -175,14 +220,7 @@ export default function PanitiaDPWorkstation({
           borderRadius: 'var(--pub-radius-card)',
           padding: '1.75rem',
           border: '1px solid var(--pub-line)',
-          borderTop:
-            posIndex === 1
-              ? '5px solid var(--pub-teal)'
-              : posIndex === 2
-              ? '5px solid #0284c7'
-              : posIndex === 3
-              ? '5px solid #d97706'
-              : '5px solid #dc2626',
+          borderTop: `5px solid ${posTheme.accent}`,
           boxShadow: 'var(--pub-shadow-card)',
         }}
       >
@@ -232,50 +270,23 @@ export default function PanitiaDPWorkstation({
                       fontSize: '0.725rem',
                       fontWeight: 800,
                       textTransform: 'uppercase',
-                      color:
-                        posIndex === 1
-                          ? 'var(--pub-teal)'
-                          : posIndex === 2
-                          ? '#0284c7'
-                          : posIndex === 3
-                          ? '#d97706'
-                          : '#dc2626',
+                      color: posTheme.accent,
                       letterSpacing: '0.06em',
                     }}
                   >
-                    {posIndex === 4 ? 'PASUKAN SEDANG TAMPIL DI ARENA' : 'PASUKAN AKTIF DI POS INI'}
+                    {effectiveIsStage ? 'PASUKAN SEDANG TAMPIL DI ARENA' : 'PASUKAN AKTIF DI POS INI'}
                   </span>
                   <span
                     style={{
-                      backgroundColor:
-                        posIndex === 1
-                          ? 'var(--pub-teal-light)'
-                          : posIndex === 2
-                          ? '#e0f2fe'
-                          : posIndex === 3
-                          ? '#fef3c7'
-                          : '#fee2e2',
-                      color:
-                        posIndex === 1
-                          ? 'var(--pub-teal)'
-                          : posIndex === 2
-                          ? '#0369a1'
-                          : posIndex === 3
-                          ? '#b45309'
-                          : '#dc2626',
+                      backgroundColor: posTheme.badgeBg,
+                      color: posTheme.badgeText,
                       fontSize: '0.7rem',
                       fontWeight: 800,
                       padding: '0.15rem 0.55rem',
                       borderRadius: 'var(--pub-radius-pill)',
                     }}
                   >
-                    {posIndex === 1
-                      ? 'VERIFIKASI BERKAS RESMI'
-                      : posIndex === 2
-                      ? 'SESI PHOTOSHOOT STUDIO'
-                      : posIndex === 3
-                      ? 'ZONA STERIL & PEMANASAN'
-                      : 'ARENA UTAMA (LIVE)'}
+                    {posTheme.tag}
                   </span>
                 </div>
 
@@ -614,20 +625,19 @@ export default function PanitiaDPWorkstation({
             )}
 
             {/* ============================================================== */}
-            {/* VARIANT 2: POS 2 - PHOTOSHOOT (SIMPEL: 3 KOTAK ALUR PER POS) */}
+            {/* VARIANT MENENGAH: POS ANTARA (3 KOTAK ALUR PER POS DINAMIS)    */}
             {/* ============================================================== */}
-            {posIndex === 2 && (
+            {posIndex > 1 && !effectiveIsStage && (
               <div
                 style={{
                   backgroundColor: 'var(--pub-canvas)',
-                  border: '1.5px solid #0284c7',
+                  border: `1.5px solid ${posTheme.accent}`,
                   borderRadius: '12px',
                   padding: '1.25rem',
                   marginBottom: '1.25rem',
                 }}
               >
-                {/* 3 Kotak Alur Per Pos Sederhana */}
-                <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 800, color: posTheme.badgeText, textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
                   ALUR PERGERAKAN PER POS:
                 </div>
 
@@ -643,23 +653,23 @@ export default function PanitiaDPWorkstation({
                       POS SEBELUMNYA:
                     </div>
                     <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--pub-ink)', marginTop: '0.2rem' }}>
-                      Pos 01 — Dokumen
+                      Pos 0{Math.max(1, posIndex - 1)} — {prevShortLabel}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--pub-teal)', marginTop: '0.35rem', fontWeight: 700 }}>
-                      ✓ Berkas Fisik Sah & Lolos
+                      ✓ Tahap Sebelumnya Selesai &amp; Lolos
                     </div>
                   </div>
 
                   {/* Pos Sekarang */}
-                  <div style={{ backgroundColor: '#e0f2fe', padding: '1rem', borderRadius: '10px', border: '2px solid #0284c7', boxShadow: '0 2px 8px rgba(2, 132, 199, 0.15)' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#0284c7', textTransform: 'uppercase' }}>
+                  <div style={{ backgroundColor: posTheme.badgeBg, padding: '1rem', borderRadius: '10px', border: `2px solid ${posTheme.accent}`, boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: posTheme.accent, textTransform: 'uppercase' }}>
                       POS SEKARANG (AKTIF):
                     </div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0369a1', marginTop: '0.2rem' }}>
-                      Pos 02 — Photoshoot
+                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: posTheme.badgeText, marginTop: '0.2rem' }}>
+                      Pos 0{posIndex} — {currentShortLabel}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#0284c7', marginTop: '0.35rem', fontWeight: 700 }}>
-                      📸 Sedang Sesi Pemotretan Studio
+                    <div style={{ fontSize: '0.75rem', color: posTheme.badgeText, marginTop: '0.35rem', fontWeight: 700 }}>
+                      {isPhotoshootPos ? '📸 Sedang Sesi Pemotretan Studio' : '⏱️ Pasukan Aktif di Pos Persiapan'}
                     </div>
                   </div>
 
@@ -669,96 +679,34 @@ export default function PanitiaDPWorkstation({
                       POS TUJUAN:
                     </div>
                     <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--pub-ink)', marginTop: '0.2rem' }}>
-                      Pos 03 — Persiapan
+                      Pos 0{posIndex + 1} — {nextShortLabel}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', marginTop: '0.35rem' }}>
-                      Zona Isolasi & Pemanasan
+                      {nextDpMeta?.isStagePos || posIndex + 1 === totalDps
+                        ? 'Arena Tampil & Live Scoring'
+                        : 'Tahap Berikutnya'}
                     </div>
                   </div>
                 </div>
 
-                {/* Deskripsi Pengawasan Sederhana */}
                 <div style={{ backgroundColor: '#FFFFFF', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid var(--pub-line)', fontSize: '0.825rem', color: 'var(--pub-ink)' }}>
-                  Petugas mengawasi jalannya sesi pemotretan kontingen <strong>{teamName}</strong> (foto pasukan lengkap & foto danton) di studio foto sebelum diberangkatkan ke Pos 03.
+                  {isPhotoshootPos ? (
+                    <>
+                      Petugas mengawasi jalannya sesi pemotretan kontingen <strong>{teamName}</strong> (foto pasukan lengkap &amp; foto danton) sebelum diberangkatkan ke Pos 0{posIndex + 1} ({nextShortLabel}).
+                    </>
+                  ) : (
+                    <>
+                      Petugas mengawasi persiapan kontingen <strong>{teamName}</strong> di Pos 0{posIndex} sebelum dialirkan ke Pos 0{posIndex + 1} ({nextShortLabel}).
+                    </>
+                  )}
                 </div>
               </div>
             )}
 
             {/* ============================================================== */}
-            {/* VARIANT 3: POS 3 - PERSIAPAN (SIMPEL: 3 KOTAK ALUR PER POS)    */}
+            {/* VARIANT AKHIR: ARENA UTAMA - TIMER PENAMPILAN PASUKAN          */}
             {/* ============================================================== */}
-            {posIndex === 3 && (
-              <div
-                style={{
-                  backgroundColor: 'var(--pub-canvas)',
-                  border: '1.5px solid #d97706',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  marginBottom: '1.25rem',
-                }}
-              >
-                {/* 3 Kotak Alur Per Pos Sederhana */}
-                <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#b45309', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
-                  ALUR PERGERAKAN PER POS:
-                </div>
-
-                <div
-                  className="kompas-grid-3"
-                  style={{
-                    marginBottom: '1rem',
-                  }}
-                >
-                  {/* Pos Sebelumnya */}
-                  <div style={{ backgroundColor: '#FFFFFF', padding: '1rem', borderRadius: '10px', border: '1px solid var(--pub-line)' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#0284c7', textTransform: 'uppercase' }}>
-                      POS SEBELUMNYA:
-                    </div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--pub-ink)', marginTop: '0.2rem' }}>
-                      Pos 02 — Photoshoot
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#0284c7', marginTop: '0.35rem', fontWeight: 700 }}>
-                      ✓ Sesi Foto Studio Selesai
-                    </div>
-                  </div>
-
-                  {/* Pos Sekarang */}
-                  <div style={{ backgroundColor: '#fef3c7', padding: '1rem', borderRadius: '10px', border: '2px solid #d97706', boxShadow: '0 2px 8px rgba(217, 119, 6, 0.15)' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#d97706', textTransform: 'uppercase' }}>
-                      POS SEKARANG (AKTIF):
-                    </div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#b45309', marginTop: '0.2rem' }}>
-                      Pos 03 — Daerah Persiapan
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#b45309', marginTop: '0.35rem', fontWeight: 700 }}>
-                      ⏱️ Pasukan Siap di Holding Bay
-                    </div>
-                  </div>
-
-                  {/* Pos Tujuan */}
-                  <div style={{ backgroundColor: '#FFFFFF', padding: '1rem', borderRadius: '10px', border: '1px solid var(--pub-line)' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--pub-muted)', textTransform: 'uppercase' }}>
-                      POS TUJUAN:
-                    </div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--pub-ink)', marginTop: '0.2rem' }}>
-                      Pos 04 — Panggung Utama
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', marginTop: '0.35rem' }}>
-                      Arena Tampil & Live Scoring
-                    </div>
-                  </div>
-                </div>
-
-                {/* Deskripsi Pengawasan Sederhana */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid var(--pub-line)', fontSize: '0.825rem', color: 'var(--pub-ink)' }}>
-                  Petugas mengawasi zona isolasi steril & persiapan pasukan <strong>{teamName}</strong> sebelum dipanggil memasuki lorong panggung lapangan utama.
-                </div>
-              </div>
-            )}
-
-            {/* ============================================================== */}
-            {/* VARIANT 4: POS 4 - TIMER PENAMPILAN PASUKAN (MULAI & STOP)     */}
-            {/* ============================================================== */}
-            {posIndex === 4 && (
+            {effectiveIsStage && (
               <div
                 style={{
                   backgroundColor: 'var(--pub-canvas)',
@@ -773,7 +721,7 @@ export default function PanitiaDPWorkstation({
                     <Clock size={22} color="#dc2626" />
                     <div>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-                        Timer Penampilan Lapangan (Pos 04)
+                        Timer Penampilan Lapangan (Pos 0{posIndex})
                       </h3>
                       <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>
                         Penilaian Dewan Juri sudah otomatis terbuka. Mulai dan hentikan timer sesuai jalannya penampilan tim.
@@ -1012,7 +960,7 @@ export default function PanitiaDPWorkstation({
                 </div>
 
                 <div style={{ backgroundColor: '#FFFFFF', padding: '0.8rem 1rem', borderRadius: '8px', border: '1px solid var(--pub-line)', fontSize: '0.8rem', color: 'var(--pub-muted)' }}>
-                  Hasil waktu saat <strong style={{ color: 'var(--pub-ink)' }}>Stop Timer</strong> langsung dikirim ke akun peserta untuk melihat durasi penampilannya. Jika seluruh rangkaian tampil selesai, klik <strong style={{ color: 'var(--pub-ink)' }}>&quot;Pasukan Selesai Tampil&quot;</strong> di bawah agar Pos 03 dapat memasukkan tim berikutnya.
+                  Hasil waktu saat <strong style={{ color: 'var(--pub-ink)' }}>Stop Timer</strong> langsung dikirim ke akun peserta untuk melihat durasi penampilannya. Jika seluruh rangkaian tampil selesai, klik <strong style={{ color: 'var(--pub-ink)' }}>&quot;Pasukan Selesai Tampil&quot;</strong> di bawah agar Pos 0{Math.max(1, posIndex - 1)} dapat memasukkan tim berikutnya.
                 </div>
               </div>
             )}
@@ -1033,16 +981,20 @@ export default function PanitiaDPWorkstation({
             >
               <div>
                 <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--pub-ink)' }}>
-                  {posIndex === 1 && 'Pemeriksaan Berkas Fisik & Kehadiran Anggota Selesai?'}
-                  {posIndex === 2 && 'Sesi Pemotretan Kontingen & Danton Selesai?'}
-                  {posIndex === 3 && 'Persiapan Pasukan Tuntas & Siap Masuk Panggung?'}
-                  {posIndex === 4 && 'Penampilan di Lapangan Selesai?'}
+                  {isDocCheckPos
+                    ? 'Pemeriksaan Berkas Fisik & Kehadiran Anggota Selesai?'
+                    : effectiveIsStage
+                    ? 'Penampilan di Lapangan Selesai?'
+                    : isPhotoshootPos
+                    ? 'Sesi Pemotretan Kontingen & Danton Selesai?'
+                    : 'Persiapan Pasukan Tuntas & Siap Masuk Tahap Berikutnya?'}
                 </div>
                 <p style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
-                  {posIndex === 1 && 'Pastikan berkas telah dicek fisik sebelum memindahkan pasukan ke Pos 02 (Photoshoot).'}
-                  {posIndex === 2 && 'Petugas memastikan sesi foto selesai sebelum mengalirkan kontingen ke Pos 03 (Persiapan).'}
-                  {posIndex === 3 && 'Petugas mengalirkan pasukan dari Pos 03 menuju Pos 04 (Panggung Utama).'}
-                  {posIndex === 4 && 'Klik "Pasukan Selesai Tampil" untuk menyelesaikan sesi dan membubarkan pasukan keluar arena.'}
+                  {isDocCheckPos
+                    ? `Pastikan berkas telah dicek fisik sebelum memindahkan pasukan ke Pos 02 (${nextShortLabel}).`
+                    : effectiveIsStage
+                    ? 'Klik "Pasukan Selesai Tampil" untuk menyelesaikan sesi dan membubarkan pasukan keluar arena.'
+                    : `Petugas memastikan tahap di Pos 0${posIndex} selesai sebelum mengalirkan kontingen ke Pos 0${posIndex + 1} (${nextShortLabel}).`}
                 </p>
               </div>
 
@@ -1073,20 +1025,14 @@ export default function PanitiaDPWorkstation({
                   {isMoveSaving
                     ? 'Menyimpan ke Server...'
                     : dpStatus === 'BLOCKED'
-                    ? posIndex === 1
-                      ? '🔒 Tertahan (Pos 02 Sedang Penuh)'
-                      : posIndex === 2
-                      ? '🔒 Tertahan (Pos 03 Sedang Penuh)'
-                      : posIndex === 3
-                      ? '🔒 Tertahan (Pos 04 Masih Tampil)'
-                      : '🔒 Tertahan'
-                    : posIndex === 1
-                    ? 'Selesai Verifikasi & Alirkan ke Pos DP 2'
-                    : posIndex === 2
-                    ? 'Selesai di Pos 2 & Alirkan ke Pos 03 (Persiapan) ->'
-                    : posIndex === 3
-                    ? 'Selesai di Pos 3 & Alirkan ke Pos 04 (Panggung) ->'
-                    : 'Pasukan Selesai Tampil'}
+                    ? nextDpMeta?.isStagePos || posIndex + 1 === totalDps
+                      ? `🔒 Tertahan (Pos 0${posIndex + 1} Masih Tampil)`
+                      : `🔒 Tertahan (Pos 0${posIndex + 1} Sedang Penuh)`
+                    : effectiveIsStage
+                    ? 'Pasukan Selesai Tampil'
+                    : isDocCheckPos
+                    ? `Selesai Verifikasi & Alirkan ke Pos DP 2 (${nextShortLabel})`
+                    : `Selesai di Pos ${posIndex} & Alirkan ke Pos 0${posIndex + 1} (${nextShortLabel}) ->`}
                 </span>
               </button>
             </div>

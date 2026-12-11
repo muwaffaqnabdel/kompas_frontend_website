@@ -40,7 +40,7 @@ export default function PesertaLiveDPTracker({
 
   if (!activeRegistration) return null;
 
-  const steps = Array.isArray(dpStatus?.steps) && dpStatus.steps.length === 4
+  const steps = Array.isArray(dpStatus?.steps) && dpStatus.steps.length > 0
     ? dpStatus.steps
     : [
       { orderIndex: 1, shortName: 'DP 1', label: 'Cek Dokumen', status: 'UPCOMING' },
@@ -48,6 +48,10 @@ export default function PesertaLiveDPTracker({
       { orderIndex: 3, shortName: 'DP 3', label: 'Persiapan', status: 'UPCOMING' },
       { orderIndex: 4, shortName: 'DP 4', label: 'Arena Utama', status: 'UPCOMING' },
     ];
+
+  const stepCount = Math.max(1, steps.length);
+  const trackInsetPct = 50 / stepCount;
+  const trackSpanPct = Math.max(0, 100 - trackInsetPct * 2);
 
   const currentPos = dpStatus?.currentPos ?? null;
   const isQualified = dpStatus ? Boolean(dpStatus.isQualifiedForDP) : ['VALIDATED', 'SCHEDULED', 'SCORED', 'FEEDBACK_GENERATED', 'FINALIZED'].includes(activeRegistration.status);
@@ -62,8 +66,11 @@ export default function PesertaLiveDPTracker({
   let progressPercent = 0;
   if (currentPos === 'FINISHED') {
     progressPercent = 100;
-  } else if (typeof currentPos === 'number' && currentPos >= 1 && currentPos <= 4) {
-    progressPercent = ((currentPos - 1) / 3) * 100;
+  } else if (typeof currentPos === 'number' && currentPos >= 1) {
+    progressPercent =
+      stepCount > 1
+        ? Math.min(100, ((currentPos - 1) / (stepCount - 1)) * 100)
+        : 100;
   }
 
   const getHeaderBadge = () => {
@@ -199,7 +206,7 @@ export default function PesertaLiveDPTracker({
             </div>
       </div>
 
-        {/* Horizontal 4-Step Progress Bar DP 1..4 */}
+        {/* Horizontal N-Step Progress Bar DP 1..N */}
         <div style={{ position: 'relative', padding: '0.45rem 0 0.25rem 0', marginBottom: '1.1rem' }}>
           {/* Garis Dasar */}
           <div
@@ -207,8 +214,8 @@ export default function PesertaLiveDPTracker({
             style={{
               position: 'absolute',
               top: '21px',
-              left: '12.5%',
-              right: '12.5%',
+              left: `${trackInsetPct}%`,
+              right: `${trackInsetPct}%`,
               height: '3px',
               backgroundColor: 'var(--pub-line)',
               borderRadius: '999px',
@@ -221,8 +228,8 @@ export default function PesertaLiveDPTracker({
             style={{
               position: 'absolute',
               top: '21px',
-              left: '12.5%',
-              width: `${(progressPercent / 100) * 75}%`,
+              left: `${trackInsetPct}%`,
+              width: `${(progressPercent / 100) * trackSpanPct}%`,
               height: '3px',
               backgroundColor: currentPos === 'FINISHED' ? '#059669' : '#C94B3C',
               borderRadius: '999px',
@@ -236,6 +243,7 @@ export default function PesertaLiveDPTracker({
             style={{
               position: 'relative',
               zIndex: 2,
+              gridTemplateColumns: stepCount !== 4 ? `repeat(${stepCount}, minmax(0, 1fr))` : undefined,
             }}
           >
             {steps.map((step) => {

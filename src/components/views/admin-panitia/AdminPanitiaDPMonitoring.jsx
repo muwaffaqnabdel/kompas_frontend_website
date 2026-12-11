@@ -243,7 +243,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
               </span>
             )}
             <span style={{ fontSize: '0.8rem', color: 'var(--muted-slate)' }}>
-              Format Banjar Operasional (Pos 01 &rarr; Pos 04)
+              Format Banjar Operasional (Pos 01 &rarr; Pos 0{Math.max(1, dpData.length)})
             </span>
           </div>
 

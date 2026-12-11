@@ -320,6 +320,7 @@ export default function JuriView() {
   const [participantsLoading, setParticipantsLoading] = useState(false);
   const [participantsError, setParticipantsError] = useState('');
   const [isDp4ScoringOpen, setIsDp4ScoringOpen] = useState(false);
+  const [stageDpOrder, setStageDpOrder] = useState(4);
   const [lastLiveSync, setLastLiveSync] = useState('');
 
   const fetchJuriParticipants = async (targetEventId, { showRefreshToast = false, silent = false } = {}) => {
@@ -347,6 +348,9 @@ export default function JuriView() {
       setParticipants(Array.isArray(data.participants) ? data.participants : []);
       setAvailableCategories(Array.isArray(data.categories) ? data.categories : []);
       setIsDp4ScoringOpen(Boolean(data.dp4ScoringOpen));
+      if (data.stageDpOrder) {
+        setStageDpOrder(Number(data.stageDpOrder) || 4);
+      }
       setLastLiveSync(new Date().toLocaleTimeString('id-ID') + ' WIB');
       if (showRefreshToast) {
         showToast(`✓ Daftar peserta & posisi DP diperbarui (${data.total ?? 0} pasukan).`);
@@ -408,6 +412,7 @@ export default function JuriView() {
       setJuriCriteria([]);
       setAssignedCategories([]);
       setIsDp4ScoringOpen(false);
+      setStageDpOrder(4);
       return;
     }
     setSelectedLevel('ALL');
@@ -633,13 +638,14 @@ export default function JuriView() {
       );
       return;
     }
-    if (team.currentPos !== 'POS 04') {
+    const isInStage = Boolean(team.isStagePos || team.isScoringOpen || team.currentPos === 'POS 04');
+    if (!isInStage) {
       showToast(`⚠️ Pasukan ${team.school} belum masuk ke Arena Lapangan (Masih di ${team.posLabel})!`);
       return;
     }
     const isTeamScoringOpen = Boolean(team.isScoringOpen || isDp4ScoringOpen);
     if (!isTeamScoringOpen) {
-      showToast(`⚠️ Penilaian Juri belum dibuka oleh Petugas Pos 04 Lapangan! Silakan tunggu petugas DP 04 membuka penilaian.`);
+      showToast(`⚠️ Penilaian Juri belum dibuka oleh Petugas Pos 0${stageDpOrder} Lapangan! Silakan tunggu petugas membuka penilaian.`);
       return;
     }
     if (criteriaLoading) {
@@ -1365,7 +1371,8 @@ export default function JuriView() {
           }}
         >
           <span>
-            <strong>Aturan Locking:</strong> Penilaian otomatis terbuka begitu pasukan dialirkan dari Pos 03 masuk ke <strong>POS 04 (Lapangan Utama)</strong>.
+            <strong>Aturan Locking:</strong> Penilaian otomatis terbuka begitu pasukan masuk ke{' '}
+            <strong>POS 0{stageDpOrder} (Lapangan / Panggung Utama)</strong>.
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
@@ -1446,8 +1453,8 @@ export default function JuriView() {
                 filteredParticipants.map((p) => {
                 const queuedOffline = offlineQueueByTeamId.get(p.id);
                 const hasLocalDraft = localDraftTeamIds.has(p.id) && !p.isScored && !queuedOffline;
-                const isAtPos4 = p.currentPos === 'POS 04';
-                const isTeamOpen = Boolean(p.isScoringOpen || (isAtPos4 && isDp4ScoringOpen));
+                const isAtStagePos = Boolean(p.isStagePos || p.isScoringOpen || p.currentPos === 'POS 04');
+                const isTeamOpen = Boolean(p.isScoringOpen || (isAtStagePos && isDp4ScoringOpen));
                 const isPendingSync = Boolean(queuedOffline && !p.isScored) || Boolean(p.isPendingOfflineSync);
                 const isFinished = p.isScored || Boolean(queuedOffline);
                 const displayTotalScore = p.isScored ? p.totalScore : queuedOffline?.totalScore ?? p.totalScore;
@@ -1457,7 +1464,7 @@ export default function JuriView() {
                     key={p.id}
                     style={{
                       borderBottom: '1px solid var(--pub-line)',
-                      backgroundColor: isAtPos4 && !isFinished ? '#FFF7ED' : 'transparent',
+                      backgroundColor: isAtStagePos && !isFinished ? '#FFF7ED' : 'transparent',
                       transition: 'background-color 0.15s ease',
                     }}
                   >
@@ -1465,8 +1472,8 @@ export default function JuriView() {
                     <td style={{ padding: '1rem', fontWeight: 800 }} className="tabular-nums">
                       <span
                         style={{
-                          backgroundColor: isAtPos4 && !isFinished ? 'var(--pub-coral)' : 'var(--pub-canvas)',
-                          color: isAtPos4 && !isFinished ? '#FFFFFF' : 'var(--pub-ink)',
+                          backgroundColor: isAtStagePos && !isFinished ? 'var(--pub-coral)' : 'var(--pub-canvas)',
+                          color: isAtStagePos && !isFinished ? '#FFFFFF' : 'var(--pub-ink)',
                           padding: '0.3rem 0.65rem',
                           borderRadius: '8px',
                           border: '1px solid var(--pub-line)',
@@ -1495,32 +1502,36 @@ export default function JuriView() {
 
                     {/* Posisi DP */}
                     <td style={{ padding: '1rem' }}>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          backgroundColor:
-                            p.currentPos === 'POS 04'
-                              ? '#FEE2E2'
-                              : p.currentPos === 'POS 03'
-                              ? '#FEF3C7'
-                              : '#F1F5F9',
-                          color:
-                            p.currentPos === 'POS 04'
-                              ? '#DC2626'
-                              : p.currentPos === 'POS 03'
-                              ? '#B45309'
-                              : '#475569',
-                          padding: '0.25rem 0.65rem',
-                          borderRadius: '6px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {p.currentPos === 'POS 04' && <Play size={11} fill="#DC2626" />}
-                        {p.posLabel}
-                      </span>
+                      {(() => {
+                        const isArenaPos = Boolean(p.isStagePos || p.currentPos === 'POS 04');
+                        const isPrepPos = !isArenaPos && (p.currentPos === 'POS 03' || p.currentPos === 'POS 02');
+                        return (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              backgroundColor: isArenaPos
+                                ? '#FEE2E2'
+                                : isPrepPos
+                                ? '#FEF3C7'
+                                : '#F1F5F9',
+                              color: isArenaPos
+                                ? '#DC2626'
+                                : isPrepPos
+                                ? '#B45309'
+                                : '#475569',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '6px',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {isArenaPos && <Play size={11} fill="#DC2626" />}
+                            {p.posLabel}
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     {/* Status Penilaian (Locking Flow) */}
@@ -1571,7 +1582,7 @@ export default function JuriView() {
                             {isPendingSync ? '(Antrean Offline)' : p.scoreData?.scoredAt ? `(${p.scoreData.scoredAt})` : ''}
                           </span>
                         </div>
-                      ) : isAtPos4 ? (
+                      ) : isAtStagePos ? (
                         isTeamOpen ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                           <span
@@ -1623,7 +1634,7 @@ export default function JuriView() {
                             }}
                           >
                             <Lock size={12} />
-                            <span>Menunggu Buka DP 04</span>
+                            <span>Menunggu Buka Pos 0{stageDpOrder}</span>
                           </span>
                         )
                       ) : (
@@ -1659,7 +1670,7 @@ export default function JuriView() {
                           <Eye size={13} />
                           <span>Lihat Nilai</span>
                         </button>
-                      ) : isAtPos4 ? (
+                      ) : isAtStagePos ? (
                         isTeamOpen ? (
                           <button
                             type="button"
@@ -1695,10 +1706,10 @@ export default function JuriView() {
                               borderRadius: '8px',
                               cursor: 'pointer',
                             }}
-                            title="Menunggu Petugas Pos 04 Lapangan mengklik tombol Buka Penilaian Juri"
+                            title="Menunggu Petugas Pos Arena Utama membuka penilaian Juri"
                           >
                             <Lock size={13} />
-                            <span>Menunggu Buka DP 04</span>
+                            <span>Menunggu Buka Arena</span>
                           </button>
                         )
                       ) : (
@@ -1717,7 +1728,7 @@ export default function JuriView() {
                             alignItems: 'center',
                             gap: '0.35rem',
                           }}
-                          title="Pasukan belum masuk DP 04 (Arena Lapangan)"
+                          title={`Pasukan belum masuk Pos 0${stageDpOrder} (Arena Lapangan)`}
                         >
                           <Lock size={12} />
                           <span>Terkunci</span>

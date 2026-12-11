@@ -30,22 +30,29 @@ import { TableSkeleton } from '../../common/Skeleton';
 export const STORAGE_KEY_CRITERIA = 'kompas_scoring_criteria';
 export const STORAGE_KEY_SCORING_LOCKED = 'kompas_scoring_locked';
 
-// 4 Kategori Resmi LKBB Paskibra sesuai permintaan
+// 5 Kategori Resmi LKBB Paskibra (Variasi dan Formasi dipisah untuk rincian penilaian)
 export const CATEGORY_OPTIONS = [
   'PBB',
-  'VARIASI & FORMASI',
   'DANTON',
-  'MAKE UP / KOSTUM',
+  'VARIASI',
+  'FORMASI',
+  'KOSTUM & MAKEUP',
 ];
 
-// Normalisasi kategori lama/variasi teks agar selalu seragam ke 4 kategori resmi
-export const normalizeCategory = (cat) => {
+// Normalisasi kategori lama/variasi teks agar selalu seragam ke 5 kategori resmi
+export const normalizeCategory = (cat, criterionName = '') => {
   if (!cat) return 'PBB';
   const upper = String(cat).toUpperCase().trim();
   if (upper === 'PBB' || upper.includes('PBB')) return 'PBB';
-  if (upper.includes('VARIASI') || upper.includes('FORMASI')) return 'VARIASI & FORMASI';
   if (upper.includes('DANTON') || upper.includes('PELETON') || upper.includes('KOMANDAN')) return 'DANTON';
-  if (upper.includes('KOSTUM') || upper.includes('MAKE UP') || upper.includes('MAKEUP') || upper.includes('KERAPIHAN')) return 'MAKE UP / KOSTUM';
+  if (upper.includes('VARIASI') && upper.includes('FORMASI')) {
+    const nameUpper = String(criterionName || '').toUpperCase();
+    if (nameUpper.includes('FORMASI') && !nameUpper.includes('VARIASI')) return 'FORMASI';
+    return 'VARIASI';
+  }
+  if (upper.includes('VARIASI')) return 'VARIASI';
+  if (upper.includes('FORMASI')) return 'FORMASI';
+  if (upper.includes('KOSTUM') || upper.includes('MAKE UP') || upper.includes('MAKEUP') || upper.includes('KERAPIHAN')) return 'KOSTUM & MAKEUP';
   return 'PBB';
 };
 
@@ -55,11 +62,13 @@ export const getCategoryBadgeStyle = (cat) => {
   switch (norm) {
     case 'PBB':
       return { backgroundColor: '#E0F2FE', color: '#0369A1', border: '1px solid #BAE6FD' };
-    case 'VARIASI & FORMASI':
+    case 'VARIASI':
       return { backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A' };
+    case 'FORMASI':
+      return { backgroundColor: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' };
     case 'DANTON':
       return { backgroundColor: '#EDE9FE', color: '#6D28D9', border: '1px solid #DDD6FE' };
-    case 'MAKE UP / KOSTUM':
+    case 'KOSTUM & MAKEUP':
       return { backgroundColor: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8' };
     default:
       return { backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #E2E8F0' };
@@ -181,11 +190,11 @@ export const DEFAULT_CRITERIA = [
     description: 'Tempo 120 langkah/menit, panjang langkah 65cm, ayunan tangan 90 derajat.',
   },
 
-  // 2. KATEGORI VARIASI & FORMASI (3 Rubrik)
+  // 2. KATEGORI VARIASI (2 Rubrik)
   {
     id: 'c9',
-    name: '9. Variasi Formasi Bentuk Simetris',
-    category: 'VARIASI & FORMASI',
+    name: '9. Kreativitas & Dinamika Variasi Gerakan',
+    category: 'VARIASI',
     orderIndex: 9,
     minScore: 70,
     maxScore: 100,
@@ -193,13 +202,13 @@ export const DEFAULT_CRITERIA = [
     weight: 1.0,
     isMandatory: true,
     options: [70, 75, 80, 85, 90, 95, 100],
-    assignedJudges: ['juri-4', 'juri-5'],
-    description: 'Tingkat kesulitan transisi gerakan, estetika bentuk formasi, kekompakan pasukan.',
+    assignedJudges: ['juri-4'],
+    description: 'Keunikan variasi gerak, dinamika perubahan tempo, dan kekompakan ekspresi pasukan.',
   },
   {
     id: 'c10',
-    name: '10. Variasi Dinamis & Harmonisasi Yel-Yel',
-    category: 'VARIASI & FORMASI',
+    name: '10. Keselarasan Tema & Yel-Yel Variasi',
+    category: 'VARIASI',
     orderIndex: 10,
     minScore: 70,
     maxScore: 100,
@@ -207,13 +216,15 @@ export const DEFAULT_CRITERIA = [
     weight: 1.0,
     isMandatory: true,
     options: [70, 75, 80, 85, 90, 95, 100],
-    assignedJudges: ['juri-4', 'juri-5'],
-    description: 'Harmonisasi suara, koreografi gerak bebas, ketepatan batas waktu panggung.',
+    assignedJudges: ['juri-4'],
+    description: 'Harmonisasi vokal yel-yel, koreografi variasi bebas, dan ketepatan penyampaian pesan tema.',
   },
+
+  // 3. KATEGORI FORMASI (2 Rubrik)
   {
     id: 'c11',
-    name: '11. Tingkat Kesulitan & Kreativitas Gerakan',
-    category: 'VARIASI & FORMASI',
+    name: '11. Bentuk Geometri & Pola Lantai Formasi',
+    category: 'FORMASI',
     orderIndex: 11,
     minScore: 70,
     maxScore: 100,
@@ -221,16 +232,30 @@ export const DEFAULT_CRITERIA = [
     weight: 1.0,
     isMandatory: true,
     options: [70, 75, 80, 85, 90, 95, 100],
-    assignedJudges: ['juri-4', 'juri-5'],
-    description: 'Kecepatan perpindahan pola lantai, keselarasan ketukan irama, dan orisinalitas ide.',
+    assignedJudges: ['juri-5'],
+    description: 'Presisi jarak shaf & banjar pada bentuk formasi simetris maupun asimetris tanpa tabrakan.',
   },
-
-  // 3. KATEGORI DANTON (2 Rubrik)
   {
     id: 'c12',
-    name: '12. Artikulasi & Intonasi Danton',
-    category: 'DANTON',
+    name: '12. Transisi Perpindahan & Estetika Akhir Formasi',
+    category: 'FORMASI',
     orderIndex: 12,
+    minScore: 70,
+    maxScore: 100,
+    intervalStep: 5,
+    weight: 1.0,
+    isMandatory: true,
+    options: [70, 75, 80, 85, 90, 95, 100],
+    assignedJudges: ['juri-5'],
+    description: 'Kecepatan & kelancaran transisi perpindahan formasi serta kerapihan kunci formasi akhir.',
+  },
+
+  // 4. KATEGORI DANTON (2 Rubrik)
+  {
+    id: 'c13',
+    name: '13. Artikulasi & Intonasi Danton',
+    category: 'DANTON',
+    orderIndex: 13,
     minScore: 70,
     maxScore: 100,
     intervalStep: 5,
@@ -241,10 +266,10 @@ export const DEFAULT_CRITERIA = [
     description: 'Kejelasan vokal petunjuk & peringatan, ketegasan sikap komando di kotak danton.',
   },
   {
-    id: 'c13',
-    name: '13. Sikap Komando & Penguasaan Lapangan',
+    id: 'c14',
+    name: '14. Sikap Komando & Penguasaan Lapangan',
     category: 'DANTON',
-    orderIndex: 13,
+    orderIndex: 14,
     minScore: 70,
     maxScore: 100,
     intervalStep: 5,
@@ -255,12 +280,12 @@ export const DEFAULT_CRITERIA = [
     description: 'Ketenangan saat memimpin, pandangan mata tegak, presisi aba-aba peringatan dan pelaksanaan.',
   },
 
-  // 4. KATEGORI MAKE UP / KOSTUM (2 Rubrik)
+  // 5. KATEGORI KOSTUM & MAKEUP (2 Rubrik)
   {
-    id: 'c14',
-    name: '14. Kerapihan Seragam, Atribut & Tutup Kepala',
-    category: 'MAKE UP / KOSTUM',
-    orderIndex: 14,
+    id: 'c15',
+    name: '15. Kerapihan Seragam, Atribut & Tutup Kepala',
+    category: 'KOSTUM & MAKEUP',
+    orderIndex: 15,
     minScore: 70,
     maxScore: 100,
     intervalStep: 5,
@@ -271,10 +296,10 @@ export const DEFAULT_CRITERIA = [
     description: 'Kesesuaian pemakaian pet/baret, kelurusan dasi/scarf, pin lencana, sabuk gesper, dan tali peluit.',
   },
   {
-    id: 'c15',
-    name: '15. Estetika Tata Rias Wajah & Keserasian Pasukan',
-    category: 'MAKE UP / KOSTUM',
-    orderIndex: 15,
+    id: 'c16',
+    name: '16. Estetika Tata Rias Wajah & Keserasian Pasukan',
+    category: 'KOSTUM & MAKEUP',
+    orderIndex: 16,
     minScore: 70,
     maxScore: 100,
     intervalStep: 5,
@@ -520,12 +545,15 @@ export default function AdminPanitiaCriteriaConfig({
     if (targetCategory === 'PBB') {
       autoAssigned = judges.filter((j) => normalizeCategory(j.category) === 'PBB').map((j) => j.id);
       if (autoAssigned.length === 0) autoAssigned = ['juri-1', 'juri-2', 'juri-3'];
-    } else if (targetCategory === 'VARIASI & FORMASI') {
-      autoAssigned = judges.filter((j) => normalizeCategory(j.category) === 'VARIASI & FORMASI').map((j) => j.id);
-      if (autoAssigned.length === 0) autoAssigned = ['juri-4', 'juri-5'];
+    } else if (targetCategory === 'VARIASI') {
+      autoAssigned = judges.filter((j) => normalizeCategory(j.category) === 'VARIASI').map((j) => j.id);
+      if (autoAssigned.length === 0) autoAssigned = ['juri-4'];
+    } else if (targetCategory === 'FORMASI') {
+      autoAssigned = judges.filter((j) => normalizeCategory(j.category) === 'FORMASI').map((j) => j.id);
+      if (autoAssigned.length === 0) autoAssigned = ['juri-5'];
     } else if (targetCategory === 'DANTON') {
       autoAssigned = [judges[0]?.id || 'juri-1'];
-    } else if (targetCategory === 'MAKE UP / KOSTUM') {
+    } else if (targetCategory === 'KOSTUM & MAKEUP') {
       autoAssigned = ['juri-5'];
     } else {
       autoAssigned = judges.map((j) => j.id);
@@ -723,7 +751,7 @@ export default function AdminPanitiaCriteriaConfig({
   // Reset to default LKBB criteria template
   const handleResetDefaults = async () => {
     if (scoringLocked) return;
-    if (!window.confirm('Muat rubrik standar resmi LKBB (15 aba-aba lengkap: PBB, Variasi & Formasi, Danton, Make Up / Kostum)?')) return;
+    if (!window.confirm('Muat rubrik standar resmi LKBB (16 aba-aba lengkap: PBB, Variasi, Formasi, Danton, Kostum & Makeup)?')) return;
 
     saveCriteriaState(DEFAULT_CRITERIA);
     setCurrentPage(1);
@@ -1055,8 +1083,8 @@ export default function AdminPanitiaCriteriaConfig({
               </div>
 
               <form onSubmit={handleSubmitCriteria} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* 1. Input Nama & Kategori Dropdown */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+                {/* 1. Input Nama & Badge Kategori Aktif (Dipilih via Bar Pilihan di Atas) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', alignItems: 'end' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
                       Nama Aba-Aba / Kriteria <span style={{ color: 'var(--pub-coral)' }}>*</span>
@@ -1082,29 +1110,35 @@ export default function AdminPanitiaCriteriaConfig({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.35rem' }}>
-                      Kategori Penilaian <span style={{ color: 'var(--pub-coral)' }}>*</span>
+                      Kategori Penilaian Aktif
                     </label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) => handleCategoryChange(e.target.value)}
+                    <div
                       style={{
-                        width: '100%',
-                        padding: '0.6rem 0.85rem',
-                        fontSize: '0.85rem',
+                        padding: '0.52rem 0.85rem',
                         borderRadius: '8px',
                         border: '1px solid var(--pub-line)',
-                        backgroundColor: '#FFFFFF',
-                        color: 'var(--pub-ink)',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        outline: 'none',
+                        backgroundColor: 'var(--pub-canvas)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
                       }}
                     >
-                      <option value="PBB">PBB (PBB Murni)</option>
-                      <option value="VARIASI & FORMASI">VARIASI & FORMASI</option>
-                      <option value="DANTON">DANTON (Komandan Peleton)</option>
-                      <option value="MAKE UP / KOSTUM">MAKE UP / KOSTUM</option>
-                    </select>
+                      <span
+                        style={{
+                          ...getCategoryBadgeStyle(formData.category),
+                          padding: '0.2rem 0.65rem',
+                          borderRadius: '9999px',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                        }}
+                      >
+                        {normalizeCategory(formData.category)}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--pub-muted)' }}>
+                        Ubah via tombol pilihan di atas
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1928,7 +1962,7 @@ export default function AdminPanitiaCriteriaConfig({
                   <strong>Dampak Aksi:</strong>
                   <ul style={{ paddingLeft: '1.25rem', marginTop: '0.35rem', fontSize: '0.825rem' }}>
                     <li>Formulir penilaian di tablet {judges.length} Juri akan disinkronkan ke <strong>{criteria.length} kriteria</strong> ini.</li>
-                    <li>Jobdesk penilaian masing-masing juri (PBB, Variasi & Formasi, Danton, Make Up / Kostum) dibekukan dan tidak dapat diubah di tengah lomba.</li>
+                    <li>Jobdesk penilaian masing-masing juri (PBB, Variasi, Formasi, Danton, Kostum &amp; Makeup) dibekukan dan tidak dapat diubah di tengah lomba.</li>
                     <li>Sistem mencatat riwayat penguncian (Locked V1.0) demi asas transparansi dan keadilan lomba.</li>
                   </ul>
                 </>

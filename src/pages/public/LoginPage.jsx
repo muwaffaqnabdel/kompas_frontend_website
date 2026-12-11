@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Eye, EyeOff, KeyRound, Mail, ChevronDown, Loader2 } from 'lucide-react';
-import PaskibraFormationLoop from '../../components/public/PaskibraFormationLoop';
+import JudgeEventSelector from '../../components/common/JudgeEventSelector';
 
 export default function LoginPage() {
   const { login, loginWithJudgePin, register, error } = useAuth();
@@ -19,35 +19,41 @@ export default function LoginPage() {
     schoolName: '',
   });
   const [availableEvents, setAvailableEvents] = useState([]);
-  const [pinEventId, setPinEventId] = useState('evt-lkbb-2026');
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [pinEventId, setPinEventId] = useState('');
   const [judgePin, setJudgePin] = useState('');
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
 
+  // Preload seluruh daftar event langsung saat halaman login dibuka agar dropdown Juri langsung siap
   useEffect(() => {
-    if (loginMode !== 'juri_pin' || availableEvents.length > 0) return;
     let cancelled = false;
     const loadEvents = async () => {
+      setEventsLoading(true);
       try {
         const res = await fetch('/api/events');
         const data = await res.json();
-        if (!cancelled && data.success && Array.isArray(data.events) && data.events.length > 0) {
+        if (!cancelled && data.success && Array.isArray(data.events)) {
           setAvailableEvents(data.events);
-          setPinEventId((prev) =>
-            data.events.some((ev) => ev.id === prev || ev.slug === prev)
-              ? prev
-              : data.events[0].id
-          );
+          if (data.events.length > 0) {
+            setPinEventId((prev) =>
+              data.events.some((ev) => ev.id === prev || ev.slug === prev)
+                ? prev
+                : data.events[0].id
+            );
+          }
         }
       } catch (err) {
         console.warn('Failed loading events for judge PIN login:', err);
+      } finally {
+        if (!cancelled) setEventsLoading(false);
       }
     };
     loadEvents();
     return () => {
       cancelled = true;
     };
-  }, [loginMode, availableEvents.length]);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -86,7 +92,7 @@ export default function LoginPage() {
 
   const isFormReady =
     !isRegister && loginMode === 'juri_pin'
-      ? judgePin.length === 4
+      ? Boolean(pinEventId) && judgePin.length === 4
       : isRegister
         ? Boolean(formData.fullName.trim() && formData.schoolName.trim() && formData.email.trim() && formData.password.trim())
         : Boolean(formData.email.trim() && formData.password.trim());
@@ -94,9 +100,9 @@ export default function LoginPage() {
   return (
     <section className="login-page-stage">
       <div className="pub-container">
-        <div className="login-split-root">
+        <div className="login-clean-shell">
           {/* ================================================================= */}
-          {/* LEFT CARD: CLEAN FORM ON WARM CANVAS (MATCHES NAVBAR)             */}
+          {/* CLEAN SINGLE LOGIN CARD ON WARM CANVAS (MATCHES NAVBAR)           */}
           {/* ================================================================= */}
           <div className="login-left-pane">
             {/* Centered Form Core */}
@@ -180,23 +186,12 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             {!isRegister && loginMode === 'juri_pin' ? (
               <>
-                <select
+                <JudgeEventSelector
+                  events={availableEvents}
+                  loading={eventsLoading}
                   value={pinEventId}
-                  onChange={(e) => setPinEventId(e.target.value)}
-                  className="login-pill-input"
-                  aria-label="Pilih Event Penugasan"
-                  style={{ fontWeight: 600 }}
-                >
-                  {availableEvents.length > 0 ? (
-                    availableEvents.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="evt-lkbb-2026">LKBB Nasional Paskibra 2026</option>
-                  )}
-                </select>
+                  onChange={(id) => setPinEventId(id)}
+                />
 
                 <div className="login-input-wrap">
                   <input
@@ -347,13 +342,6 @@ export default function LoginPage() {
           )}
             </div>
           </div>
-
-          {/* ================================================================= */}
-          {/* RIGHT FRAME: 15-DOT PASKIBRA CHOREOGRAPHY STAGE                   */}
-          {/* ================================================================= */}
-          <div className="login-right-pane">
-            <PaskibraFormationLoop />
-          </div>
         </div>
       </div>
 
@@ -363,19 +351,16 @@ export default function LoginPage() {
           background-color: var(--pub-canvas);
           display: flex;
           align-items: center;
-          padding: 1.5rem 0 2.75rem;
+          justify-content: center;
+          padding: 2rem 0 3rem;
         }
 
         .login-page-stage > .pub-container {
           width: 100%;
         }
 
-        .login-split-root {
-          display: grid;
-          grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-          gap: 1.75rem;
-          align-items: stretch;
-          max-width: 1120px;
+        .login-clean-shell {
+          max-width: 460px;
           margin: 0 auto;
         }
 
@@ -383,12 +368,12 @@ export default function LoginPage() {
           background-color: var(--pub-surface);
           border: 1px solid var(--pub-line);
           border-radius: 24px;
-          box-shadow: 0 14px 36px -12px rgba(23, 32, 51, 0.08);
+          box-shadow: 0 18px 40px -16px rgba(23, 32, 51, 0.1);
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          padding: 2.35rem 2rem;
+          padding: 2.4rem 2.1rem;
         }
 
         .login-eyebrow-pill {
@@ -664,54 +649,17 @@ export default function LoginPage() {
           background-color: #FFF9F8;
         }
 
-        .login-right-pane {
-          position: relative;
-          min-height: 540px;
-          border-radius: 24px;
-          overflow: hidden;
-          border: 1px solid rgba(23, 42, 70, 0.14);
-          box-shadow: 0 20px 44px -14px rgba(15, 29, 51, 0.26);
-        }
-
         /* Tablet Portrait & Smartphone (<= 899px) */
         @media (max-width: 899px) {
           .login-page-stage {
             align-items: flex-start;
             min-height: auto;
-            padding: 1rem 0 2.25rem;
-          }
-
-          .login-split-root {
-            grid-template-columns: 1fr;
-            gap: 1.25rem;
+            padding: 1.25rem 0 2.5rem;
           }
 
           .login-left-pane {
-            padding: 1.75rem 1.25rem;
+            padding: 1.85rem 1.35rem;
             border-radius: 20px;
-          }
-
-          .login-right-pane {
-            min-height: 300px;
-            height: 300px;
-            border-radius: 20px;
-          }
-        }
-
-        @media (max-height: 500px) and (orientation: landscape) {
-          .login-page-stage {
-            padding: 0.75rem 0 1.5rem;
-          }
-          .login-split-root {
-            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-            gap: 1rem;
-          }
-          .login-left-pane {
-            padding: 1.25rem;
-          }
-          .login-right-pane {
-            min-height: 360px;
-            height: auto;
           }
         }
       `}</style>

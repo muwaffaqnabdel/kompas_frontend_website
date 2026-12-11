@@ -59,7 +59,7 @@ function recomputeDocsSummary(docsList) {
   return { total, uploaded, verified, rejected };
 }
 
-const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'OFFICIAL'];
+const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'PEMBINA', 'OFFICIAL', 'PELATIH'];
 
 export default function PesertaDataTimBerkas({
   activeRegistration,

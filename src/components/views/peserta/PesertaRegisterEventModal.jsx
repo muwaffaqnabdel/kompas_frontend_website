@@ -14,7 +14,7 @@ import {
 import { compressPasFoto } from '../../../utils/imageCompress';
 import { evaluateEventRegistration } from '../../../utils/eventRegistration';
 
-const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'OFFICIAL'];
+const ROLE_OPTIONS = ['DANTON', 'PASUKAN', 'CADANGAN', 'PEMBINA', 'OFFICIAL', 'PELATIH'];
 const CATEGORY_OPTIONS = ['SMP/MTs', 'SMA/SMK/MA', 'SD/MI', 'Umum / Purna'];
 
 export default function PesertaRegisterEventModal({

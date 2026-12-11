@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Search } from 'lucide-react';
+import { Search, KeyRound } from 'lucide-react';
 import { TableRowsSkeleton } from '../../common/Skeleton';
+import ResetPasswordModal from '../../common/ResetPasswordModal';
 
 export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] }) {
   const [admins, setAdmins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [resetTargetAdmin, setResetTargetAdmin] = useState(null);
 
   useEffect(() => {
     fetchAdmins();
@@ -38,6 +40,24 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
 
     return matchSearch && matchStatus;
   });
+
+  const handleConfirmResetAdminPassword = async (newPassword) => {
+    if (!resetTargetAdmin) throw new Error('Data Admin Panitia tidak ditemukan.');
+    const res = await fetch(
+      `/api/super-admin/admins/${encodeURIComponent(resetTargetAdmin.id)}/reset-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ newPassword }),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Gagal mereset password Admin Panitia.');
+    }
+    return data.result;
+  };
 
   return (
     <div
@@ -135,29 +155,32 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
         <table style={{ width: '100%', minWidth: '950px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
           <thead>
             <tr style={{ backgroundColor: 'var(--pub-canvas)', borderBottom: '1px solid var(--pub-line)' }}>
-              <th style={{ padding: '0.95rem 1.25rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '28%' }}>
+              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '25%' }}>
                 Admin Panitia
               </th>
-              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '32%' }}>
+              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '28%' }}>
                 Event yang Dikelola
               </th>
-              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '14%' }}>
+              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '12%' }}>
                 Beban Penugasan
               </th>
-              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '13%' }}>
+              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '11%' }}>
                 Status Akun
               </th>
-              <th style={{ padding: '0.95rem 1.25rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '13%' }}>
+              <th style={{ padding: '0.95rem 1rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '11%' }}>
                 Terdaftar Sejak
+              </th>
+              <th style={{ padding: '0.95rem 1.25rem', fontWeight: 700, color: 'var(--pub-ink)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', width: '13%', textAlign: 'right' }}>
+                Aksi
               </th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <TableRowsSkeleton rows={4} cols={5} />
+              <TableRowsSkeleton rows={4} cols={6} />
             ) : filteredAdmins.length === 0 ? (
               <tr>
-                <td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--pub-muted)' }}>
+                <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--pub-muted)' }}>
                   Tidak ada data Admin Panitia yang sesuai.
                 </td>
               </tr>
@@ -240,7 +263,7 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
                     </td>
 
                     {/* 5. Terdaftar Sejak */}
-                    <td style={{ padding: '0.95rem 1.25rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '0.95rem 1rem', whiteSpace: 'nowrap' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--pub-ink-soft)' }}>
                         {new Date(adm.createdAt).toLocaleDateString('id-ID', {
                           day: 'numeric',
@@ -249,6 +272,30 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
                         })}
                       </div>
                     </td>
+
+                    {/* 6. Aksi */}
+                    <td style={{ padding: '0.95rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => setResetTargetAdmin(adm)}
+                        title="Reset password akun Admin Panitia ini"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.42rem 0.75rem',
+                          borderRadius: '8px',
+                          border: '1px solid #FDE68A',
+                          backgroundColor: '#FFFBEB',
+                          color: '#B45309',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <KeyRound size={13} /> Reset Password
+                      </button>
+                    </td>
                   </tr>
                 );
               })
@@ -256,6 +303,21 @@ export default function SuperAdminPanitiaTable({ onOpenAssignModal, events = [] 
           </tbody>
         </table>
       </div>
+
+      <ResetPasswordModal
+        open={Boolean(resetTargetAdmin)}
+        title="Reset Password Admin Panitia"
+        roleBadge="Admin Panitia"
+        targetName={resetTargetAdmin?.fullName || ''}
+        targetEmail={resetTargetAdmin?.email || ''}
+        targetSubtitle={
+          resetTargetAdmin?.assignedEvents?.length
+            ? `Event: ${resetTargetAdmin.assignedEvents.map((ev) => ev.name).join(', ')}`
+            : 'Belum ditugaskan ke event'
+        }
+        onClose={() => setResetTargetAdmin(null)}
+        onConfirm={handleConfirmResetAdminPassword}
+      />
     </div>
   );
 }

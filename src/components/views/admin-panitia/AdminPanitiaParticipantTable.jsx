@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, ExternalLink, Loader2, User } from 'lucide-react';
+import { Search, X, ExternalLink, Loader2, User, KeyRound } from 'lucide-react';
 import { TableSkeleton } from '../../common/Skeleton';
 import DocumentPreviewModal from '../../common/DocumentPreviewModal';
+import ResetPasswordModal from '../../common/ResetPasswordModal';
 
 const STATUS_META = {
   DRAFT: { label: 'Draft', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
@@ -48,6 +49,9 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
   const [queueInput, setQueueInput] = useState('');
   const [timeInput, setTimeInput] = useState('08:30');
   const [savingSchedule, setSavingSchedule] = useState(false);
+
+  // Modal Reset Password Akun Peserta
+  const [resetTargetTeam, setResetTargetTeam] = useState(null);
 
   const showToast = (type, text) => {
     setToast({ type, text });
@@ -99,7 +103,8 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
           String(p.schoolName || '').toLowerCase().includes(q) ||
           String(p.teamName || '').toLowerCase().includes(q) ||
           String(p.registrationNumber || '').toLowerCase().includes(q) ||
-          String(p.category || '').toLowerCase().includes(q);
+          String(p.category || '').toLowerCase().includes(q) ||
+          String(p.official?.email || '').toLowerCase().includes(q);
         if (!hit) return false;
       }
       return true;
@@ -230,6 +235,25 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
     } finally {
       setSavingSchedule(false);
     }
+  };
+
+  const handleConfirmResetPassword = async (newPassword) => {
+    if (!resetTargetTeam) throw new Error('Data kontingen tidak ditemukan.');
+    const res = await fetch(
+      `/api/panitia/participants/${encodeURIComponent(resetTargetTeam.id)}/reset-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ eventId: activeEventId, newPassword }),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Gagal mereset password akun peserta.');
+    }
+    showToast('success', data.message || `Password akun ${resetTargetTeam.teamName} berhasil direset.`);
+    return data.result;
   };
 
   return (
@@ -422,6 +446,11 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                         <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.1rem' }}>
                           Official: {p.official?.name} {p.official?.phone ? `(${p.official.phone})` : ''}
                         </div>
+                        {p.official?.email && (
+                          <div style={{ fontSize: '0.7rem', color: '#475569', fontFamily: 'var(--font-mono)', marginTop: '0.08rem' }}>
+                            Akun: {p.official.email}
+                          </div>
+                        )}
                       </td>
 
                       <td style={{ padding: '0.85rem' }}>
@@ -481,6 +510,26 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                             }}
                           >
                             No. Urut
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setResetTargetTeam(p)}
+                            title="Reset password akun login peserta ini"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem',
+                              padding: '0.42rem 0.72rem',
+                              borderRadius: '8px',
+                              border: '1px solid #FDE68A',
+                              backgroundColor: '#FFFBEB',
+                              color: '#B45309',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <KeyRound size={13} /> Reset Password
                           </button>
                         </div>
                       </td>
@@ -939,6 +988,22 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
 
       {/* Modal Pratinjau Dokumen Universal (PDF, Gambar, DOCX/XLSX/PPTX tanpa download) */}
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+
+      {/* Modal Reset Password Akun Peserta */}
+      <ResetPasswordModal
+        open={Boolean(resetTargetTeam)}
+        title="Reset Password Akun Peserta"
+        roleBadge="Peserta Event"
+        targetName={resetTargetTeam ? `${resetTargetTeam.teamName} — ${resetTargetTeam.schoolName}` : ''}
+        targetEmail={resetTargetTeam?.official?.email || ''}
+        targetSubtitle={
+          resetTargetTeam?.official?.name
+            ? `Official: ${resetTargetTeam.official.name}${resetTargetTeam.official.phone ? ` (${resetTargetTeam.official.phone})` : ''}`
+            : ''
+        }
+        onClose={() => setResetTargetTeam(null)}
+        onConfirm={handleConfirmResetPassword}
+      />
     </div>
   );
 }

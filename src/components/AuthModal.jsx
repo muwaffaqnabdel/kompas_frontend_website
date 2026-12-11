@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { X, Lock, Mail, User, Building, Phone, KeyRound } from 'lucide-react';
 import kompasLogo from '../assets/kompas-logo.png';
+import JudgeEventSelector from './common/JudgeEventSelector';
 
 export default function AuthModal({ isOpen, onClose }) {
   const { login, loginWithJudgePin, register, error } = useAuth();
@@ -15,35 +16,42 @@ export default function AuthModal({ isOpen, onClose }) {
     schoolName: '',
   });
   const [availableEvents, setAvailableEvents] = useState([]);
-  const [pinEventId, setPinEventId] = useState('evt-lkbb-2026');
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [pinEventId, setPinEventId] = useState('');
   const [judgePin, setJudgePin] = useState('');
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
 
+  // Preload daftar event segera saat AuthModal dibuka (tidak menunggu user klik tab PIN Juri)
   useEffect(() => {
-    if (!isOpen || loginMode !== 'juri_pin' || availableEvents.length > 0) return;
+    if (!isOpen || availableEvents.length > 0) return;
     let cancelled = false;
     const loadEvents = async () => {
+      setEventsLoading(true);
       try {
         const res = await fetch('/api/events');
         const data = await res.json();
-        if (!cancelled && data.success && Array.isArray(data.events) && data.events.length > 0) {
+        if (!cancelled && data.success && Array.isArray(data.events)) {
           setAvailableEvents(data.events);
-          setPinEventId((prev) =>
-            data.events.some((ev) => ev.id === prev || ev.slug === prev)
-              ? prev
-              : data.events[0].id
-          );
+          if (data.events.length > 0) {
+            setPinEventId((prev) =>
+              data.events.some((ev) => ev.id === prev || ev.slug === prev)
+                ? prev
+                : data.events[0].id
+            );
+          }
         }
       } catch (err) {
         console.warn('Failed loading events for judge PIN login:', err);
+      } finally {
+        if (!cancelled) setEventsLoading(false);
       }
     };
     loadEvents();
     return () => {
       cancelled = true;
     };
-  }, [isOpen, loginMode, availableEvents.length]);
+  }, [isOpen, availableEvents.length]);
 
   if (!isOpen) return null;
 
@@ -233,22 +241,13 @@ export default function AuthModal({ isOpen, onClose }) {
             <>
               <div className="form-group">
                 <label className="form-label">Pilih Event Penugasan</label>
-                <select
+                <JudgeEventSelector
+                  events={availableEvents}
+                  loading={eventsLoading}
                   value={pinEventId}
-                  onChange={(e) => setPinEventId(e.target.value)}
-                  className="form-input"
-                  style={{ width: '100%', fontWeight: 600 }}
-                >
-                  {availableEvents.length > 0 ? (
-                    availableEvents.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="evt-lkbb-2026">LKBB Nasional Paskibra 2026</option>
-                  )}
-                </select>
+                  onChange={(id) => setPinEventId(id)}
+                  compact
+                />
               </div>
 
               <div className="form-group">

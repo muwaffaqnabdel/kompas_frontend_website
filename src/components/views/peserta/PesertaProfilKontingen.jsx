@@ -19,13 +19,25 @@ const ROLE_OPTIONS = [
   { value: 'DANTON', label: 'Danton', bg: '#FEF2F2', color: '#DC2626', border: '#FECACA' },
   { value: 'PASUKAN', label: 'Pasukan', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' },
   { value: 'CADANGAN', label: 'Cadangan', bg: '#FFFBEB', color: '#B45309', border: '#FDE68A' },
-  { value: 'OFFICIAL', label: 'Official / Pelatih', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+  { value: 'PEMBINA', label: 'Pembina', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' },
+  { value: 'OFFICIAL', label: 'Official', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+  { value: 'PELATIH', label: 'Pelatih', bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE' },
 ];
 
 const CATEGORY_OPTIONS = ['SMP/MTs', 'SMA/SMK/MA', 'SD/MI', 'Umum / Purna'];
 
 function getRoleStyle(role) {
   return ROLE_OPTIONS.find((r) => r.value === String(role || '').toUpperCase()) || ROLE_OPTIONS[1];
+}
+
+function toDraftMember(m, idx = 0) {
+  return {
+    ...m,
+    clientKey: m.clientKey || m.id || `existing-${idx}`,
+    isNew: Boolean(m.isNew),
+    isDirty: Boolean(m.isDirty),
+    photoFile: m.photoFile || null,
+  };
 }
 
 export default function PesertaProfilKontingen({ profileData, onProfileUpdated }) {
@@ -35,13 +47,15 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
   const [coachName, setCoachName] = useState(profileData?.profile?.coachName || '');
   const [officialPhone, setOfficialPhone] = useState(profileData?.profile?.officialPhone || '');
 
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [members, setMembers] = useState(profileData?.members || []);
+  const [savingAll, setSavingAll] = useState(false);
+  const [members, setMembers] = useState(() => (profileData?.members || []).map(toDraftMember));
+  const [deletedMemberIds, setDeletedMemberIds] = useState([]);
+  const [profileDirty, setProfileDirty] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text }
 
-  // Form tambah / edit anggota
+  // Form tambah / edit anggota ke daftar draft lokal (disimpan sekaligus di akhir)
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editingMemberId, setEditingMemberId] = useState(null);
+  const [editingClientKey, setEditingClientKey] = useState(null);
   const [mFullName, setMFullName] = useState('');
   const [mTtl, setMTtl] = useState('');
   const [mNisn, setMNisn] = useState('');
@@ -49,8 +63,6 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
   const [mPhotoFile, setMPhotoFile] = useState(null);
   const [mPhotoPreview, setMPhotoPreview] = useState(null);
   const [mPhotoInfo, setMPhotoInfo] = useState('');
-  const [submittingMember, setSubmittingMember] = useState(false);
-  const [uploadingMemberPhotoId, setUploadingMemberPhotoId] = useState(null);
   const quickPhotoInputRefs = useRef({});
 
   useEffect(() => {
@@ -62,8 +74,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       setOfficialPhone(profileData.profile.officialPhone || '');
     }
     if (Array.isArray(profileData?.members)) {
-      setMembers(profileData.members);
+      setMembers(profileData.members.map(toDraftMember));
     }
+    setDeletedMemberIds([]);
+    setProfileDirty(false);
   }, [profileData]);
 
   const showToast = (type, text) => {
@@ -72,50 +86,96 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
   };
 
   const resetMemberForm = () => {
-    setEditingMemberId(null);
+    setEditingClientKey(null);
     setMFullName('');
     setMTtl('');
     setMNisn('');
     setMRole('PASUKAN');
     setMPhotoFile(null);
-    if (mPhotoPreview && mPhotoPreview.startsWith('blob:')) {
-      URL.revokeObjectURL(mPhotoPreview);
-    }
     setMPhotoPreview(null);
     setMPhotoInfo('');
     setShowAddForm(false);
   };
 
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
+  const pendingChangesCount =
+    (profileDirty ? 1 : 0) +
+    members.filter((m) => m.isNew || m.isDirty || m.photoFile).length +
+    deletedMemberIds.length;
+
+  const handleSaveAllBatch = async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (!schoolName.trim()) {
-      showToast('error', 'Nama sekolah / instansi wajib diisi.');
+      showToast('error', 'Nama sekolah / instansi wajib diisi sebelum menyimpan.');
       return;
     }
-    setSavingProfile(true);
+
+    // Jika form tambah/edit masih terbuka dan namanya terisi, ikut masukkan ke draft sebelum simpan semua
+    let workingMembers = members;
+    if (showAddForm && mFullName.trim()) {
+      workingMembers = applyMemberFormToList(members);
+      setMembers(workingMembers);
+      resetMemberForm();
+    }
+
+    setSavingAll(true);
     try {
-      const res = await fetch('/api/peserta/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
+      const formData = new FormData();
+      formData.append(
+        'profile',
+        JSON.stringify({
           schoolName: schoolName.trim(),
           defaultTeamName: defaultTeamName.trim(),
           category,
           coachName: coachName.trim(),
           officialPhone: officialPhone.trim(),
-        }),
+        })
+      );
+      formData.append(
+        'members',
+        JSON.stringify(
+          workingMembers.map((m) => ({
+            id: m.isNew ? null : m.id,
+            clientKey: m.clientKey,
+            fullName: String(m.fullName || '').trim(),
+            ttl: String(m.ttl || '').trim(),
+            nisn: String(m.nisn || '').trim(),
+            defaultRole: m.defaultRole || 'PASUKAN',
+            isNew: Boolean(m.isNew),
+          }))
+        )
+      );
+      formData.append('deletedIds', JSON.stringify(deletedMemberIds));
+
+      for (const m of workingMembers) {
+        if (m.photoFile && m.clientKey) {
+          formData.append(`photo_${m.clientKey}`, m.photoFile);
+        }
+      }
+
+      const res = await fetch('/api/peserta/profile', {
+        method: 'PUT',
+        credentials: 'include',
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal menyimpan profil kontingen.');
+        throw new Error(data.message || 'Gagal menyimpan profil & anggota.');
       }
-      showToast('success', 'Identitas Profil Kontingen berhasil disimpan.');
+
+      if (Array.isArray(data.members)) {
+        setMembers(data.members.map(toDraftMember));
+      }
+      setDeletedMemberIds([]);
+      setProfileDirty(false);
+      showToast(
+        'success',
+        data.warning || `Profil kontingen dan seluruh ${workingMembers.length} anggota berhasil disimpan sekaligus.`
+      );
       onProfileUpdated && onProfileUpdated();
     } catch (err) {
-      showToast('error', err.message);
+      showToast('error', err.message || 'Gagal menyimpan data.');
     } finally {
-      setSavingProfile(false);
+      setSavingAll(false);
     }
   };
 
@@ -129,119 +189,111 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
         URL.revokeObjectURL(mPhotoPreview);
       }
       setMPhotoPreview(URL.createObjectURL(compressed.blob));
-      setMPhotoInfo(`Terkompresi: ${compressed.sizeKb} KB (${compressed.width}×${compressed.height}px)`);
+      setMPhotoInfo(`Siap simpan: ${compressed.sizeKb} KB (${compressed.width}×${compressed.height}px)`);
     } catch (err) {
       showToast('error', err.message || 'Gagal memproses gambar pas foto.');
     }
   };
 
-  const handleSubmitMember = async (e) => {
+  const applyMemberFormToList = (list) => {
+    const trimmedName = mFullName.trim();
+    if (!trimmedName) return list;
+
+    if (editingClientKey) {
+      return list.map((m) =>
+        m.clientKey === editingClientKey
+          ? {
+              ...m,
+              fullName: trimmedName,
+              ttl: mTtl.trim(),
+              nisn: mNisn.trim(),
+              defaultRole: mRole,
+              photoUrl: mPhotoPreview || m.photoUrl,
+              photoFile: mPhotoFile || m.photoFile || null,
+              isDirty: true,
+            }
+          : m
+      );
+    }
+
+    const clientKey = `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    return [
+      ...list,
+      {
+        id: clientKey,
+        clientKey,
+        fullName: trimmedName,
+        ttl: mTtl.trim(),
+        nisn: mNisn.trim(),
+        defaultRole: mRole,
+        photoUrl: mPhotoPreview || null,
+        photoFile: mPhotoFile || null,
+        isNew: true,
+        isDirty: true,
+      },
+    ];
+  };
+
+  const handleAddOrUpdateDraftMember = (e) => {
     e.preventDefault();
     if (!mFullName.trim()) {
       showToast('error', 'Nama lengkap anggota wajib diisi.');
       return;
     }
 
-    setSubmittingMember(true);
-    try {
-      const formData = new FormData();
-      formData.append('fullName', mFullName.trim());
-      formData.append('ttl', mTtl.trim());
-      formData.append('nisn', mNisn.trim());
-      formData.append('defaultRole', mRole);
-      if (schoolName.trim()) formData.append('schoolName', schoolName.trim());
-      if (mPhotoFile) formData.append('photo', mPhotoFile);
-
-      const url = editingMemberId
-        ? `/api/peserta/profile/members/${encodeURIComponent(editingMemberId)}`
-        : '/api/peserta/profile/members';
-      const method = editingMemberId ? 'PATCH' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        credentials: 'include',
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal menyimpan anggota.');
-      }
-
-      if (editingMemberId) {
-        setMembers((prev) => prev.map((m) => (m.id === editingMemberId ? data.member : m)));
-        showToast('success', `Data "${data.member.fullName}" berhasil diperbarui.`);
-      } else {
-        setMembers((prev) => [...prev, data.member]);
-        showToast('success', data.warning || `Anggota "${data.member.fullName}" ditambahkan ke Bank Anggota.`);
-      }
-
-      resetMemberForm();
-      onProfileUpdated && onProfileUpdated();
-    } catch (err) {
-      showToast('error', err.message);
-    } finally {
-      setSubmittingMember(false);
-    }
+    const wasEdit = Boolean(editingClientKey);
+    const addedName = mFullName.trim();
+    setMembers((prev) => applyMemberFormToList(prev));
+    resetMemberForm();
+    showToast(
+      'success',
+      wasEdit
+        ? `Perubahan "${addedName}" masuk daftar draft. Klik "Simpan Semua Perubahan" setelah selesai.`
+        : `"${addedName}" ditambahkan ke daftar. Lengkapi anggota lain lalu klik "Simpan Semua Perubahan" sekaligus.`
+    );
   };
 
-  const handleQuickPhotoChange = async (memberId, rawFile) => {
+  const handleQuickPhotoChange = async (clientKey, rawFile) => {
     if (!rawFile) return;
-    setUploadingMemberPhotoId(memberId);
     try {
       const compressed = await compressPasFoto(rawFile);
-      const formData = new FormData();
-      formData.append('photo', compressed.file);
-
-      const res = await fetch(`/api/peserta/profile/members/${encodeURIComponent(memberId)}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal memperbarui pas foto.');
-      }
-      setMembers((prev) => prev.map((m) => (m.id === memberId ? data.member : m)));
-      showToast('success', `Pas foto berhasil diperbarui (${compressed.sizeKb} KB).`);
-      onProfileUpdated && onProfileUpdated();
+      const previewUrl = URL.createObjectURL(compressed.blob);
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.clientKey === clientKey
+            ? {
+                ...m,
+                photoUrl: previewUrl,
+                photoFile: compressed.file,
+                isDirty: true,
+              }
+            : m
+        )
+      );
+      showToast('success', `Pas foto dipilih (${compressed.sizeKb} KB). Klik "Simpan Semua Perubahan" untuk mengunggah.`);
     } catch (err) {
-      showToast('error', err.message);
-    } finally {
-      setUploadingMemberPhotoId(null);
+      showToast('error', err.message || 'Gagal memproses pas foto.');
     }
   };
 
   const handleStartEdit = (member) => {
-    setEditingMemberId(member.id);
+    setEditingClientKey(member.clientKey);
     setMFullName(member.fullName || '');
     setMTtl(member.ttl || '');
     setMNisn(member.nisn || '');
     setMRole(member.defaultRole || 'PASUKAN');
-    setMPhotoFile(null);
+    setMPhotoFile(member.photoFile || null);
     setMPhotoPreview(member.photoUrl || null);
-    setMPhotoInfo(member.photoUrl ? 'Pas foto tersimpan (pilih file baru untuk mengganti)' : '');
+    setMPhotoInfo(member.photoUrl ? 'Pas foto siap (pilih file baru untuk mengganti)' : '');
     setShowAddForm(true);
   };
 
-  const handleDeleteMember = async (member) => {
-    if (!window.confirm(`Hapus "${member.fullName}" dari Bank Anggota Profil?\n(Riwayat pendaftaran event sebelumnya tetap aman.)`)) {
-      return;
+  const handleDeleteMember = (member) => {
+    if (!member.isNew && member.id) {
+      setDeletedMemberIds((prev) => (prev.includes(member.id) ? prev : [...prev, member.id]));
     }
-    try {
-      const res = await fetch(`/api/peserta/profile/members/${encodeURIComponent(member.id)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal menghapus anggota.');
-      }
-      setMembers((prev) => prev.filter((m) => m.id !== member.id));
-      showToast('success', `Anggota "${member.fullName}" dihapus dari Profil.`);
-      onProfileUpdated && onProfileUpdated();
-    } catch (err) {
-      showToast('error', err.message);
-    }
+    setMembers((prev) => prev.filter((m) => m.clientKey !== member.clientKey));
+    showToast('success', `"${member.fullName}" dihapus dari daftar. Klik "Simpan Semua Perubahan" untuk memfinalkan.`);
   };
 
   const membersWithPhoto = members.filter((m) => Boolean(m.photoUrl)).length;
@@ -297,7 +349,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
 
       {/* Section 1: Identitas Sekolah / Kontingen */}
       <form
-        onSubmit={handleSaveProfile}
+        onSubmit={handleSaveAllBatch}
         style={{
           backgroundColor: 'var(--pub-surface)',
           borderRadius: '16px',
@@ -315,12 +367,12 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               1. Identitas Kontingen (Auto-Fill Pendaftaran)
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
-              Data ini otomatis mengisi formulir saat Anda mendaftar event baru (tetap bisa diubah khusus per tim/event).
+              Lengkapi identitas dan seluruh anggota terlebih dahulu, lalu simpan sekaligus lewat tombol simpan utama di bawah.
             </p>
           </div>
           <button
             type="submit"
-            disabled={savingProfile}
+            disabled={savingAll}
             className="pub-btn-coral"
             style={{
               padding: '0.55rem 1.1rem',
@@ -329,12 +381,18 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.45rem',
-              cursor: savingProfile ? 'wait' : 'pointer',
-              opacity: savingProfile ? 0.7 : 1,
+              cursor: savingAll ? 'wait' : 'pointer',
+              opacity: savingAll ? 0.7 : 1,
             }}
           >
-            {savingProfile ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={15} />}
-            <span>{savingProfile ? 'Menyimpan...' : 'Simpan Identitas'}</span>
+            {savingAll ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={15} />}
+            <span>
+              {savingAll
+                ? 'Menyimpan Semua...'
+                : pendingChangesCount > 0
+                ? `Simpan Semua (${pendingChangesCount})`
+                : 'Simpan Profil & Anggota'}
+            </span>
           </button>
         </div>
 
@@ -348,7 +406,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               required
               placeholder="Contoh: SMKN 2 Kudus"
               value={schoolName}
-              onChange={(e) => setSchoolName(e.target.value)}
+              onChange={(e) => {
+                setSchoolName(e.target.value);
+                setProfileDirty(true);
+              }}
               style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '9px', border: '1px solid var(--pub-line)', fontSize: '0.85rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -361,7 +422,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               type="text"
               placeholder="Contoh: Paskibra Garuda Sakti"
               value={defaultTeamName}
-              onChange={(e) => setDefaultTeamName(e.target.value)}
+              onChange={(e) => {
+                setDefaultTeamName(e.target.value);
+                setProfileDirty(true);
+              }}
               style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '9px', border: '1px solid var(--pub-line)', fontSize: '0.85rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -372,7 +436,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
             </label>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setProfileDirty(true);
+              }}
               style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '9px', border: '1px solid var(--pub-line)', fontSize: '0.85rem', backgroundColor: '#FFFFFF', boxSizing: 'border-box' }}
             >
               {CATEGORY_OPTIONS.map((c) => (
@@ -389,7 +456,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               type="text"
               placeholder="Nama pembina / pelatih"
               value={coachName}
-              onChange={(e) => setCoachName(e.target.value)}
+              onChange={(e) => {
+                setCoachName(e.target.value);
+                setProfileDirty(true);
+              }}
               style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '9px', border: '1px solid var(--pub-line)', fontSize: '0.85rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -402,7 +472,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               type="text"
               placeholder="08xxxxxxxxxx"
               value={officialPhone}
-              onChange={(e) => setOfficialPhone(e.target.value)}
+              onChange={(e) => {
+                setOfficialPhone(e.target.value);
+                setProfileDirty(true);
+              }}
               style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '9px', border: '1px solid var(--pub-line)', fontSize: '0.85rem', boxSizing: 'border-box' }}
             />
           </div>
@@ -457,10 +530,10 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
           </button>
         </div>
 
-        {/* Form Tambah / Edit Anggota */}
+        {/* Form Tambah / Edit Anggota (Masuk Draft Lokal) */}
         {showAddForm && (
           <form
-            onSubmit={handleSubmitMember}
+            onSubmit={handleAddOrUpdateDraftMember}
             style={{
               backgroundColor: '#F8FAFC',
               border: '1.5px solid #CBD5E1',
@@ -473,7 +546,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: '0.88rem', color: '#0F172A' }}>
-                {editingMemberId ? 'Edit Data Anggota Profil' : 'Tambah Anggota Baru ke Bank Profil'}
+                {editingClientKey ? 'Edit Data Anggota (Draft)' : 'Tambah Anggota / Pembina / Official ke Daftar'}
               </strong>
               <button
                 type="button"
@@ -591,12 +664,11 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               </button>
               <button
                 type="submit"
-                disabled={submittingMember}
                 className="pub-btn-coral"
                 style={{ padding: '0.5rem 1.05rem', fontSize: '0.8rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}
               >
-                {submittingMember ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={14} />}
-                <span>{submittingMember ? 'Menyimpan...' : editingMemberId ? 'Simpan Perubahan' : 'Simpan ke Bank Anggota'}</span>
+                <Plus size={14} />
+                <span>{editingClientKey ? 'Perbarui di Daftar' : 'Tambahkan ke Daftar'}</span>
               </button>
             </div>
           </form>
@@ -608,7 +680,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
             <Sparkles size={26} color="var(--pub-coral)" style={{ marginBottom: '0.5rem' }} />
             <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.92rem' }}>Bank Anggota Masih Kosong</div>
             <p style={{ fontSize: '0.8rem', margin: '0.3rem auto 0.9rem auto', maxWidth: '460px' }}>
-              Tambahkan seluruh anggota Paskibra sekolah Anda beserta pas fotonya di sini (bisa lebih dari 16 orang termasuk cadangan).
+              Tambahkan seluruh anggota pasukan, Danton, Pembina, Official, maupun Pelatih beserta pas fotonya di sini, lalu simpan semuanya sekaligus di akhir.
             </p>
             <button
               type="button"
@@ -623,14 +695,14 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.9rem' }}>
             {members.map((member) => {
               const roleStyle = getRoleStyle(member.defaultRole);
-              const isUploading = uploadingMemberPhotoId === member.id;
+              const hasPendingEdit = Boolean(member.isNew || member.isDirty || member.photoFile);
               return (
                 <div
-                  key={member.id}
+                  key={member.clientKey}
                   style={{
                     backgroundColor: '#FFFFFF',
                     borderRadius: '12px',
-                    border: '1px solid #E2E8F0',
+                    border: hasPendingEdit ? '1.5px solid #F59E0B' : '1px solid #E2E8F0',
                     padding: '0.85rem',
                     display: 'flex',
                     flexDirection: 'column',
@@ -640,7 +712,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                   <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
                     {/* Pas Foto 3:4 */}
                     <div
-                      onClick={() => !isUploading && quickPhotoInputRefs.current[member.id]?.click()}
+                      onClick={() => !savingAll && quickPhotoInputRefs.current[member.clientKey]?.click()}
                       title="Klik untuk unggah / ganti pas foto"
                       style={{
                         width: '62px',
@@ -658,9 +730,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                         position: 'relative',
                       }}
                     >
-                      {isUploading ? (
-                        <Loader2 size={18} color="var(--pub-coral)" style={{ animation: 'spin 1s linear infinite' }} />
-                      ) : member.photoUrl ? (
+                      {member.photoUrl ? (
                         <img src={member.photoUrl} alt={member.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
                         <>
@@ -670,35 +740,50 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                       )}
                       <input
                         ref={(el) => {
-                          quickPhotoInputRefs.current[member.id] = el;
+                          quickPhotoInputRefs.current[member.clientKey] = el;
                         }}
                         type="file"
                         accept="image/*"
                         style={{ display: 'none' }}
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) handleQuickPhotoChange(member.id, f);
+                          if (f) handleQuickPhotoChange(member.clientKey, f);
                           e.target.value = '';
                         }}
                       />
                     </div>
 
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          backgroundColor: roleStyle.bg,
-                          color: roleStyle.color,
-                          border: `1px solid ${roleStyle.border}`,
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '9999px',
-                          fontSize: '0.64rem',
-                          fontWeight: 800,
-                          marginBottom: '0.25rem',
-                        }}
-                      >
-                        {roleStyle.label}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            backgroundColor: roleStyle.bg,
+                            color: roleStyle.color,
+                            border: `1px solid ${roleStyle.border}`,
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '9999px',
+                            fontSize: '0.64rem',
+                            fontWeight: 800,
+                          }}
+                        >
+                          {roleStyle.label}
+                        </span>
+                        {hasPendingEdit && (
+                          <span
+                            style={{
+                              fontSize: '0.58rem',
+                              fontWeight: 800,
+                              color: '#B45309',
+                              backgroundColor: '#FEF3C7',
+                              padding: '0.08rem 0.38rem',
+                              borderRadius: '9999px',
+                            }}
+                          >
+                            Draft
+                          </span>
+                        )}
+                      </div>
                       <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0F172A', wordBreak: 'break-word', lineHeight: 1.25 }}>
                         {member.fullName}
                       </div>
@@ -716,7 +801,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid #F1F5F9' }}>
                     <button
                       type="button"
-                      onClick={() => quickPhotoInputRefs.current[member.id]?.click()}
+                      onClick={() => quickPhotoInputRefs.current[member.clientKey]?.click()}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -777,6 +862,51 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
             })}
           </div>
         )}
+
+        {/* Footer Simpan Sekaligus */}
+        <div
+          style={{
+            marginTop: '0.35rem',
+            paddingTop: '1rem',
+            borderTop: '1px solid var(--pub-line)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ fontSize: '0.78rem', color: pendingChangesCount > 0 ? '#B45309' : 'var(--pub-muted)', fontWeight: pendingChangesCount > 0 ? 700 : 500 }}>
+            {pendingChangesCount > 0
+              ? `Terdapat ${pendingChangesCount} perubahan lokal belum disimpan ke server.`
+              : `Seluruh data (${members.length} anggota) sudah tersinkron dengan server.`}
+          </div>
+          <button
+            type="button"
+            disabled={savingAll}
+            onClick={handleSaveAllBatch}
+            className="pub-btn-coral"
+            style={{
+              padding: '0.65rem 1.35rem',
+              fontSize: '0.86rem',
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              cursor: savingAll ? 'wait' : 'pointer',
+              opacity: savingAll ? 0.7 : 1,
+            }}
+          >
+            {savingAll ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={16} />}
+            <span>
+              {savingAll
+                ? 'Mengunggah & Menyimpan Semua...'
+                : pendingChangesCount > 0
+                ? `Simpan Semua Perubahan (${pendingChangesCount})`
+                : 'Simpan Profil & Semua Anggota'}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

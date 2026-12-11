@@ -26,21 +26,40 @@ import { TableSkeleton } from '../../common/Skeleton';
 const JUDGE_CATEGORY_CHOICES = [
   { id: 'PBB', label: 'PBB Murni', desc: 'Gerakan dasar & berjalan' },
   { id: 'DANTON', label: 'Danton', desc: 'Komandan peleton & vokal' },
-  { id: 'VARIASI & FORMASI', label: 'Variasi & Formasi', desc: 'Koreografi & estetika' },
-  { id: 'MAKE UP / KOSTUM', label: 'Make Up / Kostum', desc: 'Seragam & kerapihan' },
+  { id: 'VARIASI', label: 'Variasi', desc: 'Kreativitas & dinamika variasi' },
+  { id: 'FORMASI', label: 'Formasi', desc: 'Pola lantai & bentuk formasi' },
+  { id: 'KOSTUM & MAKEUP', label: 'Kostum & Makeup', desc: 'Seragam, atribut & tata rias' },
 ];
+
+const expandSpecialtyItems = (rawItems) => {
+  const result = [];
+  for (const raw of rawItems) {
+    const upper = String(raw || '').toUpperCase().trim();
+    if (!upper) continue;
+    if (upper.includes('VARIASI') && upper.includes('FORMASI')) {
+      if (!result.includes('VARIASI')) result.push('VARIASI');
+      if (!result.includes('FORMASI')) result.push('FORMASI');
+      continue;
+    }
+    const norm = normalizeCategory(raw);
+    if (norm && !result.includes(norm)) result.push(norm);
+  }
+  return result;
+};
 
 const getJudgeSpecialties = (judge) => {
   if (Array.isArray(judge?.specialties) && judge.specialties.length > 0) {
-    return Array.from(new Set(judge.specialties.map((s) => normalizeCategory(s))));
+    const expanded = expandSpecialtyItems(judge.specialties);
+    if (expanded.length > 0) return expanded;
   }
   if (judge?.category) {
     const parts = String(judge.category)
-      .split(/[&,+]/)
+      .split(/[,+]/)
       .map((p) => p.trim())
       .filter(Boolean);
     if (parts.length > 0) {
-      return Array.from(new Set(parts.map((p) => normalizeCategory(p))));
+      const expanded = expandSpecialtyItems(parts);
+      if (expanded.length > 0) return expanded;
     }
   }
   return ['PBB'];
@@ -83,8 +102,8 @@ export const DEFAULT_JUDGES = [
     id: 'juri-4',
     name: 'Dra. Endang Lestari',
     role: 'Anggota Dewan Juri (Juri 4)',
-    category: 'Formasi & Variasi',
-    specialties: ['Formasi & Variasi'],
+    category: 'VARIASI',
+    specialties: ['VARIASI'],
     institution: 'Instruktur Koreografi & Tari Nasional',
     pin: '3318',
     status: 'AKTIF',
@@ -93,8 +112,8 @@ export const DEFAULT_JUDGES = [
     id: 'juri-5',
     name: 'Rian Syahputra, S.Sn',
     role: 'Anggota Dewan Juri (Juri 5)',
-    category: 'Formasi & Variasi',
-    specialties: ['Formasi & Variasi', 'Kerapihan & Kostum'],
+    category: 'FORMASI & KOSTUM & MAKEUP',
+    specialties: ['FORMASI', 'KOSTUM & MAKEUP'],
     institution: 'Akademi Seni & Budaya Indonesia',
     pin: '7729',
     status: 'AKTIF',
@@ -483,7 +502,8 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
   };
 
   const pbbCount = judges.filter((j) => getJudgeSpecialties(j).includes('PBB')).length;
-  const variasiCount = judges.filter((j) => getJudgeSpecialties(j).includes('VARIASI & FORMASI')).length;
+  const variasiCount = judges.filter((j) => getJudgeSpecialties(j).includes('VARIASI')).length;
+  const formasiCount = judges.filter((j) => getJudgeSpecialties(j).includes('FORMASI')).length;
 
   if (loadingJudges && judges.length === 0) {
     return <TableSkeleton rows={4} columns={4} />;
@@ -526,7 +546,7 @@ export default function AdminPanitiaJudgesConfig({ onNavigateToCriteria, current
               PANEL RESMI PENJURIAN
             </span>
             <span style={{ fontSize: '0.8rem', color: 'var(--muted-slate)' }}>
-              Komposisi: {pbbCount} Juri PBB Murni · {variasiCount} Juri Variasi & Formasi
+              Komposisi: {pbbCount} Juri PBB · {variasiCount} Juri Variasi · {formasiCount} Juri Formasi
             </span>
           </div>
           <h2

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { RefreshCw, Download, X, Search } from 'lucide-react';
+import { RefreshCw, Download, X, Search, Sliders, AlertTriangle } from 'lucide-react';
 import { TableSkeleton } from '../../common/Skeleton';
 import ExpandableAiSummary from '../../common/ExpandableAiSummary';
+import { PenaltyConfigModal, ParticipantPenaltyModal } from './AdminPanitiaPenaltyModals';
 
 function formatDateTimeId(val) {
   if (!val) return '-';
@@ -43,6 +44,8 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
   const [selectedLevel, setSelectedLevel] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTeam, setSelectedTeam] = useState(null);
+  const [penaltyTeam, setPenaltyTeam] = useState(null);
+  const [showPenaltyConfigModal, setShowPenaltyConfigModal] = useState(false);
 
   const fetchResults = useCallback(
     async ({ silent = false } = {}) => {
@@ -77,8 +80,59 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
     setActiveCategory('OVERALL');
     setSelectedLevel('ALL');
     setSelectedTeam(null);
+    setPenaltyTeam(null);
+    setShowPenaltyConfigModal(false);
     fetchResults({ silent: false });
   }, [fetchResults]);
+
+  const handleSavePenaltyConfig = async (configPayload) => {
+    try {
+      const res = await fetch('/api/panitia/results/penalty', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          eventId,
+          type: 'EVENT_CONFIG',
+          config: configPayload,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Gagal menyimpan pengaturan penalti event.');
+      }
+      if (json.results) setResultsData(json.results);
+      setShowPenaltyConfigModal(false);
+      showToast('success', json.message || 'Pengaturan penalti event berhasil disimpan.');
+    } catch (err) {
+      showToast('error', err.message || 'Gagal menyimpan aturan penalti.');
+    }
+  };
+
+  const handleSaveParticipantPenalty = async (participantId, penaltyPayload) => {
+    try {
+      const res = await fetch('/api/panitia/results/penalty', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          eventId,
+          type: 'PARTICIPANT_PENALTY',
+          participantId,
+          penalty: penaltyPayload,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Gagal menyimpan penalti kontingen.');
+      }
+      if (json.results) setResultsData(json.results);
+      setPenaltyTeam(null);
+      showToast('success', json.message || 'Penalti kontingen berhasil diperbarui.');
+    } catch (err) {
+      showToast('error', err.message || 'Gagal menyimpan penalti kontingen.');
+    }
+  };
 
   const showToast = (type, text) => {
     setToast({ type, text });
@@ -126,6 +180,14 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
     [resultsData?.categories]
   );
 
+  const awardCategories = useMemo(
+    () =>
+      Array.isArray(resultsData?.awardCategories) && resultsData.awardCategories.length > 0
+        ? resultsData.awardCategories
+        : categories,
+    [resultsData?.awardCategories, categories]
+  );
+
   // Daftar jenjang/kategori peserta unik (misal: SMA/SMK/MA, SMP/MTs, SD/MI)
   const availableLevels = useMemo(() => {
     const list = Array.isArray(resultsData?.participants) ? resultsData.participants : [];
@@ -164,8 +226,8 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
             })
         : [...levelFiltered]
             .sort((a, b) => {
-              const scoreA = Number(a.categoryScores?.[activeCategory] || 0);
-              const scoreB = Number(b.categoryScores?.[activeCategory] || 0);
+              const scoreA = Number(a.awardCategoryScores?.[activeCategory] ?? a.categoryScores?.[activeCategory] ?? 0);
+              const scoreB = Number(b.awardCategoryScores?.[activeCategory] ?? b.categoryScores?.[activeCategory] ?? 0);
               if (a.hasScores !== b.hasScores) return a.hasScores ? -1 : 1;
               if (scoreB !== scoreA) return scoreB - scoreA;
               return b.totalScore - a.totalScore;
@@ -173,7 +235,7 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
             .map((row, idx) => ({
               ...row,
               categoryRank: row.hasScores ? idx + 1 : null,
-              categoryScoreValue: Number(row.categoryScores?.[activeCategory] || 0),
+              categoryScoreValue: Number(row.awardCategoryScores?.[activeCategory] ?? row.categoryScores?.[activeCategory] ?? 0),
             }));
 
     if (!q) return sorted;
@@ -196,7 +258,9 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
       'Sekolah / Pangkalan',
       'Jenjang',
       ...categories.map((c) => `Skor ${c.key}`),
-      'Total Skor',
+      'Skor Bruto',
+      'Total Penalti',
+      'Total Skor Akhir',
       'Jumlah Juri Menilai',
       'Evaluasi VN/AI Terkirim',
     ];
@@ -212,6 +276,8 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
         row.schoolName,
         row.category || '-',
         ...categories.map((c) => (row.hasScores ? row.categoryScores?.[c.key] ?? 0 : 0)),
+        row.hasScores ? row.grossTotalScore ?? row.totalScore : 0,
+        row.penaltyPoints || 0,
         row.hasScores ? row.totalScore : 0,
         row.judgesScoredCount || 0,
         sentFb,
@@ -377,6 +443,27 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
 
           <button
             type="button"
+            onClick={() => setShowPenaltyConfigModal(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.58rem 0.9rem',
+              borderRadius: '10px',
+              border: '1px solid #FECACA',
+              backgroundColor: '#FFF5F5',
+              color: '#B91C1C',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <Sliders size={14} />
+            <span>Atur Penalti Event</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportCsv}
             disabled={displayedRows.length === 0}
             style={{
@@ -535,7 +622,7 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
             >
               Juara Umum
             </button>
-            {categories.map((cat) => (
+            {awardCategories.map((cat) => (
               <button
                 key={cat.key}
                 type="button"
@@ -635,6 +722,7 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                       SKOR {activeCategory}
                     </th>
                   )}
+                  <th style={{ padding: '0.85rem 0.85rem', fontWeight: 800, color: '#B91C1C', fontSize: '0.72rem', textAlign: 'right' }}>PENALTI</th>
                   <th style={{ padding: '0.85rem 1rem', fontWeight: 800, color: 'var(--pub-muted)', fontSize: '0.72rem', textAlign: 'right' }}>TOTAL SKOR</th>
                   <th style={{ padding: '0.85rem 1rem', fontWeight: 800, color: 'var(--pub-muted)', fontSize: '0.72rem', textAlign: 'center' }}>JURI / VN</th>
                   <th style={{ padding: '0.85rem 1.1rem', fontWeight: 800, color: 'var(--pub-muted)', fontSize: '0.72rem', textAlign: 'right' }}>AKSI</th>
@@ -701,9 +789,36 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                       )}
                       <td
                         className="tabular-nums"
+                        style={{ padding: '0.9rem 0.85rem', textAlign: 'right' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPenaltyTeam(row)}
+                          style={{
+                            border: row.penaltyPoints > 0 ? '1px solid #FECACA' : '1px solid #E2E8F0',
+                            backgroundColor: row.penaltyPoints > 0 ? '#FEF2F2' : '#F8FAFC',
+                            color: row.penaltyPoints > 0 ? '#DC2626' : '#64748B',
+                            borderRadius: '999px',
+                            padding: '0.2rem 0.55rem',
+                            fontSize: '0.74rem',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                          title="Klik untuk atur / edit penalti waktu & non-waktu"
+                        >
+                          {row.penaltyPoints > 0 ? `-${row.penaltyPoints}` : '0'}
+                        </button>
+                      </td>
+                      <td
+                        className="tabular-nums"
                         style={{ padding: '0.9rem 1rem', textAlign: 'right', fontWeight: 900, color: 'var(--pub-ink)', fontSize: '0.95rem' }}
                       >
                         {row.hasScores ? row.totalScore : '—'}
+                        {row.hasScores && row.penaltyPoints > 0 && (
+                          <div style={{ fontSize: '0.67rem', fontWeight: 600, color: 'var(--pub-muted)' }}>
+                            Bruto {row.grossTotalScore} − {row.penaltyPoints}
+                          </div>
+                        )}
                       </td>
                       <td style={{ padding: '0.9rem 1rem', textAlign: 'center', fontSize: '0.75rem', color: 'var(--pub-muted)' }}>
                         <div>{row.judgesScoredCount} Juri</div>
@@ -712,22 +827,44 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
                         </div>
                       </td>
                       <td style={{ padding: '0.9rem 1.1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTeam(row)}
-                          style={{
-                            padding: '0.4rem 0.78rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--pub-line)',
-                            backgroundColor: '#FFFFFF',
-                            color: 'var(--pub-ink)',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Rincian &amp; Evaluasi
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => setPenaltyTeam(row)}
+                            style={{
+                              padding: '0.4rem 0.72rem',
+                              borderRadius: '8px',
+                              border: row.penaltyPoints > 0 ? '1px solid #DC2626' : '1px solid #FECACA',
+                              backgroundColor: row.penaltyPoints > 0 ? '#FEF2F2' : '#FFFFFF',
+                              color: '#DC2626',
+                              fontSize: '0.75rem',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.28rem',
+                            }}
+                          >
+                            <AlertTriangle size={13} />
+                            <span>Penalti</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTeam(row)}
+                            style={{
+                              padding: '0.4rem 0.78rem',
+                              borderRadius: '8px',
+                              border: '1px solid var(--pub-line)',
+                              backgroundColor: '#FFFFFF',
+                              color: 'var(--pub-ink)',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Rincian &amp; Evaluasi
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -806,6 +943,33 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
 
             {/* Modal Body */}
             <div style={{ padding: '1.25rem 1.4rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {/* Rincian Penalti / Pengurangan Nilai (Jika Ada) */}
+              {selectedTeam.penaltyPoints > 0 && (
+                <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #FECACA', backgroundColor: '#FEF2F2' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#991B1B', textTransform: 'uppercase' }}>
+                      Akumulasi Penalti / Pengurangan Nilai
+                    </span>
+                    <strong className="tabular-nums" style={{ color: '#DC2626', fontSize: '0.86rem' }}>
+                      -{selectedTeam.penaltyPoints} Poin (Bruto {selectedTeam.grossTotalScore} → Akhir {selectedTeam.totalScore})
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', fontSize: '0.78rem', color: '#7F1D1D' }}>
+                    {selectedTeam.penaltySummary?.timePenalty?.points > 0 && (
+                      <div>
+                        • Kelebihan Waktu Tampil: <strong>-{selectedTeam.penaltySummary.timePenalty.points} poin</strong>{' '}
+                        {selectedTeam.penaltySummary.timePenalty.note ? `(${selectedTeam.penaltySummary.timePenalty.note})` : ''}
+                      </div>
+                    )}
+                    {(selectedTeam.penaltySummary?.otherPenalties || []).map((op, i) => (
+                      <div key={op.id || i}>
+                        • {op.label} {(op.qty || 1) > 1 ? `(${op.qty}×)` : ''}: <strong>-{op.subtotal ?? op.points} poin</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Ringkasan Skor Per Juri */}
               <div>
                 <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--pub-muted)', textTransform: 'uppercase', marginBottom: '0.55rem' }}>
@@ -950,6 +1114,26 @@ export default function AdminPanitiaResults({ currentEvent, onPublishChanged }) 
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Pengaturan Aturan Penalti Event */}
+      {showPenaltyConfigModal && (
+        <PenaltyConfigModal
+          eventName={eventInfo.name}
+          config={resultsData?.penaltyConfig || eventInfo.penaltyConfig}
+          onClose={() => setShowPenaltyConfigModal(false)}
+          onSave={handleSavePenaltyConfig}
+        />
+      )}
+
+      {/* Modal 2-Card Penalti Per Kontingen */}
+      {penaltyTeam && (
+        <ParticipantPenaltyModal
+          team={penaltyTeam}
+          eventPenaltyConfig={resultsData?.penaltyConfig || eventInfo.penaltyConfig}
+          onClose={() => setPenaltyTeam(null)}
+          onSave={handleSaveParticipantPenalty}
+        />
       )}
 
       {/* Print CSS khusus Berita Acara Rekap Resmi */}

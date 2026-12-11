@@ -90,20 +90,30 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
     };
   }, [participantId]);
 
-  // Klasemen yang terurut sesuai filter kategori
+  // Klasemen yang terurut sesuai filter kategori (Variasi & Formasi digabung untuk Rekap Juara)
+  const awardCategories = useMemo(
+    () =>
+      Array.isArray(resultData?.awardCategories) && resultData.awardCategories.length > 0
+        ? resultData.awardCategories
+        : Array.isArray(resultData?.categories)
+        ? resultData.categories
+        : [],
+    [resultData?.awardCategories, resultData?.categories]
+  );
+
   const filteredLeaderboard = useMemo(() => {
     const list = Array.isArray(resultData?.leaderboard) ? resultData.leaderboard : [];
     if (leaderboardCategory === 'ALL') return list;
     return [...list]
       .sort(
         (a, b) =>
-          (b.categoryScores?.[leaderboardCategory] || 0) -
-          (a.categoryScores?.[leaderboardCategory] || 0)
+          (b.awardCategoryScores?.[leaderboardCategory] ?? b.categoryScores?.[leaderboardCategory] ?? 0) -
+          (a.awardCategoryScores?.[leaderboardCategory] ?? a.categoryScores?.[leaderboardCategory] ?? 0)
       )
       .map((item, idx) => ({
         ...item,
         displayRank: idx + 1,
-        displayScore: item.categoryScores?.[leaderboardCategory] ?? 0,
+        displayScore: item.awardCategoryScores?.[leaderboardCategory] ?? item.categoryScores?.[leaderboardCategory] ?? 0,
       }));
   }, [resultData?.leaderboard, leaderboardCategory]);
 
@@ -612,11 +622,57 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                   <div className="tabular-nums" style={{ fontFamily: 'var(--font-heading)', fontSize: '2.3rem', fontWeight: 900, color: '#34D399', lineHeight: 1.1, marginTop: '0.25rem' }}>
                     {summary?.totalScore ?? 0}
                   </div>
+                  {summary?.penaltyPoints > 0 && (
+                    <div style={{ fontSize: '0.74rem', color: '#FCA5A5', fontWeight: 700, marginTop: '0.2rem' }}>
+                      Bruto {summary.grossTotalScore} · Penalti -{summary.penaltyPoints} Poin
+                    </div>
+                  )}
                   <div style={{ fontSize: '0.76rem', color: '#94A3B8', marginTop: '0.15rem' }}>
                     Dinilai oleh {resultData.judgesCountScored} Dewan Juri
                   </div>
                 </div>
               </div>
+
+              {/* Rincian Pengurangan / Penalti Nilai (Jika Ada) */}
+              {summary?.penaltyPoints > 0 && (
+                <div
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    borderLeft: '4px solid #DC2626',
+                    borderRadius: '14px',
+                    padding: '1rem 1.25rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.45rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <strong style={{ fontSize: '0.86rem', color: '#991B1B' }}>
+                      Rincian Pengurangan / Penalti Nilai
+                    </strong>
+                    <span className="tabular-nums" style={{ fontSize: '0.86rem', fontWeight: 900, color: '#DC2626' }}>
+                      Total Pengurangan: -{summary.penaltyPoints} Poin
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.8rem', color: '#7F1D1D' }}>
+                    {summary?.penaltySummary?.timePenalty?.points > 0 && (
+                      <div>
+                        • Kelebihan Waktu Tampil: <strong>-{summary.penaltySummary.timePenalty.points} Poin</strong>
+                        {summary.penaltySummary.timePenalty.overtimeSeconds > 0
+                          ? ` (Lebih ${summary.penaltySummary.timePenalty.overtimeSeconds} detik dari batas)`
+                          : ''}
+                        {summary.penaltySummary.timePenalty.note ? ` · ${summary.penaltySummary.timePenalty.note}` : ''}
+                      </div>
+                    )}
+                    {(summary?.penaltySummary?.otherPenalties || []).map((op, idx) => (
+                      <div key={op.id || idx}>
+                        • {op.label} {(op.qty || 1) > 1 ? `(${op.qty}×)` : ''}: <strong>-{op.subtotal ?? op.points} Poin</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Grid Skor Per Kategori */}
               {summary?.categoryBreakdown?.length > 0 && (
@@ -776,7 +832,7 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                   >
                     Juara Umum
                   </button>
-                  {categories.map((cat) => (
+                  {awardCategories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -845,7 +901,12 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                               {row.category}
                             </td>
                             <td className="tabular-nums" style={{ padding: '0.8rem 0.9rem', textAlign: 'right', fontWeight: 900, fontSize: '0.95rem', color: 'var(--pub-teal)' }}>
-                              {scoreVal} Pts
+                              <div>{scoreVal} Pts</div>
+                              {leaderboardCategory === 'ALL' && row.penaltyPoints > 0 && (
+                                <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#DC2626' }}>
+                                  (Penalti -{row.penaltyPoints})
+                                </div>
+                              )}
                             </td>
                           </tr>
                         );

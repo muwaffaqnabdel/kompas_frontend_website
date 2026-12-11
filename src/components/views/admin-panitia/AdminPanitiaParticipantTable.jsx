@@ -485,13 +485,25 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                         </span>
                       </td>
 
-                      <td style={{ padding: '0.85rem', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <td style={{ padding: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.38rem', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
                           <button
                             type="button"
                             onClick={() => openInspectModal(p)}
                             className="pub-btn-coral"
-                            style={{ padding: '0.42rem 0.8rem', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                            style={{
+                              height: '32px',
+                              padding: '0 0.85rem',
+                              borderRadius: '9999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              lineHeight: 1,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              whiteSpace: 'nowrap',
+                              cursor: 'pointer',
+                            }}
                           >
                             Periksa Berkas
                           </button>
@@ -499,13 +511,19 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                             type="button"
                             onClick={() => openScheduleModal(p)}
                             style={{
-                              padding: '0.42rem 0.75rem',
-                              borderRadius: '8px',
+                              height: '32px',
+                              padding: '0 0.78rem',
+                              borderRadius: '9999px',
                               border: '1px solid var(--pub-line)',
                               backgroundColor: '#FFFFFF',
                               color: 'var(--pub-ink)',
-                              fontSize: '0.76rem',
+                              fontSize: '0.74rem',
                               fontWeight: 700,
+                              lineHeight: 1,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              whiteSpace: 'nowrap',
                               cursor: 'pointer',
                             }}
                           >
@@ -516,20 +534,24 @@ export default function AdminPanitiaParticipantTable({ eventId, currentEvent }) 
                             onClick={() => setResetTargetTeam(p)}
                             title="Reset password akun login peserta ini"
                             style={{
+                              height: '32px',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '0.3rem',
-                              padding: '0.42rem 0.72rem',
-                              borderRadius: '8px',
+                              justifyContent: 'center',
+                              gap: '0.32rem',
+                              padding: '0 0.78rem',
+                              borderRadius: '9999px',
                               border: '1px solid #FDE68A',
                               backgroundColor: '#FFFBEB',
                               color: '#B45309',
-                              fontSize: '0.75rem',
+                              fontSize: '0.74rem',
                               fontWeight: 700,
+                              lineHeight: 1,
+                              whiteSpace: 'nowrap',
                               cursor: 'pointer',
                             }}
                           >
-                            <KeyRound size={13} /> Reset Password
+                            <KeyRound size={12} /> Reset Password
                           </button>
                         </div>
                       </td>

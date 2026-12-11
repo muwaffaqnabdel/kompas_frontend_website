@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Users,
   Save,
   Plus,
   Camera,
@@ -9,35 +8,70 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Sparkles,
-  User,
-  X,
+  RotateCcw,
 } from 'lucide-react';
 import { compressPasFoto } from '../../../utils/imageCompress';
 
+const DEFAULT_SLOT_COUNT = 16;
+
 const ROLE_OPTIONS = [
-  { value: 'DANTON', label: 'Danton', bg: '#FEF2F2', color: '#DC2626', border: '#FECACA' },
   { value: 'PASUKAN', label: 'Pasukan', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' },
+  { value: 'DANTON', label: 'Danton', bg: '#FEF2F2', color: '#DC2626', border: '#FECACA' },
+  { value: 'OFFICIAL', label: 'Official', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
   { value: 'CADANGAN', label: 'Cadangan', bg: '#FFFBEB', color: '#B45309', border: '#FDE68A' },
   { value: 'PEMBINA', label: 'Pembina', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' },
-  { value: 'OFFICIAL', label: 'Official', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
   { value: 'PELATIH', label: 'Pelatih', bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE' },
 ];
 
 const CATEGORY_OPTIONS = ['SMP/MTs', 'SMA/SMK/MA', 'SD/MI', 'Umum / Purna'];
 
 function getRoleStyle(role) {
-  return ROLE_OPTIONS.find((r) => r.value === String(role || '').toUpperCase()) || ROLE_OPTIONS[1];
+  return ROLE_OPTIONS.find((r) => r.value === String(role || '').toUpperCase()) || ROLE_OPTIONS[0];
+}
+
+function createEmptySlot(index = 0) {
+  const clientKey = `slot-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`;
+  return {
+    id: clientKey,
+    clientKey,
+    fullName: '',
+    ttl: '',
+    nisn: '',
+    defaultRole: 'PASUKAN',
+    photoUrl: null,
+    photoFile: null,
+    isNew: true,
+    isDirty: false,
+  };
+}
+
+function createDefault16Slots() {
+  return Array.from({ length: DEFAULT_SLOT_COUNT }, (_, idx) => createEmptySlot(idx));
 }
 
 function toDraftMember(m, idx = 0) {
   return {
     ...m,
+    fullName: m.fullName || '',
+    ttl: m.ttl || '',
+    nisn: m.nisn || '',
+    defaultRole: m.defaultRole || 'PASUKAN',
     clientKey: m.clientKey || m.id || `existing-${idx}`,
     isNew: Boolean(m.isNew),
     isDirty: Boolean(m.isDirty),
     photoFile: m.photoFile || null,
   };
+}
+
+function hasSlotContent(member) {
+  if (!member) return false;
+  return Boolean(
+    String(member.fullName || '').trim() ||
+      String(member.ttl || '').trim() ||
+      String(member.nisn || '').trim() ||
+      member.photoFile ||
+      member.photoUrl
+  );
 }
 
 export default function PesertaProfilKontingen({ profileData, onProfileUpdated }) {
@@ -48,22 +82,17 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
   const [officialPhone, setOfficialPhone] = useState(profileData?.profile?.officialPhone || '');
 
   const [savingAll, setSavingAll] = useState(false);
-  const [members, setMembers] = useState(() => (profileData?.members || []).map(toDraftMember));
+  const [members, setMembers] = useState(() => {
+    const initial = (profileData?.members || []).map(toDraftMember);
+    return initial.length > 0 ? initial : createDefault16Slots();
+  });
   const [deletedMemberIds, setDeletedMemberIds] = useState([]);
   const [profileDirty, setProfileDirty] = useState(false);
+  const [focusedClientKey, setFocusedClientKey] = useState(null);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text }
 
-  // Form tambah / edit anggota ke daftar draft lokal (disimpan sekaligus di akhir)
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingClientKey, setEditingClientKey] = useState(null);
-  const [mFullName, setMFullName] = useState('');
-  const [mTtl, setMTtl] = useState('');
-  const [mNisn, setMNisn] = useState('');
-  const [mRole, setMRole] = useState('PASUKAN');
-  const [mPhotoFile, setMPhotoFile] = useState(null);
-  const [mPhotoPreview, setMPhotoPreview] = useState(null);
-  const [mPhotoInfo, setMPhotoInfo] = useState('');
   const quickPhotoInputRefs = useRef({});
+  const nameInputRefs = useRef({});
 
   useEffect(() => {
     if (profileData?.profile) {
@@ -74,10 +103,12 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       setOfficialPhone(profileData.profile.officialPhone || '');
     }
     if (Array.isArray(profileData?.members)) {
-      setMembers(profileData.members.map(toDraftMember));
+      const nextList = profileData.members.map(toDraftMember);
+      setMembers(nextList.length > 0 ? nextList : createDefault16Slots());
     }
     setDeletedMemberIds([]);
     setProfileDirty(false);
+    setFocusedClientKey(null);
   }, [profileData]);
 
   const showToast = (type, text) => {
@@ -85,22 +116,100 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const resetMemberForm = () => {
-    setEditingClientKey(null);
-    setMFullName('');
-    setMTtl('');
-    setMNisn('');
-    setMRole('PASUKAN');
-    setMPhotoFile(null);
-    setMPhotoPreview(null);
-    setMPhotoInfo('');
-    setShowAddForm(false);
-  };
+  const filledMembers = members.filter((m) => String(m.fullName || '').trim().length > 0);
+  const membersWithPhoto = filledMembers.filter((m) => Boolean(m.photoUrl)).length;
+
+  const pendingMemberEditsCount = members.filter((m) => {
+    if (m.isNew) {
+      return hasSlotContent(m);
+    }
+    return Boolean(m.isDirty || m.photoFile);
+  }).length;
 
   const pendingChangesCount =
-    (profileDirty ? 1 : 0) +
-    members.filter((m) => m.isNew || m.isDirty || m.photoFile).length +
-    deletedMemberIds.length;
+    (profileDirty ? 1 : 0) + pendingMemberEditsCount + deletedMemberIds.length;
+
+  const handleFieldChange = (clientKey, field, value) => {
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.clientKey === clientKey
+          ? {
+              ...m,
+              [field]: value,
+              isDirty: true,
+            }
+          : m
+      )
+    );
+  };
+
+  const handleQuickPhotoChange = async (clientKey, rawFile) => {
+    if (!rawFile) return;
+    try {
+      const compressed = await compressPasFoto(rawFile);
+      const previewUrl = URL.createObjectURL(compressed.blob);
+      setMembers((prev) =>
+        prev.map((m) => {
+          if (m.clientKey !== clientKey) return m;
+          if (m.photoUrl && m.photoUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(m.photoUrl);
+          }
+          return {
+            ...m,
+            photoUrl: previewUrl,
+            photoFile: compressed.file,
+            isDirty: true,
+          };
+        })
+      );
+      showToast('success', `Pas foto dipilih (${compressed.sizeKb} KB). Klik "Simpan Semua" untuk mengunggah.`);
+    } catch (err) {
+      showToast('error', err.message || 'Gagal memproses pas foto.');
+    }
+  };
+
+  const handleAddSlot = () => {
+    const newSlot = createEmptySlot(members.length);
+    setMembers((prev) => [...prev, newSlot]);
+    setFocusedClientKey(newSlot.clientKey);
+    setTimeout(() => {
+      nameInputRefs.current[newSlot.clientKey]?.focus();
+    }, 40);
+  };
+
+  const handleAdd16Slots = () => {
+    setMembers((prev) => [...prev, ...createDefault16Slots()]);
+    showToast('success', '16 kolom anggota kosong siap diisi ditambahkan.');
+  };
+
+  const handleFocusEdit = (member) => {
+    setFocusedClientKey(member.clientKey);
+    setTimeout(() => {
+      nameInputRefs.current[member.clientKey]?.focus();
+    }, 20);
+  };
+
+  const handleDeleteMember = (member, slotIndex) => {
+    if (!member.isNew && member.id) {
+      setDeletedMemberIds((prev) => (prev.includes(member.id) ? prev : [...prev, member.id]));
+    }
+    if (member.photoUrl && member.photoUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(member.photoUrl);
+    }
+    setMembers((prev) => prev.filter((m) => m.clientKey !== member.clientKey));
+    if (focusedClientKey === member.clientKey) {
+      setFocusedClientKey(null);
+    }
+    const label = member.fullName?.trim()
+      ? `"${member.fullName.trim()}"`
+      : `Kolom #${String(slotIndex + 1).padStart(2, '0')}`;
+    showToast(
+      'success',
+      member.isNew
+        ? `${label} dihapus dari daftar.`
+        : `${label} dihapus. Klik "Simpan Semua" untuk memfinalkan.`
+    );
+  };
 
   const handleSaveAllBatch = async (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -109,13 +218,25 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       return;
     }
 
-    // Jika form tambah/edit masih terbuka dan namanya terisi, ikut masukkan ke draft sebelum simpan semua
-    let workingMembers = members;
-    if (showAddForm && mFullName.trim()) {
-      workingMembers = applyMemberFormToList(members);
-      setMembers(workingMembers);
-      resetMemberForm();
+    // Validasi: jangan biarkan slot punya TTL/NISN/Foto tapi Nama Lengkap masih kosong
+    for (let i = 0; i < members.length; i += 1) {
+      const m = members[i];
+      const hasName = String(m.fullName || '').trim().length > 0;
+      const hasPartialData = Boolean(
+        String(m.ttl || '').trim() || String(m.nisn || '').trim() || m.photoFile || m.photoUrl
+      );
+      if (!hasName && hasPartialData) {
+        setFocusedClientKey(m.clientKey);
+        nameInputRefs.current[m.clientKey]?.focus();
+        showToast(
+          'error',
+          `Kolom #${String(i + 1).padStart(2, '0')} sudah memiliki foto/TTL/NISN, mohon isi Nama Lengkap terlebih dahulu.`
+        );
+        return;
+      }
     }
+
+    const membersToSave = members.filter((m) => String(m.fullName || '').trim().length > 0);
 
     setSavingAll(true);
     try {
@@ -133,7 +254,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       formData.append(
         'members',
         JSON.stringify(
-          workingMembers.map((m) => ({
+          membersToSave.map((m) => ({
             id: m.isNew ? null : m.id,
             clientKey: m.clientKey,
             fullName: String(m.fullName || '').trim(),
@@ -146,7 +267,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       );
       formData.append('deletedIds', JSON.stringify(deletedMemberIds));
 
-      for (const m of workingMembers) {
+      for (const m of membersToSave) {
         if (m.photoFile && m.clientKey) {
           formData.append(`photo_${m.clientKey}`, m.photoFile);
         }
@@ -163,13 +284,16 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       }
 
       if (Array.isArray(data.members)) {
-        setMembers(data.members.map(toDraftMember));
+        const savedList = data.members.map(toDraftMember);
+        setMembers(savedList.length > 0 ? savedList : createDefault16Slots());
       }
       setDeletedMemberIds([]);
       setProfileDirty(false);
+      setFocusedClientKey(null);
       showToast(
         'success',
-        data.warning || `Profil kontingen dan seluruh ${workingMembers.length} anggota berhasil disimpan sekaligus.`
+        data.warning ||
+          `Profil kontingen dan ${membersToSave.length} anggota tersimpan ke server.`
       );
       onProfileUpdated && onProfileUpdated();
     } catch (err) {
@@ -178,125 +302,6 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
       setSavingAll(false);
     }
   };
-
-  const handlePickFormPhoto = async (e) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile) return;
-    try {
-      const compressed = await compressPasFoto(rawFile);
-      setMPhotoFile(compressed.file);
-      if (mPhotoPreview && mPhotoPreview.startsWith('blob:')) {
-        URL.revokeObjectURL(mPhotoPreview);
-      }
-      setMPhotoPreview(URL.createObjectURL(compressed.blob));
-      setMPhotoInfo(`Siap simpan: ${compressed.sizeKb} KB (${compressed.width}×${compressed.height}px)`);
-    } catch (err) {
-      showToast('error', err.message || 'Gagal memproses gambar pas foto.');
-    }
-  };
-
-  const applyMemberFormToList = (list) => {
-    const trimmedName = mFullName.trim();
-    if (!trimmedName) return list;
-
-    if (editingClientKey) {
-      return list.map((m) =>
-        m.clientKey === editingClientKey
-          ? {
-              ...m,
-              fullName: trimmedName,
-              ttl: mTtl.trim(),
-              nisn: mNisn.trim(),
-              defaultRole: mRole,
-              photoUrl: mPhotoPreview || m.photoUrl,
-              photoFile: mPhotoFile || m.photoFile || null,
-              isDirty: true,
-            }
-          : m
-      );
-    }
-
-    const clientKey = `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    return [
-      ...list,
-      {
-        id: clientKey,
-        clientKey,
-        fullName: trimmedName,
-        ttl: mTtl.trim(),
-        nisn: mNisn.trim(),
-        defaultRole: mRole,
-        photoUrl: mPhotoPreview || null,
-        photoFile: mPhotoFile || null,
-        isNew: true,
-        isDirty: true,
-      },
-    ];
-  };
-
-  const handleAddOrUpdateDraftMember = (e) => {
-    e.preventDefault();
-    if (!mFullName.trim()) {
-      showToast('error', 'Nama lengkap anggota wajib diisi.');
-      return;
-    }
-
-    const wasEdit = Boolean(editingClientKey);
-    const addedName = mFullName.trim();
-    setMembers((prev) => applyMemberFormToList(prev));
-    resetMemberForm();
-    showToast(
-      'success',
-      wasEdit
-        ? `Perubahan "${addedName}" masuk daftar draft. Klik "Simpan Semua Perubahan" setelah selesai.`
-        : `"${addedName}" ditambahkan ke daftar. Lengkapi anggota lain lalu klik "Simpan Semua Perubahan" sekaligus.`
-    );
-  };
-
-  const handleQuickPhotoChange = async (clientKey, rawFile) => {
-    if (!rawFile) return;
-    try {
-      const compressed = await compressPasFoto(rawFile);
-      const previewUrl = URL.createObjectURL(compressed.blob);
-      setMembers((prev) =>
-        prev.map((m) =>
-          m.clientKey === clientKey
-            ? {
-                ...m,
-                photoUrl: previewUrl,
-                photoFile: compressed.file,
-                isDirty: true,
-              }
-            : m
-        )
-      );
-      showToast('success', `Pas foto dipilih (${compressed.sizeKb} KB). Klik "Simpan Semua Perubahan" untuk mengunggah.`);
-    } catch (err) {
-      showToast('error', err.message || 'Gagal memproses pas foto.');
-    }
-  };
-
-  const handleStartEdit = (member) => {
-    setEditingClientKey(member.clientKey);
-    setMFullName(member.fullName || '');
-    setMTtl(member.ttl || '');
-    setMNisn(member.nisn || '');
-    setMRole(member.defaultRole || 'PASUKAN');
-    setMPhotoFile(member.photoFile || null);
-    setMPhotoPreview(member.photoUrl || null);
-    setMPhotoInfo(member.photoUrl ? 'Pas foto siap (pilih file baru untuk mengganti)' : '');
-    setShowAddForm(true);
-  };
-
-  const handleDeleteMember = (member) => {
-    if (!member.isNew && member.id) {
-      setDeletedMemberIds((prev) => (prev.includes(member.id) ? prev : [...prev, member.id]));
-    }
-    setMembers((prev) => prev.filter((m) => m.clientKey !== member.clientKey));
-    showToast('success', `"${member.fullName}" dihapus dari daftar. Klik "Simpan Semua Perubahan" untuk memfinalkan.`);
-  };
-
-  const membersWithPhoto = members.filter((m) => Boolean(m.photoUrl)).length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1080px', margin: '0 auto', fontFamily: 'var(--font-sans)' }}>
@@ -343,7 +348,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
           Profil Kontingen & Bank Anggota Pasukan
         </h1>
         <p style={{ fontSize: '0.85rem', color: 'var(--pub-muted)', margin: 0, lineHeight: 1.5 }}>
-          Simpan identitas sekolah dan seluruh pas foto anggota pasukan Anda di sini sekali saja. Saat mendaftar event baru, Anda tinggal mencentang anggota yang ikut tanpa perlu mengunggah pas foto berulang kali.
+          Simpan identitas sekolah dan seluruh pas foto anggota pasukan Anda di sini sekali saja. Tersedia 16 kolom siap isi (bisa ditambah atau dihapus), lalu simpan sekaligus di akhir.
         </p>
       </div>
 
@@ -367,7 +372,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
               1. Identitas Kontingen (Auto-Fill Pendaftaran)
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
-              Lengkapi identitas dan seluruh anggota terlebih dahulu, lalu simpan sekaligus lewat tombol simpan utama di bawah.
+              Lengkapi identitas dan seluruh anggota di kolom bawah, lalu simpan sekaligus lewat tombol simpan.
             </p>
           </div>
           <button
@@ -482,7 +487,7 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
         </div>
       </form>
 
-      {/* Section 2: Bank Anggota & Pas Foto */}
+      {/* Section 2: Bank Anggota & Pas Foto (Grid 16+ Kolom Siap Isi) */}
       <div
         style={{
           backgroundColor: 'var(--pub-surface)',
@@ -498,226 +503,171 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.05rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-              2. Bank Anggota & Pas Foto ({members.length} Anggota)
+              2. Bank Anggota & Pas Foto ({filledMembers.length}/{members.length} Kolom Terisi)
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--pub-muted)', margin: '0.25rem 0 0 0' }}>
-              {membersWithPhoto}/{members.length} anggota memiliki pas foto · Otomatis dikompresi ≤ 80 KB sebelum masuk Supabase Storage.
+              {membersWithPhoto}/{filledMembers.length || 0} terisi memiliki pas foto · Otomatis dikompresi ≤ 80 KB · Isi langsung di kolom masing-masing.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              resetMemberForm();
-              setShowAddForm(true);
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.55rem 1rem',
-              borderRadius: '10px',
-              border: 'none',
-              backgroundColor: 'var(--pub-navy)',
-              color: '#FFFFFF',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            <Plus size={16} />
-            <span>Tambah Anggota</span>
-          </button>
-        </div>
-
-        {/* Form Tambah / Edit Anggota (Masuk Draft Lokal) */}
-        {showAddForm && (
-          <form
-            onSubmit={handleAddOrUpdateDraftMember}
-            style={{
-              backgroundColor: '#F8FAFC',
-              border: '1.5px solid #CBD5E1',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.9rem',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: '0.88rem', color: '#0F172A' }}>
-                {editingClientKey ? 'Edit Data Anggota (Draft)' : 'Tambah Anggota / Pembina / Official ke Daftar'}
-              </strong>
-              <button
-                type="button"
-                onClick={resetMemberForm}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '1.15rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-              {/* Upload Pas Foto Preview */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem', width: '115px', flexShrink: 0 }}>
-                <label
-                  style={{
-                    width: '105px',
-                    height: '135px',
-                    borderRadius: '10px',
-                    border: '2px dashed #94A3B8',
-                    backgroundColor: '#FFFFFF',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    overflow: 'hidden',
-                    position: 'relative',
-                  }}
-                >
-                  {mPhotoPreview ? (
-                    <img src={mPhotoPreview} alt="Preview Pas Foto" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  ) : (
-                    <>
-                      <Camera size={22} color="#64748B" />
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', marginTop: '0.3rem', textAlign: 'center', padding: '0 0.25rem' }}>
-                        Upload Pas Foto
-                      </span>
-                    </>
-                  )}
-                  <input type="file" accept="image/*" onChange={handlePickFormPhoto} style={{ display: 'none' }} />
-                </label>
-                {mPhotoInfo && (
-                  <span style={{ fontSize: '0.65rem', color: '#047857', textAlign: 'center', fontWeight: 600 }}>
-                    {mPhotoInfo}
-                  </span>
-                )}
-              </div>
-
-              {/* Fields */}
-              <div style={{ flex: 1, minWidth: '220px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    Nama Lengkap *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama lengkap siswa"
-                    value={mFullName}
-                    onChange={(e) => setMFullName(e.target.value)}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    Tempat, Tanggal Lahir (TTL)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Contoh: Kudus, 12 Mei 2008"
-                    value={mTtl}
-                    onChange={(e) => setMTtl(e.target.value)}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    NISN / NIS
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Opsional"
-                    value={mNisn}
-                    onChange={(e) => setMNisn(e.target.value)}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    Peran Default
-                  </label>
-                  <select
-                    value={mRole}
-                    onChange={(e) => setMRole(e.target.value)}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.84rem', backgroundColor: '#FFFFFF', boxSizing: 'border-box' }}
-                  >
-                    {ROLE_OPTIONS.map((r) => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={resetMemberForm}
-                style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#FFFFFF', color: '#475569', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="pub-btn-coral"
-                style={{ padding: '0.5rem 1.05rem', fontSize: '0.8rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}
-              >
-                <Plus size={14} />
-                <span>{editingClientKey ? 'Perbarui di Daftar' : 'Tambahkan ke Daftar'}</span>
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Daftar Kartu Anggota */}
-        {members.length === 0 ? (
-          <div style={{ padding: '2.5rem 1.25rem', textAlign: 'center', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px dashed #CBD5E1', color: '#64748B' }}>
-            <Sparkles size={26} color="var(--pub-coral)" style={{ marginBottom: '0.5rem' }} />
-            <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.92rem' }}>Bank Anggota Masih Kosong</div>
-            <p style={{ fontSize: '0.8rem', margin: '0.3rem auto 0.9rem auto', maxWidth: '460px' }}>
-              Tambahkan seluruh anggota pasukan, Danton, Pembina, Official, maupun Pelatih beserta pas fotonya di sini, lalu simpan semuanya sekaligus di akhir.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => setShowAddForm(true)}
-              className="pub-btn-coral"
-              style={{ padding: '0.55rem 1.1rem', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+              onClick={handleAddSlot}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.55rem 1rem',
+                borderRadius: '10px',
+                border: 'none',
+                backgroundColor: 'var(--pub-navy)',
+                color: '#FFFFFF',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
-              + Tambah Anggota Pertama
+              <Plus size={16} />
+              <span>Tambah Kolom</span>
             </button>
           </div>
+        </div>
+
+        {/* Daftar Kartu Kolom Anggota */}
+        {members.length === 0 ? (
+          <div style={{ padding: '2.5rem 1.25rem', textAlign: 'center', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px dashed #CBD5E1', color: '#64748B' }}>
+            <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.92rem' }}>Belum Ada Kolom Anggota</div>
+            <p style={{ fontSize: '0.8rem', margin: '0.3rem auto 0.9rem auto', maxWidth: '460px' }}>
+              Klik tombol di bawah untuk memunculkan 16 kolom siap isi atau tambahkan satu per satu sesuai kebutuhan pasukan Anda.
+            </p>
+            <div style={{ display: 'inline-flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                type="button"
+                onClick={handleAdd16Slots}
+                className="pub-btn-coral"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.55rem 1.1rem', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+              >
+                <RotateCcw size={14} /> Buat 16 Kolom Siap Isi
+              </button>
+              <button
+                type="button"
+                onClick={handleAddSlot}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.55rem 1.1rem',
+                  borderRadius: '9px',
+                  border: '1px solid #CBD5E1',
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Plus size={14} /> Tambah 1 Kolom
+              </button>
+            </div>
+          </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.9rem' }}>
-            {members.map((member) => {
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '0.95rem' }}>
+            {members.map((member, index) => {
               const roleStyle = getRoleStyle(member.defaultRole);
-              const hasPendingEdit = Boolean(member.isNew || member.isDirty || member.photoFile);
+              const filled = hasSlotContent(member);
+              const isPendingEdit = member.isNew ? filled : Boolean(member.isDirty || member.photoFile);
+              const isFocused = focusedClientKey === member.clientKey;
+
               return (
                 <div
                   key={member.clientKey}
                   style={{
                     backgroundColor: '#FFFFFF',
-                    borderRadius: '12px',
-                    border: hasPendingEdit ? '1.5px solid #F59E0B' : '1px solid #E2E8F0',
-                    padding: '0.85rem',
+                    borderRadius: '14px',
+                    border: isFocused
+                      ? '1.5px solid #0F172A'
+                      : isPendingEdit
+                      ? '1.5px solid #F59E0B'
+                      : '1px solid #E2E8F0',
+                    boxShadow: isFocused ? '0 8px 20px rgba(15, 23, 42, 0.08)' : 'none',
+                    padding: '0.9rem',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.6rem',
+                    gap: '0.65rem',
+                    transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
+                  {/* Top Bar Nomor Kolom & Status */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        fontFamily: 'var(--font-mono)',
+                        color: '#475569',
+                      }}
+                    >
+                      KOLOM #{String(index + 1).padStart(2, '0')}
+                    </span>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      {isPendingEdit ? (
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            color: '#B45309',
+                            backgroundColor: '#FEF3C7',
+                            border: '1px solid #FDE68A',
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '9999px',
+                          }}
+                        >
+                          Belum Disimpan
+                        </span>
+                      ) : !member.isNew ? (
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            color: '#047857',
+                            backgroundColor: '#ECFDF5',
+                            border: '1px solid #A7F3D0',
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '9999px',
+                          }}
+                        >
+                          Tersimpan
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            color: '#94A3B8',
+                            backgroundColor: '#F8FAFC',
+                            border: '1px solid #E2E8F0',
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '9999px',
+                          }}
+                        >
+                          Kosong
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Body Wireframe: Pas Foto (Kiri) + Dropdown & 3 Field (Kanan) */}
+                  <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'stretch' }}>
                     {/* Pas Foto 3:4 */}
                     <div
                       onClick={() => !savingAll && quickPhotoInputRefs.current[member.clientKey]?.click()}
                       title="Klik untuk unggah / ganti pas foto"
                       style={{
-                        width: '62px',
-                        height: '80px',
-                        borderRadius: '8px',
+                        width: '100px',
+                        minHeight: '134px',
+                        borderRadius: '10px',
                         backgroundColor: '#F1F5F9',
                         border: member.photoUrl ? '1px solid #CBD5E1' : '1.5px dashed #94A3B8',
                         overflow: 'hidden',
@@ -726,16 +676,22 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        cursor: 'pointer',
+                        cursor: savingAll ? 'wait' : 'pointer',
                         position: 'relative',
                       }}
                     >
                       {member.photoUrl ? (
-                        <img src={member.photoUrl} alt={member.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img
+                          src={member.photoUrl}
+                          alt={member.fullName || `Pas foto ${index + 1}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
                       ) : (
                         <>
-                          <User size={20} color="#94A3B8" />
-                          <span style={{ fontSize: '0.58rem', color: '#64748B', fontWeight: 700, marginTop: '0.15rem' }}>Foto</span>
+                          <Camera size={22} color="#64748B" />
+                          <span style={{ fontSize: '0.66rem', color: '#64748B', fontWeight: 700, marginTop: '0.28rem', textAlign: 'center', padding: '0 0.25rem' }}>
+                            Pas Foto
+                          </span>
                         </>
                       )}
                       <input
@@ -753,52 +709,99 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                       />
                     </div>
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            backgroundColor: roleStyle.bg,
-                            color: roleStyle.color,
-                            border: `1px solid ${roleStyle.border}`,
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '9999px',
-                            fontSize: '0.64rem',
-                            fontWeight: 800,
-                          }}
-                        >
-                          {roleStyle.label}
-                        </span>
-                        {hasPendingEdit && (
-                          <span
-                            style={{
-                              fontSize: '0.58rem',
-                              fontWeight: 800,
-                              color: '#B45309',
-                              backgroundColor: '#FEF3C7',
-                              padding: '0.08rem 0.38rem',
-                              borderRadius: '9999px',
-                            }}
-                          >
-                            Draft
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0F172A', wordBreak: 'break-word', lineHeight: 1.25 }}>
-                        {member.fullName}
-                      </div>
-                      {member.ttl && (
-                        <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.2rem' }}>{member.ttl}</div>
-                      )}
-                      {member.nisn && (
-                        <div style={{ fontSize: '0.68rem', color: '#94A3B8', fontFamily: 'var(--font-mono)' }}>
-                          NISN: {member.nisn}
-                        </div>
-                      )}
+                    {/* Kanan: Dropdown Jenis di atas + Field Nama, TTL, NISN */}
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem', justifyContent: 'space-between' }}>
+                      <select
+                        aria-label={`Jenis peran kolom ${index + 1}`}
+                        value={member.defaultRole || 'PASUKAN'}
+                        onFocus={() => setFocusedClientKey(member.clientKey)}
+                        onChange={(e) => handleFieldChange(member.clientKey, 'defaultRole', e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '0.38rem 0.6rem',
+                          borderRadius: '8px',
+                          border: `1px solid ${roleStyle.border}`,
+                          backgroundColor: roleStyle.bg,
+                          color: roleStyle.color,
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        {ROLE_OPTIONS.map((r) => (
+                          <option key={r.value} value={r.value} style={{ color: '#0F172A', backgroundColor: '#FFFFFF' }}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        ref={(el) => {
+                          nameInputRefs.current[member.clientKey] = el;
+                        }}
+                        type="text"
+                        aria-label={`Nama lengkap kolom ${index + 1}`}
+                        placeholder="Nama Lengkap *"
+                        value={member.fullName}
+                        onFocus={() => setFocusedClientKey(member.clientKey)}
+                        onChange={(e) => handleFieldChange(member.clientKey, 'fullName', e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '0.44rem 0.65rem',
+                          borderRadius: '8px',
+                          border: '1px solid #CBD5E1',
+                          backgroundColor: '#F8FAFC',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          color: '#0F172A',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+
+                      <input
+                        type="text"
+                        aria-label={`TTL kolom ${index + 1}`}
+                        placeholder="TTL (cth: Kudus, 12 Mei 2008)"
+                        value={member.ttl}
+                        onFocus={() => setFocusedClientKey(member.clientKey)}
+                        onChange={(e) => handleFieldChange(member.clientKey, 'ttl', e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '0.42rem 0.65rem',
+                          borderRadius: '8px',
+                          border: '1px solid #CBD5E1',
+                          backgroundColor: '#F8FAFC',
+                          fontSize: '0.78rem',
+                          color: '#334155',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+
+                      <input
+                        type="text"
+                        aria-label={`NISN kolom ${index + 1}`}
+                        placeholder="NISN / NIS"
+                        value={member.nisn}
+                        onFocus={() => setFocusedClientKey(member.clientKey)}
+                        onChange={(e) => handleFieldChange(member.clientKey, 'nisn', e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '0.42rem 0.65rem',
+                          borderRadius: '8px',
+                          border: '1px solid #CBD5E1',
+                          backgroundColor: '#F8FAFC',
+                          fontSize: '0.78rem',
+                          fontFamily: 'var(--font-mono)',
+                          color: '#334155',
+                          boxSizing: 'border-box',
+                        }}
+                      />
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid #F1F5F9' }}>
+                  {/* Footer Aksi Kartu: Foto, Edit, Sampah */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', paddingTop: '0.48rem', borderTop: '1px solid #F1F5F9' }}>
                     <button
                       type="button"
                       onClick={() => quickPhotoInputRefs.current[member.clientKey]?.click()}
@@ -806,12 +809,12 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.25rem',
-                        padding: '0.28rem 0.5rem',
-                        borderRadius: '6px',
+                        padding: '0.3rem 0.58rem',
+                        borderRadius: '7px',
                         border: '1px solid #E2E8F0',
                         backgroundColor: '#F8FAFC',
                         color: '#334155',
-                        fontSize: '0.68rem',
+                        fontSize: '0.7rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -821,17 +824,17 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleStartEdit(member)}
+                      onClick={() => handleFocusEdit(member)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.25rem',
-                        padding: '0.28rem 0.5rem',
-                        borderRadius: '6px',
-                        border: '1px solid #E2E8F0',
-                        backgroundColor: '#F8FAFC',
-                        color: '#334155',
-                        fontSize: '0.68rem',
+                        padding: '0.3rem 0.58rem',
+                        borderRadius: '7px',
+                        border: isFocused ? '1px solid #0F172A' : '1px solid #E2E8F0',
+                        backgroundColor: isFocused ? '#0F172A' : '#F8FAFC',
+                        color: isFocused ? '#FFFFFF' : '#334155',
+                        fontSize: '0.7rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -841,18 +844,18 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteMember(member)}
+                      onClick={() => handleDeleteMember(member, index)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        padding: '0.28rem 0.45rem',
-                        borderRadius: '6px',
+                        padding: '0.3rem 0.5rem',
+                        borderRadius: '7px',
                         border: '1px solid #FECACA',
                         backgroundColor: '#FEF2F2',
                         color: '#DC2626',
                         cursor: 'pointer',
                       }}
-                      title="Hapus anggota"
+                      title="Hapus kolom anggota"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -879,36 +882,57 @@ export default function PesertaProfilKontingen({ profileData, onProfileUpdated }
           <div style={{ fontSize: '0.78rem', color: pendingChangesCount > 0 ? '#B45309' : 'var(--pub-muted)', fontWeight: pendingChangesCount > 0 ? 700 : 500 }}>
             {pendingChangesCount > 0
               ? `Terdapat ${pendingChangesCount} perubahan lokal belum disimpan ke server.`
-              : `Seluruh data (${members.length} anggota) sudah tersinkron dengan server.`}
+              : `Tercatat ${filledMembers.length} anggota terisi dari ${members.length} kolom.`}
           </div>
-          <button
-            type="button"
-            disabled={savingAll}
-            onClick={handleSaveAllBatch}
-            className="pub-btn-coral"
-            style={{
-              padding: '0.65rem 1.35rem',
-              fontSize: '0.86rem',
-              fontWeight: 800,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              cursor: savingAll ? 'wait' : 'pointer',
-              opacity: savingAll ? 0.7 : 1,
-            }}
-          >
-            {savingAll ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={16} />}
-            <span>
-              {savingAll
-                ? 'Mengunggah & Menyimpan Semua...'
-                : pendingChangesCount > 0
-                ? `Simpan Semua Perubahan (${pendingChangesCount})`
-                : 'Simpan Profil & Semua Anggota'}
-            </span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleAddSlot}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.62rem 1rem',
+                borderRadius: '10px',
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#FFFFFF',
+                color: '#0F172A',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={15} />
+              <span>Tambah Kolom</span>
+            </button>
+            <button
+              type="button"
+              disabled={savingAll}
+              onClick={handleSaveAllBatch}
+              className="pub-btn-coral"
+              style={{
+                padding: '0.65rem 1.35rem',
+                fontSize: '0.86rem',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                cursor: savingAll ? 'wait' : 'pointer',
+                opacity: savingAll ? 0.7 : 1,
+              }}
+            >
+              {savingAll ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={16} />}
+              <span>
+                {savingAll
+                  ? 'Mengunggah & Menyimpan Semua...'
+                  : pendingChangesCount > 0
+                  ? `Simpan Semua Perubahan (${pendingChangesCount})`
+                  : 'Simpan Profil & Semua Anggota'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
-

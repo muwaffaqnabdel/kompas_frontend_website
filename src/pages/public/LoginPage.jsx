@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Eye, EyeOff, KeyRound, Mail, ChevronDown, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Mail, Loader2 } from 'lucide-react';
 import JudgeEventSelector from '../../components/common/JudgeEventSelector';
 
 export default function LoginPage() {
@@ -10,7 +10,6 @@ export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [loginMode, setLoginMode] = useState('email'); // 'email' | 'juri_pin'
   const [showPassword, setShowPassword] = useState(false);
-  const [showQuickAccess, setShowQuickAccess] = useState(false);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -68,20 +67,6 @@ export default function LoginPage() {
       } else {
         await login(formData.email, formData.password);
       }
-      navigate('/dashboard');
-    } catch (err) {
-      setLocalError(err.message || 'Gagal autentikasi.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (email, password = 'password123') => {
-    setLocalError('');
-    setFormData((prev) => ({ ...prev, email, password }));
-    setLoading(true);
-    try {
-      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
       setLocalError(err.message || 'Gagal autentikasi.');
@@ -302,44 +287,6 @@ export default function LoginPage() {
               </>
             )}
           </form>
-
-          {/* Discreet Collapsible Quick Login (tetap dipertahankan untuk kemudahan pengujian) */}
-          {!isRegister && (
-            <div style={{ marginTop: '1.15rem', textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setShowQuickAccess((v) => !v)}
-                className="login-quick-toggle"
-              >
-                <span>Akses Cepat Role (Pengujian)</span>
-                <ChevronDown
-                  size={14}
-                  style={{
-                    transform: showQuickAccess ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.25s ease',
-                  }}
-                />
-              </button>
-
-              {showQuickAccess && (
-                <div className="login-quick-drawer">
-                  <div className="login-quick-group-label">
-                    Akses Awal Simulasi
-                  </div>
-                  <div className="login-quick-grid-2">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickLogin('admin@kompas.id')}
-                      className="login-quick-btn"
-                      style={{ gridColumn: '1 / -1', fontWeight: 700 }}
-                    >
-                      Super Admin Pusat (admin@kompas.id)
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Camera, Clock, Award, Shield, CheckCircle2, RotateCcw, RefreshCw } from 'lucide-react';
+import { FileText, Camera, Clock, Award, Shield, CheckCircle2, RefreshCw } from 'lucide-react';
 
 const POS_CONFIG = [
   {
@@ -50,9 +50,6 @@ export default function PanitiaDPHeader({
   onSelectEvent,
   eventName = 'Event Lomba',
   operatorName = 'Petugas Pos DP',
-  targetDpCapacity = 'AVAILABLE',
-  onToggleTargetCapacity,
-  onResetFlow,
   onRefresh,
   isRefreshing = false,
   lastSyncTime,
@@ -114,7 +111,6 @@ export default function PanitiaDPHeader({
 
   const currentPos = posList.find((p) => p.index === posIndex) || posList[0];
   const isStageActive = Boolean(currentPos?.isStagePos);
-  const isLastPos = posIndex >= posList.length;
 
   return (
     <div
@@ -272,27 +268,6 @@ export default function PanitiaDPHeader({
               </span>
             )}
           </div>
-
-          {onResetFlow && (
-            <button
-              type="button"
-              onClick={onResetFlow}
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '0.38rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--pub-line)',
-                backgroundColor: 'var(--pub-canvas)',
-                color: 'var(--pub-ink)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-              title="Reset seluruh pos ke kondisi steril untuk mulai uji coba baru"
-            >
-              Reset Alur
-            </button>
-          )}
         </div>
       </div>
 
@@ -343,32 +318,6 @@ export default function PanitiaDPHeader({
             <span style={{ color: 'var(--pub-ink)', fontWeight: 600 }}>{currentPos.desc}</span>
           </p>
         </div>
-
-        {/* Kontrol Simulasi Atomic Lock Pos Berikutnya */}
-        {!isLastPos && !isStageActive && (
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Simulasi Status {currentPos.targetName}
-            </div>
-            <button
-              type="button"
-              onClick={onToggleTargetCapacity}
-              className="pub-btn-outline"
-              style={{
-                fontSize: '0.75rem',
-                padding: '0.4rem 0.85rem',
-                marginTop: '0.35rem',
-                color: targetDpCapacity === 'AVAILABLE' ? 'var(--pub-teal)' : 'var(--pub-coral)',
-                borderColor: targetDpCapacity === 'AVAILABLE' ? 'var(--pub-teal)' : 'var(--pub-coral)',
-                fontWeight: 700,
-              }}
-            >
-              {targetDpCapacity === 'AVAILABLE'
-                ? `${currentPos.targetName} Kosong (Slot Tersedia)`
-                : `${currentPos.targetName} Penuh (Atomic Lock)`}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

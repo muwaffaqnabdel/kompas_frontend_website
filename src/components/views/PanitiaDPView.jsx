@@ -981,47 +981,6 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
   };
 
   // ==============================================================
-  // AKSI 4: RESET ALUR SIMULASI UNTUK UJI COBA ULANG
-  // ==============================================================
-  const handleResetFlow = async () => {
-    const myFlowSeq = ++flowMutationSeqRef.current;
-    flowInFlightCountRef.current += 1;
-    flowGraceUntilRef.current = Date.now() + 8000;
-
-    saveFlowState(getInitialFlowState());
-    try {
-      localStorage.removeItem('kompas_dp4_scoring_opened');
-      window.dispatchEvent(new Event('kompas_dp4_scoring_changed'));
-    } catch (e) {}
-
-    const task = moveQueueRef.current.then(async () => {
-      try {
-        await fetch('/api/dp/reset', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ eventId: selectedEventId }),
-        });
-      } catch (err) {
-        console.warn('Failed resetting DP flow on backend:', err);
-      } finally {
-        flowInFlightCountRef.current = Math.max(0, flowInFlightCountRef.current - 1);
-        if (flowInFlightCountRef.current === 0 && myFlowSeq === flowMutationSeqRef.current) {
-          flowGraceUntilRef.current = Date.now() + 800;
-        }
-      }
-    });
-    moveQueueRef.current = task.catch(() => {});
-    await task;
-
-    setDpStatus('IN_PROGRESS');
-    setNotification({
-      type: 'success',
-      msg: `✓ Alur ${eventName} berhasil direset di server! Seluruh pos kini steril dan siap digunakan kembali dari awal Pos 01.`,
-    });
-  };
-
-  // ==============================================================
   // JIKA SEDANG DI TAB: RIWAYAT TRANSISI
   // ==============================================================
   if (activeTab === 'logs') {
@@ -1057,9 +1016,6 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         onSelectEvent={(eId) => setSelectedEventId(eId)}
         eventName={eventName}
         operatorName={operatorName}
-        targetDpCapacity={targetDpCapacity}
-        onToggleTargetCapacity={() => setTargetDpCapacity(targetDpCapacity === 'AVAILABLE' ? 'FULL' : 'AVAILABLE')}
-        onResetFlow={handleResetFlow}
         onRefresh={() => handleRefreshData(true)}
         isRefreshing={isRefreshing}
         lastSyncTime={lastSyncTime}

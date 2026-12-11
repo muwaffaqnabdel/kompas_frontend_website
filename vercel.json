@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://kompas-backend-website.vercel.app/api/:path*"
+    },
+    {
+      "source": "/((?!api/|assets/|sw\\.js|manifest\\.json|favicon\\.svg|icons\\.svg|kompas-.*\\.png|offline\\.html).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

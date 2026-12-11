@@ -77,20 +77,6 @@ export default function AuthModal({ isOpen, onClose }) {
     }
   };
 
-  const handleQuickLogin = async (email, password = 'password123') => {
-    setLocalError('');
-    setFormData((prev) => ({ ...prev, email, password }));
-    setLoading(true);
-    try {
-      await login(email, password);
-      onClose();
-    } catch (err) {
-      setLocalError(err.message || 'Terjadi kesalahan autentikasi.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div
       style={{
@@ -344,23 +330,6 @@ export default function AuthModal({ isOpen, onClose }) {
             </>
           )}
         </form>
-
-        {/* Quick Demo Preset Credentials */}
-        {!isRegister && (
-          <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--muted-slate)', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
-              Akses Awal Simulasi (Password: password123)
-            </div>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('admin@kompas.id')}
-              className="btn btn-secondary"
-              style={{ width: '100%', fontSize: '0.75rem', padding: '0.4rem 0.6rem', fontWeight: 700 }}
-            >
-              👑 Super Admin Pusat (admin@kompas.id)
-            </button>
-          </div>
-        )}
 
         <div style={{ textAlign: 'center', marginTop: '1rem', fontSize: '0.8125rem' }}>
           <button

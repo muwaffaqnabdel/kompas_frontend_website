@@ -24,8 +24,6 @@ export default function PesertaLiveDPTracker({
   pushBusy = false,
   pushFeedback = null,
   onRequestNotificationPermission,
-  onSimulatePopup,
-  onSimulateTopPush,
 }) {
   const performanceTimer = dpStatus?.performanceTimer || null;
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
@@ -549,87 +547,6 @@ export default function PesertaLiveDPTracker({
                 )}
               </div>
             )}
-          </div>
-        )}
-
-        {/* Baris Simulasi Notifikasi */}
-        {(onSimulatePopup || onSimulateTopPush) && (
-          <div
-            style={{
-              marginTop: '0.95rem',
-              paddingTop: '0.85rem',
-              borderTop: '1px dashed var(--pub-line)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.6rem',
-            }}
-          >
-            <span style={{ fontSize: '0.74rem', color: 'var(--pub-muted)', fontWeight: 600 }}>
-              Uji Tampilan Notifikasi:
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              {onSimulatePopup && (
-                <button
-                  type="button"
-                  onClick={onSimulatePopup}
-                  style={{
-                    padding: '0.35rem 0.7rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--pub-line)',
-                    backgroundColor: 'var(--pub-canvas)',
-                    color: 'var(--pub-ink)',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Simulasi Pop-up (Dalam Web)
-                </button>
-              )}
-              {onSimulateTopPush && (
-                <>
-                  <button
-                    type="button"
-                    disabled={pushBusy}
-                    onClick={() => onSimulateTopPush(0)}
-                    style={{
-                      padding: '0.35rem 0.7rem',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(201, 75, 60, 0.35)',
-                      backgroundColor: 'rgba(201, 75, 60, 0.06)',
-                      color: '#C94B3C',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: pushBusy ? 'wait' : 'pointer',
-                      opacity: pushBusy ? 0.7 : 1,
-                    }}
-                  >
-                    Simulasi Notif Atas HP
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pushBusy}
-                    onClick={() => onSimulateTopPush(5)}
-                    style={{
-                      padding: '0.35rem 0.7rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--pub-line)',
-                      backgroundColor: 'var(--pub-surface)',
-                      color: 'var(--pub-muted)',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: pushBusy ? 'wait' : 'pointer',
-                      opacity: pushBusy ? 0.7 : 1,
-                    }}
-                    title="Kirim notifikasi push 5 detik kemudian agar Anda bisa keluar browser / mematikan layar terlebih dahulu"
-                  >
-                    Tes 5 Detik (Tutup/Kunci Layar)
-                  </button>
-                </>
-              )}
-            </div>
           </div>
         )}
 

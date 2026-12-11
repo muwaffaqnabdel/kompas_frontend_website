@@ -2025,9 +2025,6 @@ export default function HomePage() {
               <Link to="/untuk-penyelenggara" className="kmp-cta-primary">
                 Ajukan Event
               </Link>
-              <a href="#alur" className="kmp-cta-secondary">
-                Coba Simulasi
-              </a>
             </div>
           </div>
         </div>

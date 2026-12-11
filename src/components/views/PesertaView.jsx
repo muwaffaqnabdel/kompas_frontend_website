@@ -254,87 +254,6 @@ function triggerPhoneVibration(pattern) {
       return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
     }, [activeRegistration?.teamName, activeRegistration?.schoolName, activeRegistration?.eventName, activeRegistration?.queueNumber]);
 
-    const handleSimulatePopup = useCallback(() => {
-      triggerPhoneVibration([280, 120, 280, 120, 320]);
-      setDp1CallModal({
-        callEventKey: `sim-popup-${Date.now()}`,
-        teamName: activeRegistration?.teamName || 'TIM CONTOH PASUKAN',
-        schoolName: activeRegistration?.schoolName || profileData?.profile?.schoolName || 'Kontingen Peserta',
-        eventName: activeRegistration?.eventName || 'Simulasi Lomba KOMPAS',
-        queueNumber: activeRegistration?.queueNumber ?? 1,
-        enteredAt: new Date().toISOString(),
-        isSimulation: true,
-      });
-    }, [activeRegistration, profileData]);
-
-    const handleSimulateTopPush = useCallback(
-      async (delaySeconds = 0) => {
-        setPushBusy(true);
-        setPushFeedback(null);
-        try {
-          // Pastikan Web Push aktif terlebih dahulu
-          if (!pushSubscribed) {
-            const subRes = await subscribeDeviceToWebPush({ requestPermission: true });
-            if (subRes.permission) setNotificationPermission(subRes.permission);
-            if (!subRes.ok) {
-              // Fallback local Notification jika izin granted tetapi SW/VAPID tidak tersedia
-              if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && delaySeconds === 0) {
-                sendNativeTopNotification(
-                  `[Simulasi] Panggilan Masuk Pos DP 1 — ${activeRegistration?.teamName || 'Tim Anda'}`,
-                  'Segera menuju Pos DP 1 (Pengecekan Dokumen) bersama danton & berkas fisik.',
-                  `sim-local-${Date.now()}`,
-                  { forceShow: true }
-                );
-                setPushFeedback({
-                  type: 'info',
-                  text: 'Notifikasi browser lokal ditampilkan. Untuk push saat layar mati, pastikan akses via HTTPS/localhost.',
-                });
-              } else {
-                setPushFeedback({
-                  type: subRes.reason === 'INSECURE_CONTEXT' ? 'info' : 'error',
-                  text: subRes.message,
-                });
-              }
-              return;
-            }
-            setPushSubscribed(true);
-          }
-
-          const res = await fetch('/api/peserta/push/test', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({
-              teamName: activeRegistration?.teamName || 'Tim Anda',
-              schoolName: activeRegistration?.schoolName || '',
-              delaySeconds,
-              forceShow: true,
-            }),
-          });
-          const json = await res.json();
-          if (res.ok && json.success) {
-            setPushFeedback({
-              type: 'success',
-              text: json.message,
-            });
-          } else {
-            setPushFeedback({
-              type: 'error',
-              text: json.message || 'Simulasi notifikasi atas HP gagal dikirim.',
-            });
-          }
-        } catch (err) {
-          setPushFeedback({
-            type: 'error',
-            text: err?.message || 'Gagal menghubungi server Web Push.',
-          });
-        } finally {
-          setPushBusy(false);
-        }
-      },
-      [pushSubscribed, activeRegistration]
-    );
-
     const showSubtleToast = useCallback((title, detail) => {
       setDpToast({ title, detail });
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -919,8 +838,6 @@ function triggerPhoneVibration(pattern) {
             pushBusy={pushBusy}
             pushFeedback={pushFeedback}
             onRequestNotificationPermission={handleRequestNotificationPermission}
-            onSimulatePopup={handleSimulatePopup}
-            onSimulateTopPush={handleSimulateTopPush}
           />
 
           {/* 4. Timeline Perjalanan Lomba Dinamis dari Admin Panitia */}

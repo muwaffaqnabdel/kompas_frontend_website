@@ -1,14 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   GitCommit,
-  CheckCircle2,
   Clock,
   Users,
   Shield,
   ArrowDown,
   Activity,
-  Play,
-  RotateCcw,
   AlertTriangle,
   UserCheck,
   ChevronRight,
@@ -39,10 +36,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
 
   const [dpData, setDpData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [simulationToast, setSimulationToast] = useState(null);
   const [isConnectedLive, setIsConnectedLive] = useState(true);
-  const [isAdvancing, setIsAdvancing] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
 
   // Fungsi Fetch Status Pos DP nyata dari Backend DB
   const fetchDPStatus = async (isSilent = false) => {
@@ -92,64 +86,6 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
       window.removeEventListener('storage', handleExternalMove);
     };
   }, [eventId]);
-
-  const showToast = (msg) => {
-    setSimulationToast(msg);
-    setTimeout(() => setSimulationToast(null), 3500);
-  };
-
-  // Simulasi Majukan Pasukan 1 Langkah (Langsung ke DB)
-  const handleSimulateAdvance = async () => {
-    setIsAdvancing(true);
-    try {
-      const res = await fetch('/api/dp/move', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          eventId,
-          participantId: 'SIMULATE_NEXT',
-          operatorName: 'Admin Panitia (Simulasi Maju)',
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showToast(data.message || 'Pasukan bergerak maju ke pos berikutnya.');
-        await fetchDPStatus(true);
-        window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
-      } else {
-        showToast(data.message || 'Gagal memajukan alur pos DP.');
-      }
-    } catch (e) {
-      showToast('Gagal terhubung ke server untuk memperbarui pos DP.');
-    } finally {
-      setIsAdvancing(false);
-    }
-  };
-
-  const handleResetSimulation = async () => {
-    setIsResetting(true);
-    try {
-      const res = await fetch('/api/dp/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ eventId }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showToast('Alur seluruh pos DP berhasil direset ke kondisi steril.');
-        await fetchDPStatus(true);
-        window.dispatchEvent(new CustomEvent('kompas_dp_moved'));
-      } else {
-        showToast(data.message || 'Gagal mereset alur pos DP.');
-      }
-    } catch (e) {
-      showToast('Gagal terhubung ke server saat mereset alur DP.');
-    } finally {
-      setIsResetting(false);
-    }
-  };
 
   if (loading && dpData.length === 0) {
     return <TableSkeleton rows={4} showKpis={false} />;
@@ -263,73 +199,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
             Pantau pergerakan nama sekolah dan tim yang sedang berada di setiap pos persiapan secara berurutan (banjar), lengkap dengan kapasitas atomic lock dan antrean peleton.
           </p>
         </div>
-
-        {/* Demo Controls: Simulasi Majukan Tim */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={handleResetSimulation}
-            disabled={isResetting || isAdvancing}
-            className="pub-btn-outline"
-            style={{
-              fontSize: '0.775rem',
-              padding: '0.45rem 0.85rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              fontWeight: 600,
-              opacity: isResetting ? 0.7 : 1,
-            }}
-            title="Kembalikan posisi simulasi pasukan ke awal"
-          >
-            <RotateCcw size={13} className={isResetting ? 'animate-spin' : ''} />
-            <span>{isResetting ? 'Mereset...' : 'Reset Pos'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSimulateAdvance}
-            disabled={isAdvancing || isResetting}
-            className="pub-btn-coral"
-            style={{
-              fontSize: '0.775rem',
-              padding: '0.45rem 1rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 700,
-              boxShadow: '0 2px 4px rgba(201, 75, 60, 0.2)',
-              opacity: isAdvancing ? 0.7 : 1,
-            }}
-            title="Simulasikan tim maju ke pos berikutnya"
-          >
-            <Play size={13} fill="currentColor" />
-            <span>{isAdvancing ? 'Memajukan Tim...' : 'Simulasikan Pasukan Maju Pos'}</span>
-          </button>
-        </div>
       </div>
-
-      {/* Toast Feedback */}
-      {simulationToast && (
-        <div
-          style={{
-            backgroundColor: 'var(--emerald-light)',
-            color: 'var(--emerald-text)',
-            border: '1px solid var(--emerald)',
-            borderRadius: '8px',
-            padding: '0.75rem 1rem',
-            fontSize: '0.825rem',
-            fontWeight: 600,
-            marginBottom: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-          }}
-        >
-          <CheckCircle2 size={16} />
-          <span>{simulationToast}</span>
-        </div>
-      )}
 
       {/* ======================================================== */}
       {/* TAMPILAN BERBANJAR (VERTIKAL: POS 1 -> POS 2 -> POS 3 -> POS 4) */}

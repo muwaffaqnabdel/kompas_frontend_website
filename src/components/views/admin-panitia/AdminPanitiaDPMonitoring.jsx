@@ -115,24 +115,25 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
           paddingBottom: '1.15rem',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.35rem' }}>
+        <div style={{ width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
             <span
               style={{
                 backgroundColor: 'var(--pub-teal-light)',
                 color: 'var(--pub-teal)',
-                padding: '0.2rem 0.65rem',
+                padding: '0.2rem 0.55rem',
                 borderRadius: '6px',
-                fontSize: '0.725rem',
+                fontSize: '0.68rem',
                 fontWeight: 700,
-                letterSpacing: '0.04em',
+                letterSpacing: '0.03em',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.4rem',
+                gap: '0.35rem',
+                whiteSpace: 'nowrap',
               }}
             >
-              <Activity size={13} />
-              LIVE MONITORING HARI H
+              <Activity size={12} />
+              LIVE HARI H
             </span>
             {isConnectedLive ? (
               <span
@@ -142,11 +143,13 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                   border: '1px solid #A7F3D0',
                   padding: '0.2rem 0.55rem',
                   borderRadius: '6px',
-                  fontSize: '0.7rem',
+                  fontSize: '0.68rem',
                   fontWeight: 700,
+                  letterSpacing: '0.02em',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <span
@@ -158,7 +161,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                     boxShadow: '0 0 6px #10B981',
                   }}
                 />
-                SYNC LIVE OPERATOR DP
+                SYNC LIVE DP
               </span>
             ) : (
               <span
@@ -168,35 +171,37 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                   border: '1px solid #CBD5E1',
                   padding: '0.2rem 0.55rem',
                   borderRadius: '6px',
-                  fontSize: '0.7rem',
+                  fontSize: '0.68rem',
                   fontWeight: 600,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 MODE LOKAL
               </span>
             )}
-            <span style={{ fontSize: '0.8rem', color: 'var(--muted-slate)' }}>
-              Format Banjar Operasional (Pos 01 &rarr; Pos 0{Math.max(1, dpData.length)})
+            <span style={{ fontSize: '0.76rem', color: 'var(--muted-slate)', fontWeight: 600 }}>
+              Pos 01 &rarr; Pos 0{Math.max(1, dpData.length)}
             </span>
           </div>
 
           <h3
             style={{
               fontFamily: 'var(--font-heading)',
-              fontSize: '1.25rem',
+              fontSize: '1.18rem',
               fontWeight: 800,
               letterSpacing: '-0.015em',
               color: 'var(--pub-ink)',
               margin: '0 0 0.25rem 0',
+              lineHeight: 1.25,
             }}
           >
-            Monitoring Alur Pos DP (Decision Points) Hari H
+            Monitoring Lapangan Pos DP
           </h3>
-          <p style={{ fontSize: '0.825rem', color: 'var(--pub-muted)', margin: 0, maxWidth: '720px' }}>
-            Pantau pergerakan nama sekolah dan tim yang sedang berada di setiap pos persiapan secara berurutan (banjar), lengkap dengan kapasitas atomic lock dan antrean peleton.
+          <p style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', margin: 0, lineHeight: 1.45 }}>
+            Pantau posisi tim aktif dan antrean di tiap Pos DP secara real-time.
           </p>
         </div>
       </div>
@@ -266,10 +271,10 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                       <Icon size={18} />
                     </div>
 
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div
                         style={{
-                          fontSize: '0.7rem',
+                          fontSize: '0.68rem',
                           fontWeight: 800,
                           color: 'var(--pub-coral)',
                           letterSpacing: '0.08em',
@@ -281,7 +286,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                       <h4
                         style={{
                           fontFamily: 'var(--font-heading)',
-                          fontSize: '0.975rem',
+                          fontSize: '0.95rem',
                           fontWeight: 800,
                           color: 'var(--pub-ink)',
                           margin: 0,
@@ -293,43 +298,32 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                     </div>
                   </div>
 
-                  <p
-                    style={{
-                      fontSize: '0.75rem',
-                      color: 'var(--pub-muted)',
-                      margin: '0.35rem 0 0.65rem 0',
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    {dp.shortDesc}
-                  </p>
-
                   {/* Operator & Kapasitas Proteksi */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.725rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.73rem', marginTop: '0.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--slate-text)' }}>
-                      <UserCheck size={13} style={{ color: 'var(--pub-coral)' }} />
+                      <UserCheck size={13} style={{ color: 'var(--pub-coral)', flexShrink: 0 }} />
                       <span>{dp.operator}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--pub-muted)' }}>
-                      <Shield size={13} style={{ color: 'var(--emerald)' }} />
-                      <span>Kapasitas Proteksi: <strong>Maks. 1 Tim</strong></span>
+                      <Shield size={13} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
+                      <span>Maks. <strong>1 Tim / Pos</strong></span>
                     </div>
                   </div>
                 </div>
 
-                {/* KOLOM 2: TIM YANG SEDANG AKTIF DI POS INI (NAMA SEKOLAH JELAS) */}
-                <div style={{ paddingRight: '1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                {/* KOLOM 2: TIM YANG SEDANG AKTIF DI POS INI */}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
                     <span
                       style={{
-                        fontSize: '0.7rem',
+                        fontSize: '0.68rem',
                         fontWeight: 800,
                         textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
+                        letterSpacing: '0.05em',
                         color: hasActiveTeam ? 'var(--pub-navy)' : 'var(--pub-muted)',
                       }}
                     >
-                      TIM AKTIF DI POS INI:
+                      TIM AKTIF:
                     </span>
 
                     <span
@@ -449,12 +443,12 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--emerald)' }}>
-                        ✓ Pos Kosong — Siap Menerima Pasukan Berikutnya
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--emerald)' }}>
+                        ✓ Pos Kosong — Siap Masuk
                       </div>
                       {dp.lastTeam && (
-                        <div style={{ fontSize: '0.725rem', color: 'var(--pub-muted)', marginTop: '0.25rem' }}>
-                          Terakhir diproses: <strong>{dp.lastTeam.school} (No. {dp.lastTeam.orderNumber})</strong> — {dp.lastTeam.time}
+                        <div style={{ fontSize: '0.71rem', color: 'var(--pub-muted)', marginTop: '0.25rem' }}>
+                          Terakhir: <strong>{dp.lastTeam.school} (#{dp.lastTeam.orderNumber})</strong> · {dp.lastTeam.time}
                         </div>
                       )}
                     </div>
@@ -462,9 +456,9 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                 </div>
 
                 {/* KOLOM 3: ANTREAN MENUNGGU DI LUAR POS INI */}
-                <div style={{ borderLeft: '1px solid var(--pub-line)', paddingLeft: '1.25rem' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--pub-muted)', marginBottom: '0.45rem', letterSpacing: '0.06em' }}>
-                    ANTREAN PASUKAN ({queueTeamsList.length} TIM):
+                <div className="kompas-dp-monitor-col-queue" style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--pub-muted)', marginBottom: '0.45rem', letterSpacing: '0.05em' }}>
+                    ANTREAN ({queueTeamsList.length} TIM):
                   </div>
 
                   {queueTeamsList.length > 0 ? (
@@ -505,19 +499,19 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                       ))}
                     </div>
                   ) : (
-                    <div
-                      style={{
-                        padding: '0.65rem 0.75rem',
-                        backgroundColor: '#F8FAFC',
-                        borderRadius: '8px',
-                        border: '1px solid #E2E8F0',
-                        fontSize: '0.75rem',
-                        color: 'var(--pub-muted)',
-                        textAlign: 'center',
-                      }}
-                    >
-                      Tidak ada antrean menunggu
-                    </div>
+                      <div
+                        style={{
+                          padding: '0.65rem 0.75rem',
+                          backgroundColor: '#F8FAFC',
+                          borderRadius: '8px',
+                          border: '1px solid #E2E8F0',
+                          fontSize: '0.74rem',
+                          color: 'var(--pub-muted)',
+                          textAlign: 'center',
+                        }}
+                      >
+                        Tidak ada antrean
+                      </div>
                   )}
                 </div>
               </div>
@@ -550,7 +544,7 @@ export default function AdminPanitiaDPMonitoring({ currentEvent }) {
                     }}
                   >
                     <ArrowDown size={13} style={{ color: 'var(--pub-coral)' }} />
-                    <span>Lolos Verifikasi & Maju ke Pos Berikutnya</span>
+                    <span>Lanjut ke Pos Berikutnya</span>
                     <ArrowDown size={13} style={{ color: 'var(--pub-coral)' }} />
                   </div>
                 </div>

@@ -311,67 +311,40 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
         </div>
       )}
 
-      {/* Header Seksi & Tombol Tambah */}
+      {/* Header Seksi */}
       <div
+        className="kompas-mobile-pad"
         style={{
           backgroundColor: 'var(--pub-surface)',
           borderRadius: 'var(--pub-radius-card)',
-          padding: '1.5rem 1.75rem',
+          padding: '1.35rem 1.5rem',
           border: '1px solid var(--pub-line)',
           boxShadow: 'var(--pub-shadow-card)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <span
-              style={{
-                backgroundColor: 'rgba(201, 75, 60, 0.1)',
-                color: 'var(--pub-coral)',
-                padding: '0.2rem 0.6rem',
-                borderRadius: 'var(--pub-radius-pill)',
-                fontSize: '0.7rem',
-                fontWeight: 800,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}
-            >
-              Ketentuan Pendaftaran Lomba
-            </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>· Event ID: {eventId}</span>
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-            Konfigurasi Berkas Persyaratan Kontingen
-          </h2>
-          <p style={{ fontSize: '0.825rem', color: 'var(--pub-muted)', margin: '0.25rem 0 0 0', maxWidth: '680px', lineHeight: 1.5 }}>
-            Tentukan dokumen apa saja yang wajib maupun opsional diunggah oleh setiap kontingen pendaftar.
-            Dokumen yang diatur di sini akan otomatis tampil pada formulir unggah berkas portal peserta.
-          </p>
+        <div style={{ marginBottom: '0.35rem' }}>
+          <span
+            style={{
+              display: 'inline-block',
+              backgroundColor: 'rgba(201, 75, 60, 0.1)',
+              color: 'var(--pub-coral)',
+              padding: '0.2rem 0.65rem',
+              borderRadius: 'var(--pub-radius-pill)',
+              fontSize: '0.7rem',
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+            }}
+          >
+            Ketentuan Pendaftaran Lomba
+          </span>
         </div>
-
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="pub-btn-coral"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            fontSize: '0.85rem',
-            fontWeight: 800,
-            cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(201, 75, 60, 0.25)',
-          }}
-        >
-          <Plus size={16} />
-          <span>Tambah Dokumen Persyaratan</span>
-        </button>
+        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0, lineHeight: 1.3 }}>
+          Konfigurasi Berkas Persyaratan Kontingen
+        </h2>
+        <p style={{ fontSize: '0.82rem', color: 'var(--pub-muted)', margin: '0.3rem 0 0 0', lineHeight: 1.5 }}>
+          Atur dokumen wajib maupun opsional yang akan diunggah kontingen pada portal pendaftaran peserta.
+        </p>
       </div>
 
       {/* 3 Metric Card Ringkasan */}
@@ -501,27 +474,9 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
             <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
               Belum Ada Persyaratan Berkas
             </h3>
-            <p style={{ fontSize: '0.825rem', color: 'var(--pub-muted)', margin: '0.35rem 0 1.25rem 0' }}>
-              Silakan klik tombol di bawah untuk menentukan berkas apa saja yang wajib dikirimkan oleh peserta.
+            <p style={{ fontSize: '0.825rem', color: 'var(--pub-muted)', margin: '0.35rem 0 0 0' }}>
+              Klik tombol Tambah Dokumen di bagian bawah untuk menambahkan berkas persyaratan.
             </p>
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="pub-btn-coral"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.6rem 1.15rem',
-                borderRadius: '8px',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <Plus size={16} />
-              <span>Tambah Dokumen Pertama</span>
-            </button>
           </div>
         ) : (
           requirements.map((req, idx) => (
@@ -530,18 +485,18 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
               style={{
                 backgroundColor: 'var(--pub-surface)',
                 borderRadius: '12px',
-                padding: '1.25rem 1.5rem',
+                padding: '1.15rem 1.25rem',
                 border: '1px solid var(--pub-line)',
                 boxShadow: 'var(--pub-shadow-card)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
                 flexWrap: 'wrap',
-                gap: '1rem',
+                gap: '0.85rem',
                 transition: 'all 0.2s ease',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', flex: 1, minWidth: '280px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', flex: '1 1 210px', minWidth: 0 }}>
                 {/* Badge Nomor Urut */}
                 <div
                   style={{
@@ -701,6 +656,30 @@ export default function AdminPanitiaDocRequirements({ eventId = 'evt-lkbb-2026' 
             </div>
           ))
         )}
+      </div>
+
+      {/* Satu Tombol Tambah Dokumen di Bagian Paling Bawah */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          type="button"
+          onClick={handleOpenAdd}
+          className="pub-btn-coral"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.45rem',
+            padding: '0.68rem 1.35rem',
+            borderRadius: '9999px',
+            fontSize: '0.85rem',
+            fontWeight: 800,
+            cursor: 'pointer',
+            boxShadow: '0 4px 12px rgba(201, 75, 60, 0.22)',
+          }}
+        >
+          <Plus size={16} />
+          <span>Tambah Dokumen Persyaratan</span>
+        </button>
       </div>
 
       {/* ============================================================== */}

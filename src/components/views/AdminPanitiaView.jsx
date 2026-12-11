@@ -217,32 +217,20 @@ export default function AdminPanitiaView({ activeTab = 'dashboard', onSelectTab 
       {activeTab === 'dashboard' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Sub-Tab Navigation: Detail & Banner Lomba vs Timeline Tahapan Lomba */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              backgroundColor: 'var(--pub-surface)',
-              padding: '0.4rem',
-              borderRadius: '12px',
-              border: '1px solid var(--pub-line)',
-              width: 'fit-content',
-              boxShadow: 'var(--pub-shadow-card)',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="kompas-subtab-row">
             <button
               type="button"
               onClick={() => setDashboardSubTab('settings')}
               style={{
-                padding: '0.55rem 1.15rem',
+                padding: '0.52rem 1rem',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor: dashboardSubTab === 'settings' ? 'var(--pub-coral)' : 'transparent',
                 color: dashboardSubTab === 'settings' ? '#FFFFFF' : 'var(--pub-muted)',
-                fontSize: '0.825rem',
+                fontSize: '0.82rem',
                 fontWeight: 800,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease',
               }}
             >
@@ -253,14 +241,15 @@ export default function AdminPanitiaView({ activeTab = 'dashboard', onSelectTab 
               type="button"
               onClick={() => setDashboardSubTab('timeline')}
               style={{
-                padding: '0.55rem 1.15rem',
+                padding: '0.52rem 1rem',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor: dashboardSubTab === 'timeline' ? 'var(--pub-coral)' : 'transparent',
                 color: dashboardSubTab === 'timeline' ? '#FFFFFF' : 'var(--pub-muted)',
-                fontSize: '0.825rem',
+                fontSize: '0.82rem',
                 fontWeight: 800,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease',
               }}
             >
@@ -287,19 +276,7 @@ export default function AdminPanitiaView({ activeTab = 'dashboard', onSelectTab 
       {activeTab === 'participants' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Sub-Tab Navigation: Daftar Peserta vs Konfigurasi Berkas */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              backgroundColor: 'var(--pub-surface)',
-              padding: '0.4rem',
-              borderRadius: '12px',
-              border: '1px solid var(--pub-line)',
-              width: 'fit-content',
-              boxShadow: 'var(--pub-shadow-card)',
-            }}
-          >
+          <div className="kompas-subtab-row">
             <button
               type="button"
               onClick={() => setParticipantSubTab('list')}

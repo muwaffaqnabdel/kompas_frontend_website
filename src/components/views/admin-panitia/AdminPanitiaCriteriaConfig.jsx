@@ -832,27 +832,28 @@ export default function AdminPanitiaCriteriaConfig({
           gap: '1rem',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.35rem' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
             <span
               style={{
                 backgroundColor: scoringLocked ? 'var(--emerald-light)' : 'var(--amber-light)',
                 color: scoringLocked ? 'var(--emerald-text)' : 'var(--amber-text)',
                 padding: '0.2rem 0.55rem',
                 borderRadius: '6px',
-                fontSize: '0.725rem',
-                fontWeight: 600,
+                fontSize: '0.71rem',
+                fontWeight: 700,
                 letterSpacing: '0.02em',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
+                whiteSpace: 'nowrap',
               }}
             >
               {scoringLocked ? <Lock size={12} /> : <Unlock size={12} />}
-              {scoringLocked ? 'KRITERIA TERKUNCI (VERSI 1.0)' : 'MODE DRAFT (DAPAT DIEDIT)'}
+              {scoringLocked ? 'KRITERIA TERKUNCI' : 'MODE DRAFT'}
             </span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--muted-slate)' }}>
-              Total: {criteria.length} Komponen Terkonfigurasi ({filteredCriteria.length} di Kategori {activeCategory})
+            <span style={{ fontSize: '0.76rem', color: 'var(--muted-slate)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              {criteria.length} Komponen · {filteredCriteria.length} di {activeCategory}
             </span>
           </div>
           <h2
@@ -863,17 +864,26 @@ export default function AdminPanitiaCriteriaConfig({
               letterSpacing: '-0.015em',
               color: 'var(--pub-ink)',
               margin: '0 0 0.25rem 0',
+              lineHeight: 1.25,
             }}
           >
-            Setup Rubrik Aba-Aba & Kriteria Nilai
+            Setup Rubrik Aba-Aba &amp; Kriteria Nilai
           </h2>
-          <p style={{ fontSize: '0.825rem', color: 'var(--pub-muted)', margin: 0, maxWidth: '680px' }}>
-            Pilih kategori penilaian pada form untuk mengelola daftar rubrik dan preview lembar juri secara real-time.
+          <p style={{ fontSize: '0.81rem', color: 'var(--pub-muted)', margin: 0, maxWidth: '680px', lineHeight: 1.45 }}>
+            Kelola daftar aba-aba per kategori dan lihat pratinjau lembar juri secara langsung.
           </p>
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            flexWrap: 'wrap',
+            maxWidth: '100%',
+          }}
+        >
           {!scoringLocked && (
             <>
               <button
@@ -881,17 +891,20 @@ export default function AdminPanitiaCriteriaConfig({
                 onClick={handleResetDefaults}
                 className="pub-btn-outline"
                 style={{
-                  fontSize: '0.8125rem',
-                  padding: '0.55rem 0.95rem',
+                  height: '36px',
+                  fontSize: '0.78rem',
+                  padding: '0 0.85rem',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.4rem',
-                  fontWeight: 500,
+                  justifyContent: 'center',
+                  gap: '0.35rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
                 }}
-                title="Gunakan template resmi LKBB Paskibra lengkap 4 kategori"
+                title="Gunakan template resmi LKBB Paskibra"
               >
                 <RotateCcw size={13} />
-                <span>Preset Standar LKBB</span>
+                <span>Preset LKBB</span>
               </button>
 
               <button
@@ -899,12 +912,15 @@ export default function AdminPanitiaCriteriaConfig({
                 onClick={handleSaveAll}
                 className="pub-btn-outline"
                 style={{
-                  fontSize: '0.8125rem',
-                  padding: '0.55rem 1rem',
+                  height: '36px',
+                  fontSize: '0.78rem',
+                  padding: '0 0.9rem',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
-                  fontWeight: 500,
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <Save size={14} />
@@ -919,16 +935,20 @@ export default function AdminPanitiaCriteriaConfig({
             onClick={() => setShowLockModal(true)}
             className={scoringLocked ? 'pub-btn-outline' : 'pub-btn-coral'}
             style={{
-              fontSize: '0.8125rem',
-              padding: '0.55rem 1.15rem',
+              height: '36px',
+              fontSize: '0.79rem',
+              padding: '0 1rem',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 600,
+              justifyContent: 'center',
+              gap: '0.4rem',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              flex: '1 1 auto',
             }}
           >
             {scoringLocked ? <Unlock size={14} /> : <Lock size={14} />}
-            <span>{scoringLocked ? 'Buka Kunci Kriteria' : 'Kunci Kriteria Penilaian'}</span>
+            <span>{scoringLocked ? 'Buka Kunci Kriteria' : 'Kunci Kriteria'}</span>
           </button>
         </div>
       </div>

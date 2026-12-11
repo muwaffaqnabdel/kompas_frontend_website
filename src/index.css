@@ -584,6 +584,27 @@ body,
   padding-right: 1.25rem;
 }
 
+.kompas-dp-monitor-col-queue {
+  border-left: 1px solid var(--pub-line);
+  padding-left: 1.25rem;
+}
+
+.kompas-subtab-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--pub-surface);
+  padding: 0.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--pub-line);
+  width: fit-content;
+  max-width: 100%;
+  box-shadow: var(--pub-shadow-card);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .kompas-sticky-col {
   position: sticky;
   top: 1.25rem;
@@ -684,6 +705,12 @@ body,
     border-bottom: 1px solid var(--pub-line);
     padding-bottom: 0.85rem;
   }
+  .kompas-dp-monitor-col-queue {
+    border-left: none !important;
+    padding-left: 0 !important;
+    border-top: 1px solid var(--pub-line);
+    padding-top: 0.85rem;
+  }
   .kompas-sticky-col {
     position: static !important;
     top: auto !important;
@@ -732,6 +759,20 @@ body,
     left: 12px !important;
     top: 12px !important;
     width: auto !important;
+  }
+  .kompas-subtab-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    overflow-x: visible !important;
+  }
+  .kompas-subtab-row > button {
+    padding: 0.5rem 0.45rem !important;
+    font-size: 0.75rem !important;
+    justify-content: center !important;
+    text-align: center !important;
+    white-space: normal !important;
+    line-height: 1.25 !important;
   }
   .kompas-juri-score-grid {
     grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)) !important;

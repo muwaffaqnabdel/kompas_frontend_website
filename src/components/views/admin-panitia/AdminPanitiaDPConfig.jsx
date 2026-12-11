@@ -782,7 +782,7 @@ export default function AdminPanitiaDPConfig({
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
             <span
               style={{
                 backgroundColor: dpFlowLocked ? 'var(--pub-teal-light)' : 'rgba(217, 119, 6, 0.15)',
@@ -795,13 +795,14 @@ export default function AdminPanitiaDPConfig({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
+                whiteSpace: 'nowrap',
               }}
             >
               {dpFlowLocked ? <Lock size={12} /> : <Unlock size={12} />}
               {dpFlowLocked ? 'FLOW TERKUNCI' : 'MODE DRAFT (DAPAT DIEDIT)'}
             </span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--pub-muted)' }}>
-              Kapasitas: Tepat 1 Tim per Pos (Atomic Lock)
+            <span style={{ fontSize: '0.78rem', color: 'var(--pub-muted)' }}>
+              Kapasitas: Maks. 1 Tim per Pos
             </span>
           </div>
           <h2
@@ -823,7 +824,7 @@ export default function AdminPanitiaDPConfig({
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
           {!dpFlowLocked && (
             <button
               type="button"
@@ -1452,10 +1453,11 @@ export default function AdminPanitiaDPConfig({
         </div>
 
         {/* Staff Table */}
-        <div style={{ overflowX: 'auto' }}>
+        <div className="kompas-table-scroll">
           <table
             style={{
               width: '100%',
+              minWidth: '640px',
               borderCollapse: 'collapse',
               fontSize: '0.8125rem',
               textAlign: 'left',
@@ -1500,25 +1502,28 @@ export default function AdminPanitiaDPConfig({
                     <td style={{ padding: '0.85rem 1rem', fontFamily: 'var(--font-mono)', fontSize: '0.775rem', color: 'var(--pub-muted)' }}>
                       {staff.email}
                     </td>
-                    <td style={{ padding: '0.85rem 1rem' }}>
-                      <span
-                        style={{
-                          backgroundColor: isDocCheck ? 'var(--pub-teal)' : 'var(--pub-navy)',
-                          color: '#FFFFFF',
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '4px',
-                          fontSize: '0.725rem',
-                          fontWeight: 700,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                        }}
-                      >
-                        Pos {posNumber}
-                      </span>{' '}
-                      <span style={{ fontSize: '0.775rem', color: 'var(--pub-ink)', marginLeft: '0.35rem', fontWeight: 600 }}>
-                        {targetDp ? extractBaseName(targetDp.name) : `DP ${posNumber}`}
-                      </span>
+                    <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', whiteSpace: 'nowrap' }}>
+                        <span
+                          style={{
+                            backgroundColor: isDocCheck ? 'var(--pub-teal)' : 'var(--pub-navy)',
+                            color: '#FFFFFF',
+                            padding: '0.22rem 0.55rem',
+                            borderRadius: '5px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          Pos {posNumber}
+                        </span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--pub-ink)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          {targetDp ? extractBaseName(targetDp.name) : `DP ${posNumber}`}
+                        </span>
+                      </div>
                     </td>
                     <td style={{ padding: '0.85rem 1rem' }}>
                       <span

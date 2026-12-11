@@ -71,6 +71,12 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
     fetchSuperAdminData();
   }, []);
 
+  useEffect(() => {
+    if (activeTab === 'monitoring' || activeTab === 'events' || activeTab === 'overview') {
+      fetchSuperAdminData({ silent: true });
+    }
+  }, [activeTab]);
+
   // Auto-dismiss floating toast notification setelah 5 detik
   useEffect(() => {
     if (!notification) return;
@@ -80,12 +86,12 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
     return () => clearTimeout(timer);
   }, [notification]);
 
-  const fetchSuperAdminData = async () => {
-    setLoading(true);
+  const fetchSuperAdminData = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [overviewRes, eventsRes] = await Promise.all([
-        fetch('/api/super-admin/overview', { credentials: 'include' }),
-        fetch('/api/events', { credentials: 'include' }),
+        fetch('/api/super-admin/overview', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/events', { credentials: 'include', cache: 'no-store' }),
       ]);
 
       const overviewData = await overviewRes.json();
@@ -513,7 +519,7 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
               : activeTab === 'audit'
               ? 'Catatan rekaman aksi seluruh pengguna, perubahan status lomba, dan mutasi data secara kronologis.'
               : activeTab === 'monitoring'
-              ? 'Pantau progres kesiapan lapangan, status pos Decision Point (DP 1-4), dan kelengkapan dokumen kontingen secara interaktif.'
+              ? 'Pantau progres kesiapan lapangan, rangkaian Pos Decision Point (DP), dan kelengkapan dokumen kontingen secara interaktif.'
               : 'Pusat kendali Super Admin: daftarkan lomba baru, atur status alur persiapan, delegasikan Admin Panitia, dan pantau seluruh perlombaan Paskibra se-Indonesia.'}
           </p>
         </div>
@@ -583,6 +589,7 @@ export default function SuperAdminView({ activeTab = 'overview' }) {
         <SuperAdminMonitoringCards
           events={events}
           onOpenControlModal={handleOpenControlModal}
+          onRefresh={() => fetchSuperAdminData({ silent: true })}
         />
       )}
 

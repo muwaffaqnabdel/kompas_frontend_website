@@ -30,21 +30,19 @@ export default function AdminPanitiaReadiness({
 
     // Hitung persentase kesiapan real berdasarkan kondisi DB
     let score = 0;
-    if (dpCount >= 4) score += 15;
-    else if (dpCount > 0) score += 8;
+    if (dpCount >= 1) score += 15;
     if (dpFlowLocked) score += 20;
 
     if (criteriaCount >= 1) score += 15;
     if (scoringLocked) score += 20;
 
-    if (staffCount >= 4) score += 15;
+    if (staffCount >= Math.max(1, dpCount)) score += 15;
     else if (staffCount > 0) score += 8;
     if (judgesCount >= 1) score += 15;
 
     const dpSummary =
       dpList.length > 0
         ? dpList
-            .slice(0, 4)
             .map((dp) => {
               const raw = dp.name || `DP ${dp.orderIndex}`;
               const parts = raw.includes('—') ? raw.split('—') : raw.split('-');

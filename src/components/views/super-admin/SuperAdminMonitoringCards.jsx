@@ -17,9 +17,10 @@ import {
   X,
   Lock,
   Unlock,
+  RefreshCw,
 } from 'lucide-react';
 
-export default function SuperAdminMonitoringCards({ events = [], onOpenControlModal }) {
+export default function SuperAdminMonitoringCards({ events = [], onOpenControlModal, onRefresh }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [expandedIds, setExpandedIds] = useState(new Set());
@@ -180,6 +181,28 @@ export default function SuperAdminMonitoringCards({ events = [], onOpenControlMo
             <option value="DRAFT_SETUP">Draft Setup</option>
             <option value="PUBLISHED">Hasil Diumumkan</option>
           </select>
+
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="pub-btn-outline"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem 0.9rem',
+                borderRadius: '10px',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+              title="Segarkan data status event & Pos DP dari server"
+            >
+              <RefreshCw size={14} />
+              <span>Segarkan</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -218,13 +241,18 @@ export default function SuperAdminMonitoringCards({ events = [], onOpenControlMo
             const badge = getStatusBadge(evt.status);
             const hasAdmin = !!evt.adminPanitia;
             const readiness = evt.readinessScore !== undefined ? evt.readinessScore : (hasAdmin ? 75 : 50);
-            const totalCount = evt.totalParticipantsCount !== undefined ? evt.totalParticipantsCount : (evt._count?.participants || 4);
+            const totalCount = evt.totalParticipantsCount !== undefined ? evt.totalParticipantsCount : (evt._count?.participants ?? 0);
             const validatedCount = evt.validatedParticipantsCount !== undefined ? evt.validatedParticipantsCount : (totalCount > 1 ? 1 : 0);
             const pendingCount = evt.pendingParticipantsCount !== undefined ? evt.pendingParticipantsCount : Math.max(0, totalCount - validatedCount);
             const boardNum = String(index + 1).padStart(2, '0');
 
-            // Pos DP Standar
-            const dps = evt.decisionPoints?.length > 0 ? evt.decisionPoints : [
+            // Pos DP dinamis sesuai konfigurasi event di DB (diurutkan by orderIndex)
+            const activeDps = Array.isArray(evt.decisionPoints)
+              ? [...evt.decisionPoints]
+                  .filter((d) => d.isActive !== false)
+                  .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
+              : [];
+            const dps = activeDps.length > 0 ? activeDps : [
               { orderIndex: 1, name: 'DP 1 - Pengecekan Berkas' },
               { orderIndex: 2, name: 'DP 2 - Photoshoot Pasukan' },
               { orderIndex: 3, name: 'DP 3 - Persiapan & Pemanasan' },
@@ -615,13 +643,13 @@ export default function SuperAdminMonitoringCards({ events = [], onOpenControlMo
                       </div>
                     </div>
 
-                    {/* 2. Status 4 Pos Decision Point (DP 1 s.d DP 4) */}
+                    {/* 2. Status Pos Decision Point (Dinamis sesuai konfigurasi event) */}
                     <div>
                       <div style={{ fontSize: '0.725rem', fontWeight: 700, color: 'var(--pub-muted)', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
-                        Alur Pos Decision Point (DP)
+                        Alur Pos Decision Point ({dps.length} Pos)
                       </div>
                       <div className="kompas-form-2col" style={{ gap: '0.45rem' }}>
-                        {dps.slice(0, 4).map((dp, i) => (
+                        {dps.map((dp, i) => (
                           <div
                             key={i}
                             style={{

@@ -513,21 +513,22 @@ export default function AdminPanitiaEventSettings({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', fontFamily: 'var(--font-sans)' }}>
       {/* Top Banner Header & Notification */}
       <div
+        className="kompas-mobile-pad"
         style={{
           backgroundColor: 'var(--pub-surface)',
           borderRadius: 'var(--pub-radius-card)',
-          padding: '1.5rem 1.75rem',
+          padding: '1.4rem 1.6rem',
           border: '1px solid var(--pub-line)',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           flexWrap: 'wrap',
           gap: '1rem',
           boxShadow: 'var(--pub-shadow-card)',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.3rem' }}>
             <span
               style={{
                 backgroundColor: 'rgba(201, 75, 60, 0.1)',
@@ -542,41 +543,55 @@ export default function AdminPanitiaEventSettings({
             >
               PENGATURAN PUBLIK
             </span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--pub-muted)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
               {currentEvent.slug}
             </span>
           </div>
           <h2
             style={{
               fontFamily: 'var(--font-heading)',
-              fontSize: '1.45rem',
+              fontSize: '1.35rem',
               fontWeight: 800,
               color: 'var(--pub-ink)',
               margin: '0 0 0.25rem 0',
+              lineHeight: 1.25,
             }}
           >
             Pengaturan Detail Lomba & Banner Card Publik
           </h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--pub-muted)', margin: 0 }}>
-            Kelola banner card publik, deskripsi lomba, dewan juri, dan lihat live preview sebelum tampil ke calon peserta.
+          <p style={{ fontSize: '0.84rem', color: 'var(--pub-muted)', margin: 0, lineHeight: 1.45 }}>
+            Kelola banner publik, deskripsi lomba, dewan juri, dan live preview kartu event.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            flexWrap: 'wrap',
+            maxWidth: '100%',
+            justifyContent: 'flex-start',
+          }}
+        >
           <button
+            type="button"
             onClick={handleReset}
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.6rem 1rem',
-              borderRadius: 'var(--radius-md)',
+              justifyContent: 'center',
+              gap: '0.4rem',
+              height: '38px',
+              padding: '0 0.85rem',
+              borderRadius: '10px',
               border: '1px solid var(--pub-line)',
-              backgroundColor: 'transparent',
+              backgroundColor: '#FFFFFF',
               color: 'var(--pub-ink-soft)',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
             }}
             title="Reset ke nilai default"
@@ -590,18 +605,22 @@ export default function AdminPanitiaEventSettings({
             target="_blank"
             rel="noreferrer"
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.6rem 1rem',
-              borderRadius: 'var(--radius-md)',
+              justifyContent: 'center',
+              gap: '0.4rem',
+              height: '38px',
+              padding: '0 0.85rem',
+              borderRadius: '10px',
               border: '1px solid var(--pub-line)',
               backgroundColor: 'var(--pub-canvas)',
               color: 'var(--pub-ink)',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
+              fontSize: '0.8rem',
+              fontWeight: 700,
               textDecoration: 'none',
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
+              boxSizing: 'border-box',
             }}
             title="Buka tampilan web publik di tab baru"
           >
@@ -610,16 +629,21 @@ export default function AdminPanitiaEventSettings({
           </a>
 
           <button
+            type="button"
             onClick={handleSave}
             disabled={saveStatus === 'saving'}
             className="pub-btn-coral"
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.6rem 1.25rem',
-              fontSize: '0.85rem',
+              justifyContent: 'center',
+              gap: '0.45rem',
+              height: '38px',
+              padding: '0 1.1rem',
+              fontSize: '0.82rem',
               fontWeight: 700,
+              whiteSpace: 'nowrap',
+              flex: '1 1 auto',
               opacity: saveStatus === 'saving' ? 0.7 : 1,
             }}
           >
@@ -699,14 +723,15 @@ export default function AdminPanitiaEventSettings({
               <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--pub-ink)', marginBottom: '0.4rem' }}>
                 URL Gambar Banner (Online / CDN):
               </label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   value={formData.bannerUrl}
                   onChange={(e) => handleInputChange('bannerUrl', e.target.value)}
                   placeholder="https://images.unsplash.com/..."
                   style={{
-                    flex: 1,
+                    flex: '1 1 200px',
+                    minWidth: 0,
                     padding: '0.6rem 0.85rem',
                     borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--pub-line)',
@@ -775,8 +800,9 @@ export default function AdminPanitiaEventSettings({
                     marginTop: '0.85rem',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '1rem',
-                    padding: '0.75rem 1rem',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem 0.9rem',
+                    padding: '0.75rem 0.9rem',
                     backgroundColor: 'var(--pub-canvas)',
                     borderRadius: '12px',
                     border: '1px solid var(--pub-line)',
@@ -784,8 +810,8 @@ export default function AdminPanitiaEventSettings({
                 >
                   <div
                     style={{
-                      width: '120px',
-                      height: '68px',
+                      width: '96px',
+                      height: '54px',
                       borderRadius: '8px',
                       overflow: 'hidden',
                       flexShrink: 0,
@@ -803,12 +829,12 @@ export default function AdminPanitiaEventSettings({
                       }}
                     />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ flex: '1 1 150px', minWidth: 0 }}>
                     <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--pub-ink)' }}>
                       Banner Terpasang
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', marginTop: '0.15rem' }}>
-                      Gambar ini aktif dan tampil pada live card preview di sebelah kanan.
+                    <div style={{ fontSize: '0.72rem', color: 'var(--pub-muted)', marginTop: '0.12rem', lineHeight: 1.4 }}>
+                      Aktif &amp; tampil pada live card preview.
                     </div>
                   </div>
                   <button
@@ -816,13 +842,15 @@ export default function AdminPanitiaEventSettings({
                     onClick={() => handleInputChange('bannerUrl', DEFAULT_BANNER_FALLBACK)}
                     style={{
                       fontSize: '0.72rem',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       color: 'var(--pub-coral)',
-                      backgroundColor: 'transparent',
-                      border: 'none',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid rgba(201, 75, 60, 0.28)',
                       cursor: 'pointer',
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: '6px',
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '8px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                     }}
                     title="Kembalikan ke gambar default"
                   >

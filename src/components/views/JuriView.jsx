@@ -638,14 +638,14 @@ export default function JuriView() {
       );
       return;
     }
-    const isInStage = Boolean(team.isStagePos || team.isScoringOpen || team.currentPos === 'POS 04');
+    const isInStage = Boolean(team.isStagePos || team.isScoringOpen);
     if (!isInStage) {
-      showToast(`⚠️ Pasukan ${team.school} belum masuk ke Arena Lapangan (Masih di ${team.posLabel})!`);
+      showToast(`⚠️ Pasukan ${team.school} belum masuk ke Panggung Penilaian Anda (${team.requiredStageLabel || `Pos 0${stageDpOrder}`}, masih di ${team.posLabel})!`);
       return;
     }
-    const isTeamScoringOpen = Boolean(team.isScoringOpen || isDp4ScoringOpen);
+    const isTeamScoringOpen = Boolean(team.isScoringOpen);
     if (!isTeamScoringOpen) {
-      showToast(`⚠️ Penilaian Juri belum dibuka oleh Petugas Pos 0${stageDpOrder} Lapangan! Silakan tunggu petugas membuka penilaian.`);
+      showToast(`⚠️ Penilaian Anda terkunci sampai pasukan memasuki ${team.requiredStageLabel || `Pos 0${stageDpOrder}`}!`);
       return;
     }
     if (criteriaLoading) {
@@ -1371,8 +1371,8 @@ export default function JuriView() {
           }}
         >
           <span>
-            <strong>Aturan Locking:</strong> Penilaian otomatis terbuka begitu pasukan masuk ke{' '}
-            <strong>POS 0{stageDpOrder} (Lapangan / Panggung Utama)</strong>.
+            <strong>Aturan Locking:</strong> Penilaian otomatis terbuka begitu pasukan masuk ke panggung bidang Anda
+            (Panggung Utama / Panggung PBB / Panggung Varfor) dan tetap terbuka hingga nilai dikirim.
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <span
@@ -1453,8 +1453,8 @@ export default function JuriView() {
                 filteredParticipants.map((p) => {
                 const queuedOffline = offlineQueueByTeamId.get(p.id);
                 const hasLocalDraft = localDraftTeamIds.has(p.id) && !p.isScored && !queuedOffline;
-                const isAtStagePos = Boolean(p.isStagePos || p.isScoringOpen || p.currentPos === 'POS 04');
-                const isTeamOpen = Boolean(p.isScoringOpen || (isAtStagePos && isDp4ScoringOpen));
+                const isAtStagePos = Boolean(p.isStagePos || p.isScoringOpen);
+                const isTeamOpen = Boolean(p.isScoringOpen);
                 const isPendingSync = Boolean(queuedOffline && !p.isScored) || Boolean(p.isPendingOfflineSync);
                 const isFinished = p.isScored || Boolean(queuedOffline);
                 const displayTotalScore = p.isScored ? p.totalScore : queuedOffline?.totalScore ?? p.totalScore;
@@ -1503,7 +1503,7 @@ export default function JuriView() {
                     {/* Posisi DP */}
                     <td style={{ padding: '1rem' }}>
                       {(() => {
-                        const isArenaPos = Boolean(p.isStagePos || p.currentPos === 'POS 04');
+                        const isArenaPos = Boolean(p.isStagePos);
                         const isPrepPos = !isArenaPos && (p.currentPos === 'POS 03' || p.currentPos === 'POS 02');
                         return (
                           <span
@@ -1634,7 +1634,7 @@ export default function JuriView() {
                             }}
                           >
                             <Lock size={12} />
-                            <span>Menunggu Buka Pos 0{stageDpOrder}</span>
+                            <span>{p.requiredStageLabel ? `Menunggu ${p.requiredStageLabel}` : `Menunggu Buka Pos 0${stageDpOrder}`}</span>
                           </span>
                         )
                       ) : (

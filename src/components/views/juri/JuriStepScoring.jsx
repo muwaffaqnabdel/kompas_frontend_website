@@ -1058,12 +1058,15 @@ export default function JuriStepScoring({
             padding: 0.85rem 0.9rem;
           }
           .juri-fullscreen-score-grid {
-            grid-template-columns: repeat(4, 1fr) !important;
-            gap: 0.65rem;
+            display: flex !important;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.55rem;
           }
           .juri-score-tile {
+            flex: 0 0 calc((100% - 1.65rem) / 4);
             min-height: 62px;
-            font-size: 1.4rem;
+            font-size: 1.38rem;
             border-radius: 12px;
           }
           .juri-android-footer {
@@ -1077,8 +1080,9 @@ export default function JuriStepScoring({
           }
         }
         @media (max-width: 380px) {
-          .juri-fullscreen-score-grid {
-            grid-template-columns: repeat(3, 1fr) !important;
+          .juri-score-tile {
+            min-height: 58px;
+            font-size: 1.28rem;
           }
         }
         /* HP Landscape: compact header/voice/footer so tiles remain big & zero clipping */

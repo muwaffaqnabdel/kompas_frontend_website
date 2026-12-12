@@ -329,7 +329,7 @@ function triggerPhoneVibration(pattern) {
                 next.callEventKey || `dp-${nextPos}`
               );
             } else if (nextPos === 'FINISHED') {
-              const durSec = next.performanceTimer?.durationSeconds;
+              const durSec = next.performanceTimer?.totalDurationSeconds ?? next.performanceTimer?.durationSeconds;
               const durLabel = durSec != null ? ` (Durasi tampil: ${formatDurationClock(durSec)})` : '';
               triggerPhoneVibration([120, 80, 120]);
               showSubtleToast(

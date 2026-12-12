@@ -38,7 +38,17 @@ const STANDARD_DP_OPTIONS = [
   {
     name: 'Panggung Utama',
     code: 'STAGE_PERFORMANCE',
-    defaultSop: 'Peleton tampil di arena pertandingan dinilai langsung oleh Dewan Juri secara real-time.',
+    defaultSop: 'Peleton tampil di 1 lapangan utama (nilai otomatis terbuka untuk seluruh Dewan Juri: PBB, Danton, Variasi, Formasi & Kostum).',
+  },
+  {
+    name: 'Panggung PBB',
+    code: 'STAGE_PBB',
+    defaultSop: 'Peleton tampil di lapangan 1 khusus PBB & Danton. Penilaian otomatis terbuka hanya untuk Juri PBB & Danton beserta timer panggung PBB.',
+  },
+  {
+    name: 'Panggung Varfor',
+    code: 'STAGE_VARFOR',
+    defaultSop: 'Peleton tampil di lapangan 2 khusus Variasi, Formasi & Kostum. Penilaian otomatis terbuka untuk Juri Variasi, Formasi & Kostum beserta timer panggung Varfor.',
   },
 ];
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, Camera, Clock, Award, Shield, CheckCircle2, RefreshCw } from 'lucide-react';
+import { isStageDpCode, isStageDpMeta, getStageShortLabel } from '../../../utils/dpStage';
 
 const POS_CONFIG = [
   {
@@ -58,7 +59,7 @@ export default function PanitiaDPHeader({
     const upper = String(code || '').toUpperCase();
     if (upper === 'DOC_CHECK' || idx === 1) return FileText;
     if (upper === 'PHOTOSHOOT') return Camera;
-    if (upper === 'STAGE_PERFORMANCE' || idx === total) return Award;
+    if (isStageDpCode(upper) || idx === total) return Award;
     return Clock;
   };
 
@@ -78,8 +79,8 @@ export default function PanitiaDPHeader({
               ? 'Photoshoot'
               : upper === 'FINAL_PREP'
               ? 'Persiapan'
-              : upper === 'STAGE_PERFORMANCE'
-              ? 'Panggung Utama'
+              : isStageDpCode(upper)
+              ? getStageShortLabel(upper)
               : cleanedName.split(/\s+/).slice(0, 2).join(' ') || `Pos ${order}`;
           const nextClean = nextDp
             ? String(nextDp.name || '')
@@ -92,7 +93,7 @@ export default function PanitiaDPHeader({
           return {
             index: order,
             code: dp.code || '',
-            isStagePos: Boolean(dp.isStagePos || upper === 'STAGE_PERFORMANCE' || idx === decisionPoints.length - 1),
+            isStagePos: isStageDpMeta(dp, idx + 1, decisionPoints.length),
             name: dp.name || `Pos 0${order}`,
             shortName: `Pos ${order}: ${shortWord}`,
             icon: iconForCode(dp.code, order, decisionPoints.length),

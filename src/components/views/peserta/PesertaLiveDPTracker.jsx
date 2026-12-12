@@ -58,7 +58,12 @@ export default function PesertaLiveDPTracker({
   const liveElapsedSec =
     performanceTimer?.status === 'RUNNING' && performanceTimer?.startedAt
       ? computeElapsedSeconds(performanceTimer.startedAt, null, timerNowMs)
-      : performanceTimer?.durationSeconds ?? null;
+      : performanceTimer?.activeSegmentDurationSeconds ?? performanceTimer?.durationSeconds ?? null;
+  const totalCombinedSec = performanceTimer?.totalDurationSeconds ?? liveElapsedSec;
+  const stageSegments = Array.isArray(performanceTimer?.segments)
+    ? performanceTimer.segments.filter((seg) => seg.durationSeconds != null)
+    : [];
+  const isActiveStagePos = Boolean(activeDp?.isStagePos || activeDp?.dp4ScoringOpen);
 
   // Hitung lebar garis progres berwarna #C94B3C (identik dengan gaya PesertaTimeline)
   let progressPercent = 0;
@@ -363,9 +368,9 @@ export default function PesertaLiveDPTracker({
             }}
           >
             <div style={{ flex: '1 1 260px' }}>
-              <strong>Penampilan Selesai:</strong> Pasukan telah menyelesaikan seluruh tahapan dari DP 1 hingga DP 4 (Arena Utama). Pantau hasil penilaian pada menu <strong>Nilai &amp; Evaluasi Juri</strong>.
+              <strong>Penampilan Selesai:</strong> Pasukan telah menyelesaikan seluruh pos lomba hingga akhir penampilan. Pantau hasil penilaian pada menu <strong>Nilai &amp; Evaluasi Juri</strong>.
             </div>
-            {performanceTimer && liveElapsedSec != null && (
+            {performanceTimer && totalCombinedSec != null && (
               <div
                 style={{
                   backgroundColor: '#FFFFFF',
@@ -381,14 +386,21 @@ export default function PesertaLiveDPTracker({
                 <Clock size={16} color="#059669" />
                 <div>
                   <div style={{ fontSize: '0.67rem', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Durasi Penampilan (DP 4)
+                    {stageSegments.length > 1 ? 'Total Durasi Penampilan' : 'Durasi Penampilan'}
                   </div>
                   <div className="tabular-nums" style={{ fontSize: '1rem', fontWeight: 900, color: '#065F46', fontFamily: 'var(--font-mono)' }}>
-                    {formatDurationClock(liveElapsedSec)}{' '}
+                    {formatDurationClock(totalCombinedSec)}{' '}
                     <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, color: '#047857' }}>
-                      ({formatDurationReadable(liveElapsedSec)})
+                      ({formatDurationReadable(totalCombinedSec)})
                     </span>
                   </div>
+                  {stageSegments.length > 1 && (
+                    <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#047857', marginTop: '0.15rem' }}>
+                      {stageSegments
+                        .map((seg) => `${seg.label}: ${formatDurationClock(seg.durationSeconds)}`)
+                        .join(' · ')}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -398,8 +410,8 @@ export default function PesertaLiveDPTracker({
             style={{
               padding: '0.9rem 1.05rem',
               borderRadius: '11px',
-              backgroundColor: currentPos === 1 ? 'rgba(201, 75, 60, 0.08)' : currentPos === 4 ? '#FFFBFB' : 'var(--pub-canvas)',
-              border: currentPos === 1 || currentPos === 4 ? '1px solid rgba(201, 75, 60, 0.35)' : '1px solid var(--pub-line)',
+              backgroundColor: currentPos === 1 ? 'rgba(201, 75, 60, 0.08)' : isActiveStagePos ? '#FFFBFB' : 'var(--pub-canvas)',
+              border: currentPos === 1 || isActiveStagePos ? '1px solid rgba(201, 75, 60, 0.35)' : '1px solid var(--pub-line)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -408,7 +420,7 @@ export default function PesertaLiveDPTracker({
             }}
           >
             <div style={{ flex: '1 1 260px' }}>
-              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: currentPos === 1 || currentPos === 4 ? '#C94B3C' : 'var(--pub-ink)' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: currentPos === 1 || isActiveStagePos ? '#C94B3C' : 'var(--pub-ink)' }}>
                 {activeDp.name}
                 {activeDp.dp4ScoringOpen && (
                   <span
@@ -431,7 +443,7 @@ export default function PesertaLiveDPTracker({
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {currentPos === 4 && performanceTimer?.status === 'IDLE' && (
+              {isActiveStagePos && performanceTimer?.status === 'IDLE' && (
                 <div
                   className="tabular-nums"
                   style={{
@@ -453,7 +465,7 @@ export default function PesertaLiveDPTracker({
                   <span>00:00 (Siap Mulai)</span>
                 </div>
               )}
-              {currentPos === 4 && performanceTimer?.status === 'RUNNING' && liveElapsedSec != null && (
+              {isActiveStagePos && performanceTimer?.status === 'RUNNING' && liveElapsedSec != null && (
                 <div
                   className="tabular-nums"
                   style={{
@@ -474,7 +486,7 @@ export default function PesertaLiveDPTracker({
                   <span>{formatDurationClock(liveElapsedSec)}</span>
                 </div>
               )}
-              {currentPos === 4 && performanceTimer?.status === 'STOPPED' && liveElapsedSec != null && (
+              {isActiveStagePos && performanceTimer?.status === 'STOPPED' && liveElapsedSec != null && (
                 <div
                   className="tabular-nums"
                   style={{

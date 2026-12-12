@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import DocumentPreviewModal from '../../common/DocumentPreviewModal';
 import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../../utils/formatDuration';
+import { isStageDpMeta, getStageShortLabel } from '../../../utils/dpStage';
 
 function formatWibClock(val) {
   if (!val) return '-';
@@ -74,12 +75,8 @@ export default function PanitiaDPWorkstation({
   const currentDpMeta = sortedDps.find((d) => d.id === posIndex) || null;
   const prevDpMeta = sortedDps.find((d) => d.id === posIndex - 1) || null;
   const nextDpMeta = sortedDps.find((d) => d.id === posIndex + 1) || null;
-  const effectiveIsStage = Boolean(
-    isStagePos ||
-      currentDpMeta?.isStagePos ||
-      String(currentDpMeta?.code || '').toUpperCase() === 'STAGE_PERFORMANCE' ||
-      posIndex === totalDps
-  );
+  const effectiveIsStage = isStageDpMeta(currentDpMeta, posIndex, totalDps) || Boolean(isStagePos);
+  const isFinalExitPos = posIndex >= totalDps;
   const currentCodeUpper = String(currentDpMeta?.code || '').toUpperCase();
   const isPhotoshootPos =
     !effectiveIsStage && (currentCodeUpper === 'PHOTOSHOOT' || posIndex === 2);
@@ -139,14 +136,24 @@ export default function PanitiaDPWorkstation({
   const posTheme = isDocCheckPos
     ? { accent: 'var(--pub-teal)', badgeBg: 'var(--pub-teal-light)', badgeText: 'var(--pub-teal)', tag: 'VERIFIKASI BERKAS RESMI' }
     : effectiveIsStage
-    ? { accent: '#dc2626', badgeBg: '#fee2e2', badgeText: '#dc2626', tag: 'ARENA UTAMA (LIVE)' }
+    ? {
+        accent: '#dc2626',
+        badgeBg: '#fee2e2',
+        badgeText: '#dc2626',
+        tag:
+          currentCodeUpper === 'STAGE_PBB'
+            ? 'PANGGUNG PBB (LIVE)'
+            : currentCodeUpper === 'STAGE_VARFOR'
+            ? 'PANGGUNG VARFOR (LIVE)'
+            : 'ARENA UTAMA (LIVE)',
+      }
     : isPhotoshootPos
     ? { accent: '#0284c7', badgeBg: '#e0f2fe', badgeText: '#0369a1', tag: 'SESI PHOTOSHOOT STUDIO' }
     : { accent: '#d97706', badgeBg: '#fef3c7', badgeText: '#b45309', tag: 'ZONA STERIL & PEMANASAN' };
 
   const currentShortLabel = stripDpPrefix(
     currentDpMeta?.name,
-    effectiveIsStage ? 'Panggung Utama' : isPhotoshootPos ? 'Photoshoot' : posIndex === 1 ? 'Dokumen' : 'Persiapan'
+    effectiveIsStage ? getStageShortLabel(currentCodeUpper) : isPhotoshootPos ? 'Photoshoot' : posIndex === 1 ? 'Dokumen' : 'Persiapan'
   );
   const prevShortLabel = stripDpPrefix(
     prevDpMeta?.name,
@@ -154,7 +161,9 @@ export default function PanitiaDPWorkstation({
   );
   const nextShortLabel = stripDpPrefix(
     nextDpMeta?.name,
-    nextDpMeta?.isStagePos || posIndex + 1 === totalDps ? 'Panggung Utama' : 'Persiapan'
+    isStageDpMeta(nextDpMeta, posIndex + 1, totalDps)
+      ? getStageShortLabel(nextDpMeta?.code)
+      : 'Persiapan'
   );
 
   const getEmptyPosInfo = () => {
@@ -682,7 +691,7 @@ export default function PanitiaDPWorkstation({
                       Pos 0{posIndex + 1} — {nextShortLabel}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)', marginTop: '0.35rem' }}>
-                      {nextDpMeta?.isStagePos || posIndex + 1 === totalDps
+                      {isStageDpMeta(nextDpMeta, posIndex + 1, totalDps)
                         ? 'Arena Tampil & Live Scoring'
                         : 'Tahap Berikutnya'}
                     </div>
@@ -721,10 +730,14 @@ export default function PanitiaDPWorkstation({
                     <Clock size={22} color="#dc2626" />
                     <div>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--pub-ink)', margin: 0 }}>
-                        Timer Penampilan Lapangan (Pos 0{posIndex})
+                        Timer Penampilan — {currentShortLabel} (Pos 0{posIndex})
                       </h3>
                       <div style={{ fontSize: '0.75rem', color: 'var(--pub-muted)' }}>
-                        Penilaian Dewan Juri sudah otomatis terbuka. Mulai dan hentikan timer sesuai jalannya penampilan tim.
+                        {currentCodeUpper === 'STAGE_PBB'
+                          ? 'Penilaian Juri PBB & Danton otomatis terbuka. Mulai dan hentikan timer sesuai penampilan di Panggung PBB.'
+                          : currentCodeUpper === 'STAGE_VARFOR'
+                          ? 'Penilaian Juri Variasi, Formasi & Kostum otomatis terbuka. Mulai dan hentikan timer sesuai penampilan di Panggung Varfor.'
+                          : 'Penilaian Dewan Juri sudah otomatis terbuka. Mulai dan hentikan timer sesuai jalannya penampilan tim.'}
                       </div>
                     </div>
                   </div>
@@ -983,8 +996,10 @@ export default function PanitiaDPWorkstation({
                 <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--pub-ink)' }}>
                   {isDocCheckPos
                     ? 'Pemeriksaan Berkas Fisik & Kehadiran Anggota Selesai?'
-                    : effectiveIsStage
+                    : isFinalExitPos
                     ? 'Penampilan di Lapangan Selesai?'
+                    : effectiveIsStage
+                    ? `Penampilan di ${currentShortLabel} Selesai & Siap Lanjut?`
                     : isPhotoshootPos
                     ? 'Sesi Pemotretan Kontingen & Danton Selesai?'
                     : 'Persiapan Pasukan Tuntas & Siap Masuk Tahap Berikutnya?'}
@@ -992,8 +1007,10 @@ export default function PanitiaDPWorkstation({
                 <p style={{ fontSize: '0.8125rem', color: 'var(--pub-muted)', margin: '0.2rem 0 0 0' }}>
                   {isDocCheckPos
                     ? `Pastikan berkas telah dicek fisik sebelum memindahkan pasukan ke Pos 02 (${nextShortLabel}).`
-                    : effectiveIsStage
+                    : isFinalExitPos
                     ? 'Klik "Pasukan Selesai Tampil" untuk menyelesaikan sesi dan membubarkan pasukan keluar arena.'
+                    : effectiveIsStage
+                    ? `Timer ${currentShortLabel} akan direkam otomatis dan pasukan dialirkan ke Pos 0${posIndex + 1} (${nextShortLabel}).`
                     : `Petugas memastikan tahap di Pos 0${posIndex} selesai sebelum mengalirkan kontingen ke Pos 0${posIndex + 1} (${nextShortLabel}).`}
                 </p>
               </div>
@@ -1025,10 +1042,10 @@ export default function PanitiaDPWorkstation({
                   {isMoveSaving
                     ? 'Menyimpan ke Server...'
                     : dpStatus === 'BLOCKED'
-                    ? nextDpMeta?.isStagePos || posIndex + 1 === totalDps
+                    ? isStageDpMeta(nextDpMeta, posIndex + 1, totalDps)
                       ? `🔒 Tertahan (Pos 0${posIndex + 1} Masih Tampil)`
                       : `🔒 Tertahan (Pos 0${posIndex + 1} Sedang Penuh)`
-                    : effectiveIsStage
+                    : isFinalExitPos
                     ? 'Pasukan Selesai Tampil'
                     : isDocCheckPos
                     ? `Selesai Verifikasi & Alirkan ke Pos DP 2 (${nextShortLabel})`

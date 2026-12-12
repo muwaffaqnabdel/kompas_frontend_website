@@ -183,10 +183,13 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
   const summary = resultData?.summary || null;
   const categories = Array.isArray(resultData?.categories) ? resultData.categories : [];
 
+  const stageSegments = Array.isArray(performanceTimer?.segments)
+    ? performanceTimer.segments.filter((seg) => seg.durationSeconds != null)
+    : [];
   const recordedDurationSec =
     performanceTimer?.status === 'RUNNING' && performanceTimer?.startedAt
       ? computeElapsedSeconds(performanceTimer.startedAt, null, timerNowMs)
-      : performanceTimer?.durationSeconds ?? null;
+      : performanceTimer?.totalDurationSeconds ?? performanceTimer?.durationSeconds ?? null;
 
   const renderFeedbackSection = () => (
     <div
@@ -449,18 +452,30 @@ export default function PesertaResultsView({ activeRegistration = null, onGoToEv
                 }}
               >
                 {performanceTimer.status === 'RUNNING'
-                  ? 'TIMER PENAMPILAN SEDANG BERJALAN (POS DP 4)'
-                  : 'CATATAN WAKTU PENAMPILAN LAPANGAN (POS DP 4)'}
+                  ? `TIMER PENAMPILAN SEDANG BERJALAN (${performanceTimer.activeLabel || 'ARENA'})`
+                  : stageSegments.length > 1
+                  ? 'TOTAL WAKTU PENAMPILAN (GABUNGAN PANGGUNG)'
+                  : `CATATAN WAKTU PENAMPILAN (${performanceTimer.activeLabel || performanceTimer.segments?.[0]?.label || 'ARENA UTAMA'})`}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--pub-ink)', marginTop: '0.15rem' }}>
-                {performanceTimer.startedAt && (
+                {stageSegments.length > 1 ? (
+                  <span>
+                    {stageSegments
+                      .map((seg) => `${seg.label}: ${formatDurationClock(seg.durationSeconds)}`)
+                      .join(' · ')}
+                  </span>
+                ) : (
                   <>
-                    Mulai Timer: <strong>{formatTimeOnlyWib(performanceTimer.startedAt)}</strong>
-                  </>
-                )}
-                {performanceTimer.completedAt && (
-                  <>
-                    {' '}· Stop Timer: <strong>{formatTimeOnlyWib(performanceTimer.completedAt)}</strong>
+                    {performanceTimer.startedAt && (
+                      <>
+                        Mulai Timer: <strong>{formatTimeOnlyWib(performanceTimer.startedAt)}</strong>
+                      </>
+                    )}
+                    {performanceTimer.completedAt && (
+                      <>
+                        {' '}· Stop Timer: <strong>{formatTimeOnlyWib(performanceTimer.completedAt)}</strong>
+                      </>
+                    )}
                   </>
                 )}
               </div>

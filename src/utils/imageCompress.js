@@ -10,12 +10,39 @@ export async function compressPasFoto(
 ) {
   if (!file) throw new Error('File gambar tidak ditemukan.');
 
+  const incomingType = String(file.type || '').toLowerCase();
+  const incomingName = String(file.name || '').toLowerCase();
+  const isWebpFile = incomingType === 'image/webp' || incomingName.endsWith('.webp');
+
+  // Fast-path: file WebP yang ukurannya sudah ringan langsung dipakai tanpa decode Canvas
+  if (isWebpFile && file.size <= maxTargetBytes) {
+    return {
+      file,
+      blob: file,
+      mimeType: 'image/webp',
+      width: maxWidth,
+      height: maxHeight,
+      sizeBytes: file.size,
+      sizeKb: Math.max(1, Math.round(file.size / 1024)),
+    };
+  }
+
   const objectUrl = URL.createObjectURL(file);
+  let canvas = null;
   try {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('File gambar tidak dapat dibaca. Gunakan JPG, PNG, atau WebP.'));
+      const timeoutId = setTimeout(() => {
+        reject(new Error('Waktu memuat gambar habis. Coba ulangi atau pilih file lain.'));
+      }, 12000);
+      el.onload = () => {
+        clearTimeout(timeoutId);
+        resolve(el);
+      };
+      el.onerror = () => {
+        clearTimeout(timeoutId);
+        reject(new Error('File gambar tidak dapat dibaca. Gunakan JPG, PNG, atau WebP.'));
+      };
       el.src = objectUrl;
     });
 
@@ -26,7 +53,7 @@ export async function compressPasFoto(
     targetW = Math.max(1, Math.round(targetW * ratio));
     targetH = Math.max(1, Math.round(targetH * ratio));
 
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = targetW;
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
@@ -79,6 +106,10 @@ export async function compressPasFoto(
       sizeKb: Math.max(1, Math.round(blob.size / 1024)),
     };
   } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     URL.revokeObjectURL(objectUrl);
   }
 }
@@ -86,7 +117,7 @@ export async function compressPasFoto(
 /**
  * Kompresi otomatis berkas berbentuk foto/scan gambar (JPG/PNG/WebP) agar upload jauh lebih cepat
  * namun teks dokumen tetap tajam dan mudah dibaca (maks 1800px, target ~350 KB).
- * File non-gambar (PDF, DOC, DOCX) langsung dikembalikan tanpa diubah.
+ * File non-gambar (PDF, DOC, DOCX) maupun WebP yang sudah ringan langsung dikembalikan tanpa diubah.
  */
 export async function compressDocumentImageIfNeeded(
   file,
@@ -94,8 +125,13 @@ export async function compressDocumentImageIfNeeded(
 ) {
   if (!file) return file;
   const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  const isWebp = type === 'image/webp' || name.endsWith('.webp');
+  if (isWebp && file.size <= maxTargetBytes) {
+    return file;
+  }
   const isCompressibleImage =
-    type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png' || type === 'image/webp';
+    type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png' || isWebp;
   if (!isCompressibleImage || file.size <= minSizeToCompress) {
     return file;
   }

@@ -5,6 +5,7 @@ import PanitiaDPWorkstation from './panitia-dp/PanitiaDPWorkstation';
 import PanitiaDPQueue from './panitia-dp/PanitiaDPQueue';
 import PanitiaDPTransitionLogs from './panitia-dp/PanitiaDPTransitionLogs';
 import { formatDurationClock, formatDurationReadable, computeElapsedSeconds } from '../../utils/formatDuration';
+import { isStageDpMeta } from '../../utils/dpStage';
 
 const STORAGE_KEY_PARTICIPANTS = 'kompas_panitia_participants_data';
 const STORAGE_KEY_TRANSITION_LOGS = 'kompas_dp_transition_logs';
@@ -494,19 +495,13 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     : [];
   const totalDps = sortedDps.length > 0 ? sortedDps.length : flowState.finalDpOrder || 4;
   const stageDpMeta =
-    sortedDps.find(
-      (d) => d.isStagePos || String(d.code || '').toUpperCase() === 'STAGE_PERFORMANCE'
-    ) ||
+    sortedDps.find((d) => isStageDpMeta(d)) ||
     sortedDps[sortedDps.length - 1] ||
     null;
   const stageDpOrder = stageDpMeta?.id || flowState.stageDpOrder || totalDps;
   const currentDpMeta = sortedDps.find((d) => d.id === posIndex) || null;
   const nextDpMeta = sortedDps.find((d) => d.id === posIndex + 1) || null;
-  const isCurrentStagePos = Boolean(
-    currentDpMeta?.isStagePos ||
-      String(currentDpMeta?.code || '').toUpperCase() === 'STAGE_PERFORMANCE' ||
-      posIndex === stageDpOrder
-  );
+  const isCurrentStagePos = isStageDpMeta(currentDpMeta, posIndex, totalDps);
 
   // Pastikan posIndex selalu valid saat pindah event yang jumlah DP-nya berbeda (misal 4 -> 3)
   useEffect(() => {
@@ -568,7 +563,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         const dpItem = checkOrder[i];
         if (flowState[`pos${dpItem.id}`]?.id === p.id) {
           const codeUpper = String(dpItem.code || '').toUpperCase();
-          if (dpItem.isStagePos || codeUpper === 'STAGE_PERFORMANCE' || dpItem.id === stageDpOrder) {
+          if (isStageDpMeta(dpItem, dpItem.id, checkOrder.length)) {
             matchedActiveText = `🏟️ Sedang Tampil di Pos 0${dpItem.id} (Arena)`;
           } else if (codeUpper === 'PHOTOSHOOT' || dpItem.id === 2) {
             matchedActiveText = `📸 Sedang Photoshoot di Pos 0${dpItem.id}`;
@@ -711,7 +706,8 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     if (!currentActiveTeam) return;
     const normalizedAction = String(action || 'START').toUpperCase();
     const currentStatus = currentActiveTeam.timerStatus || 'IDLE';
-    const stageKey = `pos${stageDpOrder}`;
+    const stageKey = `pos${posIndex}`;
+    const targetDpId = currentDpMeta?.dpId || undefined;
 
     // Abaikan klik ganda pada status yang sudah sama (mis. klik Start saat sudah RUNNING)
     if (
@@ -775,6 +771,8 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
         body: JSON.stringify({
           eventId: selectedEventId,
           participantId: currentActiveTeam.id,
+          dpIndex: posIndex,
+          dpId: targetDpId,
           action: normalizedAction,
           clientTimestamp: nowIso,
           operatorName,
@@ -816,10 +814,10 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
 
       addTransitionLog(
         normalizedAction === 'START'
-          ? `⏱️ Timer Penampilan Dimulai (Pos 0${stageDpOrder})`
+          ? `⏱️ Timer Penampilan Dimulai (Pos 0${posIndex})`
           : normalizedAction === 'STOP'
-          ? `⏹️ Timer Penampilan Dihentikan${durBadge}`
-          : `↺ Timer Penampilan Direset (Pos 0${stageDpOrder})`,
+          ? `⏹️ Timer Penampilan Dihentikan${durBadge} (Pos 0${posIndex})`
+          : `↺ Timer Penampilan Direset (Pos 0${posIndex})`,
         `TIMER_${normalizedAction}`,
         currentActiveTeam
       );
@@ -843,7 +841,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     const activeTeamAtPos = latestFlow[currentKey];
     if (!activeTeamAtPos) return;
 
-    if (isCurrentStagePos || posIndex >= totalDps) {
+    if (posIndex >= totalDps) {
       let recordedDurationSec = null;
       if (activeTeamAtPos.timerStatus === 'STOPPED' && activeTeamAtPos.timerDurationSec != null) {
         recordedDurationSec = Number(activeTeamAtPos.timerDurationSec);
@@ -901,11 +899,7 @@ export default function PanitiaDPView({ activeTab = 'workstation' }) {
     const nextKey = `pos${nextOrder}`;
     const nextMeta = sortedDps.find((d) => d.id === nextOrder) || null;
     const nextDisplayName = nextMeta?.name || `Pos 0${nextOrder}`;
-    const nextIsStage = Boolean(
-      nextMeta?.isStagePos ||
-        String(nextMeta?.code || '').toUpperCase() === 'STAGE_PERFORMANCE' ||
-        nextOrder === stageDpOrder
-    );
+    const nextIsStage = isStageDpMeta(nextMeta, nextOrder, totalDps);
 
     if (latestFlow[nextKey]) {
       setDpStatus('BLOCKED');

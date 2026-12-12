@@ -425,8 +425,14 @@ export function ParticipantPenaltyModal({
   const existingTime = existingSummary.timePenalty || {};
   const presets = Array.isArray(eventPenaltyConfig?.presets) ? eventPenaltyConfig.presets : [];
 
+  const stageSegments = Array.isArray(team?.performanceTimer?.segments)
+    ? team.performanceTimer.segments.filter((seg) => seg.durationSeconds != null)
+    : [];
   const durationSeconds =
-    existingTime.durationSeconds ?? team?.performanceTimer?.durationSeconds ?? null;
+    existingTime.durationSeconds ??
+    team?.performanceTimer?.totalDurationSeconds ??
+    team?.performanceTimer?.durationSeconds ??
+    null;
   const autoCalc = computeClientAutoTimePenalty(durationSeconds, eventPenaltyConfig);
 
   const [timeMode, setTimeMode] = useState(existingTime.mode || 'AUTO');
@@ -594,7 +600,13 @@ export function ParticipantPenaltyModal({
                     <div style={{ fontSize: '0.75rem', color: '#B45309' }}>
                       {durationSeconds != null ? (
                         <>
-                          Durasi timer: <strong>{formatDurationClock(durationSeconds)}</strong> ({formatDurationReadable(durationSeconds)}) · Batas: <strong>{formatDurationClock(eventPenaltyConfig?.timeLimitSeconds || 600)}</strong>
+                          Durasi timer: <strong>{formatDurationClock(durationSeconds)}</strong> ({formatDurationReadable(durationSeconds)})
+                          {stageSegments.length > 1 && (
+                            <span>
+                              {' '}· ({stageSegments.map((s) => `${s.label}: ${formatDurationClock(s.durationSeconds)}`).join(' + ')})
+                            </span>
+                          )}
+                          {' '}· Batas: <strong>{formatDurationClock(eventPenaltyConfig?.timeLimitSeconds || 600)}</strong>
                         </>
                       ) : (
                         <>Belum ada catatan durasi timer arena · Batas event: <strong>{formatDurationClock(eventPenaltyConfig?.timeLimitSeconds || 600)}</strong></>
